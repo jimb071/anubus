@@ -1,0 +1,368 @@
+//! The PDM Power Macintoshes' ROM on the modelled board: the start-up
+//! chime, RAM sizing, the grey desktop with the blinking "?" disk when
+//! there is no start-up disk, and System 7.5.3 from a SCSI disk to the
+//! Finder on the 7100 and the 8100 (with a saved state restored on the
+//! way), where the 7100's Finder plays the alert sound. Needs
+//! `roms/PowerPC/PowerMac6100-7100-8100_9FEB69B3.rom`; release only. The
+//! start-ups from disk also need `disks/apple_scsi_driver.bin` and the
+//! System 7.5.3 start-up volume (`Startup 7.5.3.hfv`, or its copy
+//! `disks/Startup_7.5.3.hfv`).
+
+use mac_core::fixtures;
+use ppc_pdm::{Model, Pdm};
+
+fn rom() -> Option<Vec<u8>> {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../roms/PowerPC");
+    let rom = fixtures::read(dir.join("PowerMac6100-7100-8100_9FEB69B3.rom")).ok()?;
+    if cfg!(debug_assertions) {
+        fixtures::skip("debug build (run with --release)");
+        return None;
+    }
+    Some(rom)
+}
+
+/// The System 7.5.3 start-up volume in a partition map with Apple's
+/// driver: the collection's volume, or the copy the 8500's default
+/// profile uses (`disks/Startup_7.5.3.hfv`).
+fn disk() -> Option<Vec<u8>> {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let driver = fixtures::read(root.join("disks/apple_scsi_driver.bin")).ok()?;
+    let volume = fixtures::read_any(&[
+        root.join("disks/Macintosh/System Software/Startup Volumes/Startup 7.5.3.hfv"),
+        root.join("disks/Startup_7.5.3.hfv"),
+    ])?;
+    Some(mac_core::hda::ensure_partitioned(&volume, Some(&driver)).expect("wrapped"))
+}
+
+/// The screen as `00RRGGBB` words, with its size.
+fn screen(m: &Pdm) -> (usize, usize, Vec<u32>) {
+    let mut px = Vec::new();
+    let (w, h) = m.bus.render(&mut px).expect("the display is on");
+    (w as usize, h as usize, px)
+}
+
+/// The desktop's grey: two colours in a checkerboard over most of the
+/// screen's lower three quarters.
+fn grey_share(m: &Pdm) -> f64 {
+    let (w, h, px) = screen(m);
+    let at = |x: usize, y: usize| px[y * w + x];
+    let mut checker = 0;
+    for y in h / 4..h - 1 {
+        for x in 0..w - 1 {
+            let p = at(x, y);
+            if at(x + 1, y) != p && at(x, y + 1) == at(x + 1, y) {
+                checker += 1;
+            }
+        }
+    }
+    checker as f64 / ((h - 1 - h / 4) * (w - 1)) as f64
+}
+
+/// Something other than the grey in the middle of the screen: the "?"
+/// disk (it blinks: look a few times).
+fn question_disk_shown(m: &mut Pdm) -> bool {
+    for _ in 0..8 {
+        let (w, h, px) = screen(m);
+        let (cx, cy) = (w / 2, h / 2);
+        let same = (cy - 16..cy + 16)
+            .flat_map(|y| (cx - 16..cx + 16).map(move |x| (x, y)))
+            .filter(|&(x, y)| px[y * w + x + 1] == px[y * w + x])
+            .count();
+        if same > 300 {
+            return true;
+        }
+        m.run(30_000_000);
+    }
+    false
+}
+
+#[test]
+fn the_rom_chimes_and_shows_the_question_disk() {
+    let Some(rom) = rom() else { return };
+    let mut m = Pdm::new(Model::Pm7100, 8);
+    assert!(m.load_rom(&rom));
+    // The chime: within the first 300 million instructions, a sound of
+    // about two seconds from AMIC's buffers through the AWACS.
+    let mut pcm = Vec::new();
+    for _ in 0..30 {
+        m.run(10_000_000);
+        m.drain_audio(&mut pcm);
+    }
+    let loud = pcm.iter().filter(|s| s.unsigned_abs() > 2000).count() / 2;
+    let peak = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+    assert!(peak > 5_000, "peak {peak}");
+    assert!(loud > 44_100 / 2, "{loud} loud frames");
+    assert!(m.bus.sound.buffers > 40, "{} buffers", m.bus.sound.buffers);
+    // The ROM set the codec up (both outputs 6 dB down, nothing muted) and
+    // nothing clipped.
+    let a = &m.bus.sound.awacs;
+    assert!(a.codec_writes >= 5, "{} codec commands", a.codec_writes);
+    assert_eq!(a.gain(), [16_423, 16_423]);
+    let clipped = pcm.iter().filter(|s| s.unsigned_abs() >= 32_767).count();
+    assert_eq!(clipped, 0, "{clipped} clipped samples");
+    // No start-up disk: the grey desktop and the "?" disk, 640 x 480 for
+    // the 13" monitor the board senses.
+    m.run(1_200_000_000);
+    let (w, h, _) = screen(&m);
+    assert_eq!((w, h), (640, 480));
+    let grey = grey_share(&m);
+    assert!(grey > 0.95, "{grey} of the screen grey");
+    assert!(question_disk_shown(&mut m), "no \"?\" disk");
+    // RAM sizing and the slot probes, and nothing else: every address
+    // nothing models is the top 8 bytes of a 2 MB step below 512 MB (the
+    // ROM sizing the banks), AMIC's, the HMC's or the machine ID's
+    // registers, or NuBus space (the slots' declaration ROMs); nothing
+    // runs away through the address space.
+    let probe = |a: u32| a < 0x2000_0000 && a & 0x1F_FFF8 == 0x1F_FFF8;
+    let io =
+        |a: u32| (0x50F0_0000..0x50F5_0000).contains(&a) || (0x5FFF_FFFC..0x6000_0000).contains(&a);
+    let stray: Vec<u32> = m
+        .bus
+        .unmapped
+        .keys()
+        .map(|&(a, _, _)| a)
+        .filter(|&a| !(probe(a) || io(a) || a >= 0xF000_0000))
+        .collect();
+    assert!(stray.is_empty(), "stray accesses {stray:08X?}");
+    assert!(m.bus.unmapped.len() < 4096, "{}", m.bus.unmapped.len());
+    // The SCSI scan found nobody and the PRAM holds the host's ID (7).
+    assert_eq!(m.bus.cuda.pram[2] & 7, 7);
+    assert!(!m.finder_running());
+}
+
+#[test]
+fn system_7_5_3_starts_to_the_finder() {
+    let Some(rom) = rom() else { return };
+    let Some(disk) = disk() else { return };
+    for model in [Model::Pm7100, Model::Pm8100] {
+        let mut m = Pdm::new(model, 8);
+        assert!(m.load_rom(&rom));
+        m.attach_disk(0, disk.clone());
+        if model == Model::Pm7100 {
+            // Part of the way, then a new machine from the saved state.
+            m.run(1_000_000_000);
+            let state = m.save_state();
+            let mut n = Pdm::new(model, 8);
+            assert!(n.load_rom(&rom));
+            n.attach_disk(0, disk.clone());
+            n.load_state(&state).expect("the state loads");
+            assert_eq!(n.cpu.pc, m.cpu.pc);
+            assert_eq!(n.bus.ram, m.bus.ram);
+            m = n;
+        }
+        let mut ran = 0u64;
+        while !m.finder_running() && ran < 5_000_000_000 {
+            m.run(250_000_000);
+            ran += 250_000_000;
+        }
+        assert!(m.finder_running(), "{model:?}: no Finder after {ran}");
+        // The Finder's menu bar: a white bar along the top, in 8-bit
+        // colour.
+        let (w, _, px) = screen(&m);
+        let white = px[2 * w..18 * w]
+            .iter()
+            .filter(|&&p| p == 0xFF_FFFF)
+            .count();
+        assert!(white > 16 * w / 2, "{model:?}: no menu bar");
+        assert_eq!(m.bus.video.bits(), 8);
+        assert!(m.bus.targets.blocks_read > 1000);
+        assert_eq!(m.bus.targets2.blocks_read, 0);
+        if model == Model::Pm7100 {
+            the_finder_beeps(&mut m);
+        }
+    }
+}
+
+/// Ask the Finder to erase the start-up disk (it refuses with a stop
+/// alert) and click outside the alert: the alert sound plays, through
+/// AMIC's buffers at 22,050 Hz.
+fn the_finder_beeps(m: &mut Pdm) {
+    for _ in 0..300 {
+        m.step_frame();
+    }
+    // The disk's icon, the Special menu, Erase Disk.
+    assert!(m.click_at(600, 51), "the disk icon");
+    m.point_at(232, 9, 600);
+    m.mouse_button(true);
+    for _ in 0..20 {
+        m.step_frame();
+    }
+    m.point_at(255, 91, 600);
+    m.mouse_button(false);
+    for _ in 0..120 {
+        m.step_frame();
+    }
+    let mut pcm = Vec::new();
+    m.drain_audio(&mut pcm);
+    pcm.clear();
+    let (frames, buffers) = (m.bus.sound.awacs.frames_played, m.bus.sound.buffers);
+    m.point_at(40, 440, 1200);
+    m.mouse_button(true);
+    for f in 0..60 {
+        if f == 8 {
+            m.mouse_button(false);
+        }
+        m.run(2_000_000);
+        m.drain_audio(&mut pcm);
+    }
+    let a = &m.bus.sound.awacs;
+    assert_eq!(m.bus.sound.rate(), 22_050);
+    let played = a.frames_played - frames;
+    assert!(played > 4_000, "{played} frames");
+    assert!(m.bus.sound.buffers > buffers);
+    // The beep is one piece about a quarter of a second long, with no
+    // silence inside it, on both sides, and nothing clipped.
+    let left: Vec<i16> = pcm.iter().step_by(2).copied().collect();
+    let loud: Vec<usize> = (0..left.len())
+        .filter(|&i| left[i].unsigned_abs() > 64)
+        .collect();
+    assert!(!loud.is_empty(), "no beep");
+    let (first, last) = (loud[0], loud[loud.len() - 1]);
+    assert!(
+        (9_000..15_000).contains(&(last - first)),
+        "{} frames of sound",
+        last - first
+    );
+    let gap = loud.windows(2).map(|w| w[1] - w[0]).max().unwrap();
+    assert!(gap < 100, "a gap of {gap} frames inside the beep");
+    let right = pcm.iter().skip(1).step_by(2);
+    assert!(right.filter(|s| s.unsigned_abs() > 64).count() > 5_000);
+    assert!(pcm.iter().all(|s| s.unsigned_abs() < 32_767), "clipped");
+}
+
+/// The 8100 starts System 7.5.3 from ID 0 of its internal Fast SCSI bus
+/// (the second 53C94, its pseudo-DMA port and AMIC's second channel), with
+/// Curio's bus empty, and keeps going after a state saved on the way.
+#[test]
+fn the_8100_starts_from_its_internal_bus() {
+    let Some(rom) = rom() else { return };
+    let Some(disk) = disk() else { return };
+    let mut m = Pdm::new(Model::Pm8100, 8);
+    assert!(m.load_rom(&rom));
+    m.attach_internal_disk(0, disk.clone());
+    // From the internal bus the start-up is quicker than from Curio's (the
+    // Finder by about a billion instructions): save on the way there. The
+    // disks' counters are not in the state.
+    m.run(500_000_000);
+    let before = m.bus.targets2.blocks_read;
+    let state = m.save_state();
+    let mut n = Pdm::new(Model::Pm8100, 8);
+    assert!(n.load_rom(&rom));
+    n.attach_internal_disk(0, disk);
+    n.load_state(&state).expect("the state loads");
+    m = n;
+    let mut ran = 500_000_000u64;
+    while !m.finder_running() && ran < 6_000_000_000 {
+        m.run(250_000_000);
+        ran += 250_000_000;
+    }
+    assert!(m.finder_running(), "no Finder after {ran}");
+    let read = before + m.bus.targets2.blocks_read;
+    assert!(read > 1000, "{read} blocks read");
+    assert!(
+        m.bus.targets2.blocks_read > 0,
+        "read after the state was loaded"
+    );
+    assert_eq!(m.bus.targets.blocks_read, 0);
+    assert_ne!(m.bus.scsi.dma2.base, 0, "the second channel was programmed");
+}
+
+/// 32 MB in all: the SIMMs' 24 MB are a 16 MB bank and an 8 MB one in
+/// their own sockets, and System 7.5.3 starts to the Finder with nearly
+/// all of it (BufPtr, `$10C`, just under 32 MB). It used to stop at
+/// "Welcome to Macintosh": the model answered the first bank at a second
+/// window too and the nanokernel got the same RAM twice.
+#[test]
+fn system_7_5_3_starts_with_32_mb() {
+    let Some(rom) = rom() else { return };
+    let Some(disk) = disk() else { return };
+    let mut m = Pdm::new(Model::Pm7100, 24);
+    assert!(m.load_rom(&rom));
+    assert_eq!(m.bus.sockets, [16 << 20, 8 << 20]);
+    m.attach_disk(0, disk);
+    let mut ran = 0u64;
+    while !m.finder_running() && ran < 5_000_000_000 {
+        m.run(250_000_000);
+        ran += 250_000_000;
+    }
+    assert!(m.finder_running(), "no Finder after {ran}");
+    let long = |a: u32| {
+        (0..4).fold(0u32, |v, k| {
+            v << 8 | u32::from(m.peek_logical(a + k).unwrap_or(0))
+        })
+    };
+    let buf_ptr = long(0x10C);
+    assert!(
+        (30 << 20..32 << 20).contains(&buf_ptr),
+        "BufPtr {buf_ptr:08x}"
+    );
+}
+
+/// The 68k's low-memory word at `at` (as the Mac OS maps it).
+fn low_word(m: &Pdm, at: u32) -> u16 {
+    u16::from_be_bytes([0, 1].map(|k| m.peek_logical(at + k).unwrap_or(0)))
+}
+
+/// Two start-ups in a row with the PRAM the first left, kept in a file as
+/// the desktop app keeps it, and the disk as the first left it: the 7100
+/// from the start-up disk and the 8100 from the System 7.5.3 CD. On the
+/// 8500 the second start ended in a bus error: Cuda answered I2C probes of
+/// absent chips as if they were there, and under the ROM's DR emulator a
+/// video digitizer read the 68k ROM's address `0x40800012`, which nothing
+/// maps on that board (docs/power-mac-8500.md). This board's Cuda answers
+/// the same probes the same way, but its ROM has no DR emulator and the
+/// nanokernel maps the 68k ROM at `0x40800000`, so both starts reach the
+/// Finder with no system error (docs/power-mac-pdm.md).
+#[test]
+fn system_7_5_3_starts_again_with_the_pram_it_left() {
+    let Some(rom) = rom() else { return };
+    let Some(disk) = disk() else { return };
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let Ok(cd) = fixtures::read(
+        root.join("disks/Macintosh/System Software/Apple Mac OS 7.5.3/System753.iso"),
+    ) else {
+        return;
+    };
+    let dir = fixtures::ScratchDir::new("pdm-pram");
+    for (model, from_cd) in [(Model::Pm7100, false), (Model::Pm8100, true)] {
+        let what = format!("{model:?} from the {}", if from_cd { "CD" } else { "disk" });
+        let pram_file = dir.join(&format!("pram-{model:?}.bin"));
+        let mut media = if from_cd { cd.clone() } else { disk.clone() };
+        for start in 1..=2 {
+            let mut m = Pdm::new(model, 16);
+            assert!(m.load_rom(&rom));
+            if let Ok(image) = std::fs::read(&pram_file) {
+                m.bus.cuda.pram[..256].copy_from_slice(&image);
+            }
+            if from_cd {
+                m.bus.targets.attach_cdrom(3, media);
+            } else {
+                m.attach_disk(0, media);
+            }
+            let mut ran = 0u64;
+            while !m.finder_running() && ran < 8_000_000_000 {
+                m.run(250_000_000);
+                ran += 250_000_000;
+            }
+            m.run(500_000_000);
+            assert!(m.finder_running(), "{what}, start {start}: no Finder");
+            assert_eq!(
+                low_word(&m, 0xAF0),
+                0,
+                "{what}, start {start}: a system error (DSErrCode)"
+            );
+            // The 68k ROM where the 68k Macs have it, the address the
+            // 8500's digitizer read.
+            let at: Vec<u8> = (0..4)
+                .filter_map(|k| m.peek_logical(0x4080_0010 + k))
+                .collect();
+            assert_eq!(at, rom[0x10..0x14], "{what}: the ROM at 0x40800000");
+            std::fs::write(&pram_file, &m.bus.cuda.pram[..256]).expect("PRAM kept");
+            media = if from_cd {
+                cd.clone()
+            } else {
+                m.bus.targets.disk_at(0).expect("the disk").to_vec()
+            };
+        }
+    }
+}

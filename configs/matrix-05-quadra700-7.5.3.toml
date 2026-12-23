@@ -1,0 +1,23 @@
+name = "Matrix 05: Quadra 700, System 7.5.3, 32-bit addressing"
+description = "Test matrix (docs/test-matrix.md): 68040 25 MHz (FPU and MMU built in), 68 MB, DAFB 640x480x8, System 7.5.3 on the sparse SCSI ID 1 disk; set 32-bit addressing in Memory; no Ethernet (SONIC not emulated)"
+model = "quadra700"
+ram_kb = 69632
+rom = "roms/Quadra700-900_420DBFF3.rom"
+scsi_hd2 = "disks/Quadra_2047MB_ID1.hda"
+fpu = true
+printer = true
+laserwriter = true
+scale = "2x"
+fast_boot = true
+skip_chime = false
+alt_command = true
+mouse_sensitivity = 0.5
+status_bar = true
+speed = 1
+window_mode = "windowed"
+
+[video]
+width = 640
+height = 480
+depth = 8
+vram_kb = 0

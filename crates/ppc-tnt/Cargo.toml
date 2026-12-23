@@ -1,0 +1,22 @@
+[package]
+name = "ppc-tnt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ppc-core = { path = "../ppc-core" }
+# Cuda, the VIA, the SCC, DBDMA and the PCI functions are shared with the
+# later Power Macs.
+mac-devices = { path = "../mac-devices" }
+mac-core = { path = "../mac-core" }
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+
+[dev-dependencies]
+# Open Firmware's NVRAM block (the same Old World format as the Beige G3's).
+ppc-g3 = { path = "../ppc-g3" }

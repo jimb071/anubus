@@ -1,0 +1,17 @@
+[package]
+name = "ppc-pdm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ppc-core = { path = "../ppc-core" }
+# Cuda, the VIA, the SCC and the 53C94 are shared with the other Macs.
+mac-devices = { path = "../mac-devices" }
+mac-core = { path = "../mac-core" }
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }

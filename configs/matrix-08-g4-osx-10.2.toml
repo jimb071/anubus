@@ -1,0 +1,23 @@
+name = "Matrix 08: G4 Sawtooth, Mac OS X 10.2, Rage 128 (DDC monitor)"
+description = "Test matrix (docs/test-matrix.md): 7400 450 MHz, 512 MB, Rage 128 (524C) AGP 2D and scaler, the default DDC monitor, Mac OS X 10.2 on the 8 GB ATA disk (works on the real disk: copy it first for destructive runs), FireWire, GMAC Ethernet"
+model = "g4sawtooth"
+ram_kb = 524288
+rom = "roms/PowerPC/PowerMacG4_Sawtooth_4.2.8f1.rom"
+scsi_hd = "disks/G4_OSX_8GB_ID0.hda"
+boot_device = "hd"
+fpu = true
+printer = false
+laserwriter = false
+g4_preset = "g4-sawtooth-450"
+cpu_mhz = 450
+scale = "fit"
+fast_boot = true
+skip_chime = false
+alt_command = true
+mouse_sensitivity = 0.5
+status_bar = true
+speed = 1
+window_mode = "windowed"
+
+[network]
+ethernet = true

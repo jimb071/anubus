@@ -1,0 +1,22 @@
+[package]
+name = "ppc-g3"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+ppc-core = { path = "../ppc-core" }
+mac-devices = { path = "../mac-devices" }
+# Sparse disk images (an ATA disk can live in one, used in place); the Open
+# Firmware disk tests also build an Apple-partitioned HFS image with it.
+mac-core = { path = "../mac-core" }
+
+[dev-dependencies]
+# The Rage 128 card's 3D on the host GPU (tests/blue_white.rs).
+mac-devices = { path = "../mac-devices", features = ["gpu"] }

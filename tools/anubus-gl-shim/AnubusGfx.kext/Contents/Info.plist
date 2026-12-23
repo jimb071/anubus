@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleExecutable</key>
+	<string>AnubusGfx</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.anubus.AnubusGfx</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>AnubusGfx</string>
+	<key>CFBundlePackageType</key>
+	<string>KEXT</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>1.0</string>
+	<key>IOKitPersonalities</key>
+	<dict>
+		<key>AnubusGfx</key>
+		<dict>
+			<key>CFBundleIdentifier</key>
+			<string>org.anubus.AnubusGfx</string>
+			<key>IOClass</key>
+			<string>AnubusGfxService</string>
+			<!-- A category of its own: IONDRVFramebuffer keeps the card's
+			     screen, this service takes the ring beside it. -->
+			<key>IOMatchCategory</key>
+			<string>AnubusGfxRing</string>
+			<!-- device << 16 | vendor: 4758 "GX", 414E "AN". -->
+			<key>IOPCIMatch</key>
+			<string>0x4758414e</string>
+			<key>IOProviderClass</key>
+			<string>IOPCIDevice</string>
+			<key>IOUserClientClass</key>
+			<string>AnubusGfxUserClient</string>
+		</dict>
+	</dict>
+	<key>OSBundleLibraries</key>
+	<dict>
+		<key>com.apple.iokit.IOPCIFamily</key>
+		<string>1.1</string>
+		<key>com.apple.kernel.iokit</key>
+		<string>6.0</string>
+		<key>com.apple.kernel.libkern</key>
+		<string>6.0</string>
+		<key>com.apple.kernel.mach</key>
+		<string>6.0</string>
+	</dict>
+</dict>
+</plist>

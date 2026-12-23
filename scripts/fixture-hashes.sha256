@@ -1,0 +1,12 @@
+# SHA-256 of the disk images the tests read that the app's profiles also
+# boot in place, and so change: the clean copies the suites pass with
+# (each volume unmounted cleanly). scripts/fixture-tests.sh checks the
+# copy the tests would read (the golden copy first; see docs/testing.md)
+# against these before it runs anything. Paths are as the tests name them.
+1232d62d5b0705e0decafa3eba5864786d5c847779fe3275b4dc0f7d131aecca  disks/20MB_Test.hda
+231063f53e2f2ad108741be6957f4d8d0df496af1a633df6a4f3e30c01b85d5a  disks/Quadra_2047MB_ID1.hda
+7d2e23fb82dc1c1e963befc07eeb5bc65bbaec1a0269a3a7a89f419bbdb04a40  disks/System_6.0.3.dsk
+a91b55d7c207b45c6a6856eb8bb1de8e0dc88664c137f7ddf5731f9acab73f35  disks/System_6.0.8.dsk
+37e8423648f4c03460fd1fabecf982b78aef24826036b980d1264c4431ef5bfc  disks/System_7.0.1.dsk
+d3cc96fdca2f26dfc20bc6735faac62a9a02bbac0fd4662ac424743e5f171b20  disks/System_7.0.1.hda
+277c29deec73766118d107607adc49b7609b11b2f80f33494e1bbb1208237a8d  disks/games-standin.dsk

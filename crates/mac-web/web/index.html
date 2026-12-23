@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Macintosh SE / Classic</title>
+  <style>
+    body { background: #1b1b1b; color: #ddd; font: 14px system-ui, sans-serif; margin: 0; padding: 16px; }
+    #screen { display: block; image-rendering: pixelated; background: #000; border: 2px solid #444;
+              width: 1024px; max-width: 100%; aspect-ratio: 512 / 342; cursor: none; outline: none; }
+    .row { margin: 0 0 12px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #aaa; }
+    button, select { font: inherit; padding: 4px 10px; }
+    #status { font-family: ui-monospace, monospace; color: #8c8; }
+    small { color: #888; }
+  </style>
+</head>
+<body>
+  <h1 style="font-size:18px;margin:0 0 12px">Macintosh SE / Classic emulator</h1>
+  <div class="row">
+    <label>ROM (256 KB SE or Classic)<input type="file" id="rom"></label>
+    <label>Floppy (800K SE; 800K or 1.44 MB Classic)<input type="file" id="disk"></label>
+    <label>SCSI hard disk image (.hda, optional)<input type="file" id="hda"></label>
+    <label>Second floppy (external drive, inserted once the Finder runs)<input type="file" id="disk2"></label>
+    <label>Second SCSI disk (ID 1: .hda, or bare .hfv)<input type="file" id="hda2"></label>
+    <label>SCSI driver (to wrap a bare .hfv)<input type="file" id="driver"></label>
+    <label>Machine
+      <select id="model"><option value="se">Macintosh SE</option><option value="classic">Macintosh Classic</option></select>
+    </label>
+    <label>RAM
+      <select id="ram"><option>1024</option><option>2048</option><option selected>4096</option></select>
+    </label>
+    <button id="start" disabled>Start</button>
+  </div>
+  <div class="row"><span id="status">Choose a ROM to begin.</span></div>
+  <canvas id="screen" width="512" height="342" tabindex="0"></canvas>
+  <p><small>Click the screen to capture the keyboard and mouse (Esc is passed to the Mac; Ctrl+Alt releases the pointer).
+  Alt = Option, Meta/Win = Command. The ROM and disk images never leave your browser.</small></p>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

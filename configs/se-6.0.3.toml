@@ -1,0 +1,8 @@
+name = "Macintosh SE (4 MB, System 6.0.3)"
+model = "se"
+ram_kb = 4096
+floppy1 = "disks/System_6.0.3.dsk"
+fast_boot = true
+skip_chime = false
+speed = 1
+scale = "2x"

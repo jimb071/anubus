@@ -1,0 +1,552 @@
+//! The PDM board without a ROM: its map, the HMC, AMIC's interrupts, the
+//! on-board video, the sound buffers and the SCSI chips.
+
+use super::*;
+
+#[test]
+fn the_machine_id_names_each_model() {
+    for (model, byte) in [
+        (Model::Pm6100, 0x10),
+        (Model::Pm7100, 0x12),
+        (Model::Pm8100, 0x13),
+    ] {
+        let mut b = PdmBus::new(model, 0);
+        assert_eq!(b.read32(MACHINE_ID), 0xA55A_3000 | byte);
+        assert_eq!(b.read8(MACHINE_ID + 3), byte as u8);
+    }
+}
+
+#[test]
+fn the_rom_answers_at_both_places_and_ignores_writes() {
+    let mut p = Pdm::new(Model::Pm7100, 0);
+    let mut rom = vec![0; ROM_SIZE];
+    rom[0x100..0x104].copy_from_slice(&[1, 2, 3, 4]);
+    rom[ROM_SIZE - 4..].copy_from_slice(&[9, 8, 7, 6]);
+    assert!(p.load_rom(&rom));
+    assert!(!p.load_rom(&rom[..0x1000]));
+    let b = &mut p.bus;
+    assert_eq!(b.read32(ROM_BASE + 0x100), 0x0102_0304);
+    assert_eq!(b.read32(ROM_MIRROR + 0x100), 0x0102_0304);
+    assert_eq!(b.read32(0xFFFF_FFFC), 0x0908_0706);
+    b.write32(ROM_BASE + 0x100, 0);
+    assert_eq!(b.read32(ROM_BASE + 0x100), 0x0102_0304);
+    // The processor starts at the reset vector in the mirror.
+    assert_eq!(p.cpu.pc, 0xFFF0_0100);
+}
+
+#[test]
+fn the_simms_fill_their_sockets_in_powers_of_two() {
+    assert_eq!(socket_sizes(0), Vec::<usize>::new());
+    assert_eq!(socket_sizes(8), [8 << 20]);
+    // 24 MB is two banks, a 16 MB one and an 8 MB one.
+    assert_eq!(socket_sizes(24), [16 << 20, 8 << 20]);
+    assert_eq!(socket_sizes(32), [32 << 20]);
+    assert_eq!(socket_sizes(64), [32 << 20, 32 << 20]);
+    assert_eq!(
+        socket_sizes(120),
+        [32 << 20, 32 << 20, 32 << 20, 16 << 20, 8 << 20]
+    );
+    assert_eq!(socket_sizes(1000).len(), SOCKETS, "every window full");
+}
+
+/// Socket n's RAM answers at `0x01000000 + n * 0x04000000`, up to its
+/// size; nothing answers between the windows or at the old bank-A alias
+/// (`0x10000000`), where the ROM found the first bank a second time and
+/// handed the nanokernel the same RAM twice (32 MB stopped at "Welcome to
+/// Macintosh").
+#[test]
+fn each_socket_answers_in_its_own_window() {
+    let mut b = PdmBus::new(Model::Pm8100, 24);
+    assert_eq!(b.sockets, [16 << 20, 8 << 20]);
+    assert_eq!(b.simm_bytes(), 24 << 20);
+    assert_eq!(
+        b.ram.len(),
+        (16 + 16 + 8) << 20,
+        "board, hole, socket 0, socket 1"
+    );
+    let s1 = SOCKET_BASE + SOCKET_STRIDE;
+    for (pa, v) in [
+        (0u32, 1u32),
+        (BOARD_RAM as u32 - 4, 2),
+        (SOCKET_BASE, 3),
+        (SOCKET_BASE + (16 << 20) - 4, 4),
+        (s1, 5),
+        (s1 + (8 << 20) - 4, 6),
+    ] {
+        b.write32(pa, v);
+        assert_eq!(b.read32(pa), v, "{pa:08x}");
+    }
+    // Socket 0 is where it is in `ram`; socket 1 follows it.
+    assert_eq!(b.ram_index(SOCKET_BASE), Some(SOCKET_BASE as usize));
+    assert_eq!(b.ram_index(s1), Some((32 << 20) as usize));
+    assert_eq!(b.ram[32 << 20..(32 << 20) + 4], [0, 0, 0, 5]);
+    // The ROM's probes past each bank, the hole, the old alias: nothing.
+    for pa in [
+        SOCKET_BASE + (16 << 20),
+        SOCKET_BASE + (32 << 20) - 8,
+        s1 + (8 << 20),
+        s1 + (32 << 20) - 8,
+        BOARD_RAM as u32,
+        0x1000_0000,
+        SOCKET_BASE + 4 * SOCKET_STRIDE,
+    ] {
+        assert!(b.is_device(pa), "{pa:08x}");
+        assert_eq!(b.read8(pa), 0xFF, "{pa:08x}");
+    }
+    // The processor's direct view is the board and socket 0.
+    assert_eq!(ppc_core::Bus::ram(&mut b).map(|r| r.len()), Some(32 << 20));
+    let b = PdmBus::new(Model::Pm7100, 0);
+    assert_eq!(b.ram.len(), BOARD_RAM);
+    assert!(b.is_device(SOCKET_BASE) && !b.is_device(0x1000));
+}
+
+#[test]
+fn the_hmc_control_register_shifts_one_bit_at_a_time() {
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    // Write 35 bits: bits 29-30 (the RAM configuration) set.
+    for n in 0..HMC_BITS {
+        b.write8(HMC_BASE, u8::from(n == 29 || n == 30));
+    }
+    assert_eq!(b.hmc, 3 << 29);
+    // A write to +8 starts over; reads shift out the same bits.
+    b.write8(HMC_BASE + 8, 0);
+    let bits: Vec<u8> = (0..HMC_BITS).map(|_| b.read8(HMC_BASE)).collect();
+    assert_eq!(bits.iter().filter(|&&x| x == 1).count(), 2);
+    assert_eq!((bits[29], bits[30], bits[31]), (1, 1, 0));
+}
+
+#[test]
+fn in_68k_mode_amic_latches_each_change_until_cleared() {
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    let ctrl = AMIC_BASE + amic::INT_CTRL;
+    b.write8(ctrl, cpu_int::MODE_68K);
+    assert!(!b.irq_pending());
+    // VIA2's enable and a SCSI interrupt: the source goes up, latched.
+    b.write8(AMIC_BASE + amic::VIA2_IER, 0x80 | via2_int::SCSI_IRQ);
+    b.via2_ifr |= via2_int::SCSI_IRQ;
+    b.update_via2();
+    assert!(b.irq_pending());
+    assert_eq!(b.read8(ctrl) & 0x3F, cpu_int::VIA2);
+    assert_eq!(
+        b.read8(AMIC_BASE + amic::VIA2_IFR),
+        0x80 | via2_int::SCSI_IRQ
+    );
+    // Clearing the latch; the flag cleared at VIA2 is a change, latched
+    // again.
+    b.write8(ctrl, cpu_int::FLAG | cpu_int::MODE_68K);
+    assert!(!b.irq_pending());
+    b.write8(AMIC_BASE + amic::VIA2_IFR, 0x80 | via2_int::SCSI_IRQ);
+    assert!(b.irq_pending());
+    assert_eq!(b.read8(ctrl) & 0x3F, 0);
+}
+
+#[test]
+fn amics_pulse_on_via1_ca1_comes_sixty_times_a_second() {
+    let mut b = PdmBus::new(Model::Pm8100, 0);
+    b.write8(AMIC_BASE + amic::INT_CTRL, cpu_int::MODE_68K);
+    // VIA1's CA1 enabled.
+    b.write8(AMIC_BASE + (14 << 9), 0x80 | IRQ_CA1);
+    // A second at 80 MHz.
+    for _ in 0..80_000_000 / 4096 {
+        b.advance(4096);
+    }
+    assert_eq!(b.frames, 59);
+    assert!(b.via.ifr & IRQ_CA1 != 0);
+    assert!(b.irq_pending());
+}
+
+#[test]
+fn a_state_round_trips_and_needs_the_same_rom() {
+    let mut p = Pdm::new(Model::Pm7100, 8);
+    let rom = vec![0x60; ROM_SIZE];
+    assert!(p.load_rom(&rom));
+    p.bus.write32(0x2000, 0xCAFE_F00D);
+    p.bus.write8(HMC_BASE, 1);
+    p.cpu.gpr[3] = 42;
+    let state = p.save_state();
+    assert!(state.starts_with(b"PDM601B"));
+    let mut q = Pdm::new(Model::Pm7100, 8);
+    assert!(q.load_rom(&rom));
+    q.load_state(&state).unwrap();
+    assert_eq!(q.bus.read32(0x2000), 0xCAFE_F00D);
+    assert_eq!((q.bus.hmc, q.cpu.gpr[3]), (1, 42));
+    assert_eq!(q.cpu.model, CpuModel::Ppc601);
+    let mut other = Pdm::new(Model::Pm7100, 8);
+    assert!(other.load_rom(&vec![0; ROM_SIZE]));
+    assert!(other
+        .load_state(&state)
+        .unwrap_err()
+        .contains("different ROM"));
+}
+
+/// An AMIC register.
+fn amic_w(b: &mut PdmBus, off: u32, v: u8) {
+    b.write8(AMIC_BASE + off, v);
+}
+
+fn amic_r(b: &mut PdmBus, off: u32) -> u8 {
+    b.read8(AMIC_BASE + off)
+}
+
+#[test]
+fn the_video_scans_the_frame_buffer_through_ariels_colours() {
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    let mut px = Vec::new();
+    assert!(b.render(&mut px).is_none(), "blanked at reset");
+    // Colours 0x7F (white) and 0xFF (black) through Ariel, auto-increment.
+    amic_w(&mut b, amic::ARIEL_INDEX, 0x7F);
+    for v in [0xFF, 0xFF, 0xFF, 0, 0, 0] {
+        amic_w(&mut b, amic::ARIEL_COLOR, v);
+    }
+    // The 13" mode at one bit, the frame buffer at 1 MB (VBASE clear).
+    amic_w(&mut b, amic::VIDEO_MODE, 6);
+    amic_w(&mut b, amic::PIXEL_DEPTH, 0);
+    assert_eq!(b.frame_base(), 0x10_0000);
+    b.ram[0x10_0000] = 0b1010_0000;
+    assert_eq!(b.render(&mut px), Some((640, 480)));
+    assert_eq!(&px[..4], &[0, 0xFF_FFFF, 0, 0xFF_FFFF]);
+    // Eight bits: the byte is the colour; the frame buffer at 0 with VBASE.
+    b.hmc |= 1 << video::HMC_VBASE;
+    assert_eq!(b.frame_base(), 0);
+    amic_w(&mut b, amic::PIXEL_DEPTH, 3);
+    amic_w(&mut b, amic::ARIEL_INDEX, 5);
+    for v in [0x12, 0x34, 0x56] {
+        amic_w(&mut b, amic::ARIEL_COLOR, v);
+    }
+    b.ram[1] = 5;
+    b.render(&mut px);
+    assert_eq!(px[1], 0x12_3456);
+    // Reading the colours back.
+    amic_w(&mut b, amic::ARIEL_INDEX, 5);
+    let back: Vec<u8> = (0..3).map(|_| amic_r(&mut b, amic::ARIEL_COLOR)).collect();
+    assert_eq!(back, [0x12, 0x34, 0x56]);
+    // Sixteen bits: 5:5:5.
+    amic_w(&mut b, amic::PIXEL_DEPTH, 4);
+    b.ram[0..2].copy_from_slice(&0x7C00u16.to_be_bytes());
+    b.render(&mut px);
+    assert_eq!(px[0], 0xFF_0000);
+    // The 12" mode, and blanking.
+    amic_w(&mut b, amic::VIDEO_MODE, 2);
+    assert_eq!(b.render(&mut px), Some((512, 384)));
+    amic_w(&mut b, amic::VIDEO_MODE, 0x82);
+    assert!(b.render(&mut px).is_none());
+}
+
+#[test]
+fn the_monitor_sense_lines_answer_for_the_13_inch_display() {
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    // Nothing driven: the standard code (6) in bits 4-6.
+    amic_w(&mut b, amic::MONITOR_ID, 0x07);
+    assert_eq!(amic_r(&mut b, amic::MONITOR_ID) >> 4 & 7, 6);
+    // Line A (bit 2) driven low: lines B and C give the extended code's
+    // top two bits (0x2B: 0b10).
+    amic_w(&mut b, amic::MONITOR_ID, 0x03);
+    assert_eq!(amic_r(&mut b, amic::MONITOR_ID) >> 4 & 7, 0b010);
+}
+
+#[test]
+fn the_sound_plays_the_two_buffers_in_turn_and_flags_each() {
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    amic_w(&mut b, amic::INT_CTRL, cpu_int::MODE_68K);
+    // DMA base 0x40000: buffers at 0x50000 and 0x52000, 256 frames each.
+    for (k, v) in [0u8, 0x04, 0, 0].into_iter().enumerate() {
+        amic_w(&mut b, amic::DMA_BASE + k as u32, v);
+    }
+    b.ram[0x5_0000..0x5_0400].fill(0x40);
+    amic_w(&mut b, sound::BUF_SIZE, 0x01);
+    amic_w(&mut b, sound::BUF_SIZE + 1, 0x00);
+    // Both buffers' interrupts on; start at 22,050 Hz.
+    amic_w(&mut b, sound::OUT_DMA, 0x0C);
+    amic_w(&mut b, sound::OUT_CTRL, 0x01);
+    assert!(b.sound.playing);
+    assert_eq!(b.sound.rate(), 22_050);
+    // A twentieth of a second: both buffers played (512 frames at 22 kHz).
+    for _ in 0..100 {
+        b.advance(33_000);
+    }
+    assert!(b.sound.buffers >= 2, "{} buffers", b.sound.buffers);
+    assert_eq!(amic_r(&mut b, sound::OUT_DMA) & 0xC0, 0xC0);
+    assert_eq!(amic_r(&mut b, amic::DMA_IFR_1), 0x02);
+    assert!(b.irq_pending());
+    assert_ne!(amic_r(&mut b, amic::INT_CTRL) & cpu_int::DMA, 0);
+    // The handler clears the flags; the line goes down.
+    amic_w(&mut b, sound::OUT_DMA, 0xCC);
+    assert_eq!(amic_r(&mut b, amic::DMA_IFR_1), 0);
+    // Stopped: it finishes buffer 1 and stops.
+    amic_w(&mut b, sound::OUT_CTRL, 0x00);
+    for _ in 0..100 {
+        b.advance(33_000);
+    }
+    assert!(!b.sound.playing);
+    let mut pcm = Vec::new();
+    b.sound.awacs.drain(&mut pcm);
+    assert!(pcm.iter().any(|&s| s != 0), "the samples reached the codec");
+}
+
+/// A small disk whose block n is all n.
+fn disk() -> Vec<u8> {
+    let mut img = vec![0u8; 64 * 512];
+    for (i, v) in img.iter_mut().enumerate() {
+        *v = (i / 512) as u8;
+    }
+    img
+}
+
+#[test]
+fn amics_scsi_channel_reads_a_block_into_ram() {
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    b.targets.attach_disk(0, disk());
+    let reg = |n: u32| scsi::SCSI + (n << 4);
+    // Select ID 0 with ATN: IDENTIFY, READ(6) block 9.
+    amic_w(&mut b, reg(4), 0);
+    for v in [0xC0, 0x08, 0, 0, 9, 1, 0] {
+        amic_w(&mut b, reg(2), v);
+    }
+    amic_w(&mut b, reg(3), 0x42);
+    assert_ne!(amic_r(&mut b, amic::VIA2_IFR) & via2_int::SCSI_IRQ, 0);
+    assert_eq!(amic_r(&mut b, reg(5)), 0x18);
+    // The channel at 0x8000, running from the device; then the chip's
+    // DMA transfer of 512 bytes.
+    for (k, v) in [0u8, 0, 0x80, 0].into_iter().enumerate() {
+        amic_w(&mut b, scsi::DMA_BASE + k as u32, v);
+    }
+    amic_w(&mut b, scsi::DMA_CTRL, scsi::ctrl::RUN);
+    amic_w(&mut b, reg(0), 0x00);
+    amic_w(&mut b, reg(1), 0x02);
+    amic_w(&mut b, reg(3), 0x90);
+    assert!(b.ram[0x8000..0x8200].iter().all(|&v| v == 9));
+    assert_eq!(b.scsi.dma.addr, 0x8200);
+    assert_eq!(std::mem::take(&mut b.dma_writes), vec![(0x8000, 0x200)]);
+    assert_eq!(b.targets.blocks_read, 1);
+}
+
+#[test]
+fn only_the_8100_has_the_second_scsi_chip() {
+    for (model, there) in [(Model::Pm7100, false), (Model::Pm8100, true)] {
+        let mut b = PdmBus::new(model, 0);
+        b.targets2.attach_disk(2, disk());
+        // A bus reset with its interrupt: the chip answers on the 8100.
+        amic_w(&mut b, scsi::SCSI2 + 0x30, 0x03);
+        let status = amic_r(&mut b, scsi::SCSI2 + 0x40);
+        assert_eq!(status & 0x80 != 0, there, "{model:?}");
+        assert_eq!(b.unmapped.is_empty(), there, "{model:?}");
+    }
+}
+
+/// The codec's handshake as the ROM writes it: the first byte (`0x40`),
+/// the data (bytes 2 and 1), the first byte again with bit 7 (`0xC0`),
+/// then `0x40`. The word reaches the AWACS at the `0xC0`, once.
+#[test]
+fn a_codec_word_goes_to_the_awacs_when_its_first_byte_has_bit_7() {
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    // The speaker's attenuation (register 4), 4 steps on each side.
+    amic_w(&mut b, sound::SND_CTRL, 0x40);
+    amic_w(&mut b, sound::SND_CTRL + 2, 0x04);
+    amic_w(&mut b, sound::SND_CTRL + 1, 0x41);
+    assert_eq!(b.sound.awacs.codec_writes, 0);
+    amic_w(&mut b, sound::SND_CTRL, 0xC0);
+    amic_w(&mut b, sound::SND_CTRL, 0x40);
+    assert_eq!(b.sound.awacs.codec_writes, 1);
+    assert_eq!(b.sound.awacs.regs[4], 0x104);
+    // The headphones too, and both outputs are 6 dB down.
+    for v in [0x40, 0x04, 0x21, 0xC0, 0x40] {
+        let off = match v {
+            0x04 => 2,
+            0x21 => 1,
+            _ => 0,
+        };
+        amic_w(&mut b, sound::SND_CTRL + off, v);
+    }
+    assert_eq!(b.sound.awacs.regs[2], 0x104);
+    assert_eq!(b.sound.awacs.gain(), [16_423, 16_423]);
+}
+
+/// A machine saved while a sound plays half-way through a buffer, with
+/// the display set up and the SCSI channel aimed: the state loads into a
+/// new machine, saves again to the same bytes, and the sound goes on
+/// exactly as it would have.
+#[test]
+fn a_saved_state_brings_back_the_sound_the_display_and_the_scsi_channel() {
+    let mut p = Pdm::new(Model::Pm7100, 8);
+    let b = &mut p.bus;
+    amic_w(b, amic::INT_CTRL, cpu_int::MODE_68K);
+    // The display: 640 x 480 at 8 bits, a colour in Ariel's table.
+    amic_w(b, amic::VIDEO_MODE, 6);
+    amic_w(b, amic::PIXEL_DEPTH, 3);
+    amic_w(b, amic::ARIEL_INDEX, 5);
+    for c in [0x12, 0x34, 0x56] {
+        amic_w(b, amic::ARIEL_COLOR, c);
+    }
+    // The SCSI channel aimed at 0x8000.
+    for (k, v) in [0u8, 0, 0x80, 0].into_iter().enumerate() {
+        amic_w(b, scsi::DMA_BASE + k as u32, v);
+    }
+    // A ramp in both sound buffers, playing at 22,050 Hz, part-way in.
+    for (k, v) in [0u8, 0x04, 0, 0].into_iter().enumerate() {
+        amic_w(b, amic::DMA_BASE + k as u32, v);
+    }
+    for (i, w) in b.ram[0x5_0000..0x5_4000]
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
+        w.copy_from_slice(&((i as i16).wrapping_mul(97)).to_be_bytes());
+    }
+    amic_w(b, sound::BUF_SIZE, 0x04);
+    amic_w(b, sound::BUF_SIZE + 1, 0x00);
+    amic_w(b, sound::OUT_DMA, 0x0C);
+    amic_w(b, sound::OUT_CTRL, 0x01);
+    for _ in 0..20 {
+        b.advance(33_000);
+    }
+    assert!(b.sound.playing && b.sound.pos > 0);
+    p.bus.cuda.pram[0x42] = 0x5A;
+    // (What the host has not taken yet is not part of a state.)
+    p.drain_audio(&mut Vec::new());
+    let state = p.save_state();
+
+    let mut q = Pdm::new(Model::Pm7100, 8);
+    q.load_state(&state).expect("the state loads");
+    assert_eq!(q.save_state(), state);
+    let (s, v) = (&q.bus.sound, &q.bus.video);
+    assert!(s.playing);
+    assert_eq!((s.buf, s.pos), (p.bus.sound.buf, p.bus.sound.pos));
+    assert_eq!((v.mode, v.depth, v.clut[5]), (6, 3, [0x12, 0x34, 0x56]));
+    assert_eq!(q.bus.scsi.dma.base, 0x8000);
+    assert_eq!(q.bus.cuda.pram[0x42], 0x5A);
+    let mut px = Vec::new();
+    assert_eq!(q.render_xrgb(&mut px), Some((640, 480)));
+    // The same sound from both from here on.
+    for _ in 0..40 {
+        p.bus.advance(33_000);
+        q.bus.advance(33_000);
+    }
+    let (mut a, mut c) = (Vec::new(), Vec::new());
+    p.drain_audio(&mut a);
+    q.drain_audio(&mut c);
+    assert!(a.len() > 1000 && a.iter().any(|&s| s != 0));
+    assert_eq!(a, c);
+    assert_eq!(p.bus.sound.buffers, q.bus.sound.buffers);
+
+    // A state is refused by a machine with another ROM.
+    let mut other = Pdm::new(Model::Pm7100, 8);
+    assert!(other.load_rom(&vec![0; ROM_SIZE]));
+    assert!(other.load_state(&state).is_err());
+}
+
+/// Selecting an ID nobody answers on Curio's bus, as the ROM's scan does
+/// with no disk attached: the 53C94 gives up with a disconnect
+/// interrupt, which reaches VIA2's SCSI bit and the processor.
+#[test]
+fn a_selection_on_an_empty_bus_times_out_with_a_disconnect() {
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    amic_w(&mut b, amic::INT_CTRL, cpu_int::MODE_68K);
+    amic_w(&mut b, amic::VIA2_IER, 0x80 | via2_int::SCSI_IRQ);
+    let reg = |n: u32| scsi::SCSI + (n << 4);
+    for id in 0..7u8 {
+        // Destination ID, then select with ATN: IDENTIFY and TEST UNIT
+        // READY.
+        amic_w(&mut b, reg(4), id);
+        for v in [0xC0, 0, 0, 0, 0, 0, 0] {
+            amic_w(&mut b, reg(2), v);
+        }
+        amic_w(&mut b, reg(3), 0x42);
+        for _ in 0..10 {
+            b.advance(1_000);
+        }
+        assert_ne!(
+            amic_r(&mut b, amic::VIA2_IFR) & via2_int::SCSI_IRQ,
+            0,
+            "ID {id}"
+        );
+        assert!(b.irq_pending(), "ID {id}");
+        // The interrupt register: disconnect. Reading it clears the
+        // interrupt.
+        assert_eq!(amic_r(&mut b, reg(5)), 0x20, "ID {id}");
+        assert_eq!(
+            amic_r(&mut b, amic::VIA2_IFR) & via2_int::SCSI_IRQ,
+            0,
+            "ID {id}"
+        );
+        // Nothing was read and the FIFO was flushed for the next try.
+        amic_w(&mut b, reg(3), 0x01);
+    }
+    assert_eq!(b.targets.blocks_read, 0);
+}
+
+/// The 8100's internal bus: the second chip's interrupt is VIA2's bit 6
+/// and every ID on an empty bus ends in a disconnect through it (the ROM
+/// used to wait for ever after selecting a disk there, its interrupt and
+/// DMA request going nowhere).
+#[test]
+fn the_8100s_internal_bus_interrupts_through_via2_bit_6() {
+    let mut b = PdmBus::new(Model::Pm8100, 0);
+    amic_w(&mut b, amic::INT_CTRL, cpu_int::MODE_68K);
+    amic_w(&mut b, amic::VIA2_IER, 0x80 | via2_int::SCSI2_IRQ);
+    let reg = |n: u32| scsi::SCSI2 + (n << 4);
+    for id in 0..7u8 {
+        amic_w(&mut b, reg(4), id);
+        for v in [0xC0, 0, 0, 0, 0, 0, 0] {
+            amic_w(&mut b, reg(2), v);
+        }
+        amic_w(&mut b, reg(3), 0x42);
+        for _ in 0..10 {
+            b.advance(1_000);
+        }
+        let ifr = amic_r(&mut b, amic::VIA2_IFR);
+        assert_ne!(ifr & via2_int::SCSI2_IRQ, 0, "ID {id}");
+        assert_eq!(ifr & via2_int::SCSI_IRQ, 0, "not the first bus's");
+        assert!(b.irq_pending(), "ID {id}");
+        assert_eq!(amic_r(&mut b, reg(5)), 0x20, "ID {id}: disconnect");
+        assert_eq!(amic_r(&mut b, amic::VIA2_IFR) & via2_int::SCSI2_IRQ, 0);
+        amic_w(&mut b, reg(3), 0x01);
+    }
+    // The first chip's lines are its own.
+    assert_eq!(b.targets.blocks_read + b.targets2.blocks_read, 0);
+}
+
+/// The ROM's selection on the internal bus: a DMA select without ATN with
+/// the command in the FIFO and two bytes through the pseudo-DMA port,
+/// whose request is VIA2's bit 2; then the block comes through the second
+/// channel (base `+0x32004`, control `+0x32009`) into RAM.
+#[test]
+fn the_8100s_second_channel_reads_a_block_from_the_internal_bus() {
+    let mut b = PdmBus::new(Model::Pm8100, 0);
+    b.targets2.attach_disk(0, disk());
+    let reg = |n: u32| scsi::SCSI2 + (n << 4);
+    amic_w(&mut b, reg(4), 0);
+    amic_w(&mut b, reg(0), 2);
+    amic_w(&mut b, reg(1), 0);
+    amic_w(&mut b, reg(3), 0xC1);
+    // READ (6) of block 9: four bytes in the FIFO, the last two by DMA.
+    for v in [0x08, 0, 0, 9] {
+        amic_w(&mut b, reg(2), v);
+    }
+    assert_ne!(amic_r(&mut b, amic::VIA2_IFR) & via2_int::SCSI2_DRQ, 0);
+    amic_w(&mut b, scsi::SCSI2 + scsi::PSEUDO_DMA, 1);
+    amic_w(&mut b, scsi::SCSI2 + scsi::PSEUDO_DMA, 0);
+    assert_ne!(amic_r(&mut b, amic::VIA2_IFR) & via2_int::SCSI2_IRQ, 0);
+    assert_eq!(
+        amic_r(&mut b, reg(5)),
+        0x18,
+        "function complete, bus service"
+    );
+    for (k, v) in [0u8, 0, 0x80, 0].into_iter().enumerate() {
+        amic_w(&mut b, scsi::DMA2_BASE + k as u32, v);
+    }
+    amic_w(&mut b, scsi::DMA2_CTRL, scsi::ctrl::RUN);
+    assert_eq!(amic_r(&mut b, scsi::DMA2_CTRL), scsi::ctrl::RUN);
+    amic_w(&mut b, reg(0), 0x00);
+    amic_w(&mut b, reg(1), 0x02);
+    amic_w(&mut b, reg(3), 0x90);
+    assert!(b.ram[0x8000..0x8200].iter().all(|&v| v == 9));
+    assert_eq!(b.scsi.dma2.addr, 0x8200);
+    assert_eq!(b.scsi.dma.addr, 0, "the first channel stayed put");
+    assert_eq!(std::mem::take(&mut b.dma_writes), vec![(0x8000, 0x200)]);
+    assert_eq!(b.targets2.blocks_read, 1);
+    // The 7100 has neither the chip nor its channel.
+    let mut b = PdmBus::new(Model::Pm7100, 0);
+    amic_w(&mut b, scsi::DMA2_CTRL, scsi::ctrl::RUN);
+    assert_eq!(b.scsi.dma2.stat, 0);
+}

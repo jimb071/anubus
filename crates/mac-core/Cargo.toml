@@ -1,0 +1,19 @@
+[package]
+name = "mac-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+
+# Multi-file example with its own unit tests (a local fake FTP server).
+[[example]]
+name = "mgftp"
+path = "examples/mgftp/main.rs"
+test = true

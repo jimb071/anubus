@@ -1,0 +1,22 @@
+name = "Matrix 07: G4 Sawtooth, Mac OS 9.2.2, Rage 128"
+description = "Test matrix (docs/test-matrix.md): PowerPC 7400 450 MHz with AltiVec, 256 MB, Rage 128 (524C) on AGP, USB keyboard and mouse, Screamer, Mac OS 9.2.2 on the sparse ATA disk, GMAC Ethernet through the NAT"
+model = "g4sawtooth"
+ram_kb = 262144
+rom = "roms/PowerPC/PowerMacG4_Sawtooth_4.2.8f1.rom"
+scsi_hd = "disks/G4_9.2.2_Sparse_2047MB_ID0.hda"
+fpu = true
+printer = false
+laserwriter = false
+g4_preset = "g4-sawtooth-450"
+cpu_mhz = 450
+scale = "2x"
+fast_boot = true
+skip_chime = false
+alt_command = true
+mouse_sensitivity = 0.5
+status_bar = true
+speed = 1
+window_mode = "windowed"
+
+[network]
+ethernet = true

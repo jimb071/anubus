@@ -1,0 +1,17 @@
+name = "Matrix 01: Macintosh SE, System 6.0.3 floppy"
+description = "Test matrix (docs/test-matrix.md): 68000 8 MHz, no FPU or MMU, 4 MB, System 6.0.3 from floppy 1, 512x342 1-bit, ADB, LocalTalk printer port"
+model = "se"
+ram_kb = 4096
+rom = "roms/MacSE_B2E362A8.rom"
+floppy1 = "disks/System_6.0.3.dsk"
+fpu = false
+printer = true
+laserwriter = true
+scale = "2x"
+fast_boot = true
+skip_chime = false
+alt_command = true
+mouse_sensitivity = 0.5
+status_bar = true
+speed = 1
+window_mode = "windowed"

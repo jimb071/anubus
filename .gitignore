@@ -1,0 +1,65 @@
+# Build output
+/target
+target/
+Cargo.lock.bak
+node_modules/
+pkg/
+
+# Apple ROMs, system software and disk images: never in the repository.
+# roms/ and disks/ are where they go; only the folders' READMEs are tracked.
+/roms/*
+!/roms/README.md
+/disks/*
+!/disks/README.md
+*.rom
+*.img
+*.dsk
+*.hfv
+*.hda
+*.iso
+*.toast
+*.cdr
+*.dmg
+*.smi
+*.image
+*.dc42
+*.sit
+*.sea
+*.hqx
+*.bin
+test_data/
+
+# What the app writes while it runs: PRAM and NVRAM dumps (in pram/; older
+# versions kept them in configs/), states, printouts, recordings,
+# screenshots.
+/pram/*
+!/pram/README.md
+configs/.last
+configs/.seeded
+configs/pram.bin
+configs/pram-*.bin
+configs/nvram-*.bin
+configs/desktop-*.txt
+prints/
+states/
+sounds/
+captures/
+*.state
+*.log
+full-release.txt
+
+# Profiles: only the three base profiles and the test matrix's are part of
+# the repository. The app seeds the per-model ones itself; the rest are a
+# user's own.
+configs/*.toml
+!configs/se-6.0.3.toml
+!configs/classic-6.0.8.toml
+!configs/classic-7.0.1.toml
+!configs/matrix-*.toml
+
+# Editor settings and Python caches.
+.vscode/
+scripts/__pycache__/
+
+# Machine-specific Cargo settings (the build output's location).
+/.cargo/config.toml

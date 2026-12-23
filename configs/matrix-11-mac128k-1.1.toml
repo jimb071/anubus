@@ -1,0 +1,16 @@
+name = "Matrix 11: Macintosh 512K, System 1.1 floppies"
+description = "Test matrix (docs/test-matrix.md): 68000 8 MHz, 512 KB, 64 KB ROM, System 1.1 (Finder 1.1g) from floppy 1, MacWrite's disk in the external 400K drive, 512x342 1-bit, keyboard and mouse without ADB, no SCSI"
+model = "mac512k"
+ram_kb = 512
+rom = "roms/68000/Mac128-512_28BA61CE.rom"
+floppy1 = "disks/New folder/System Disk.image.bin"
+floppy2 = "disks/New folder/Write.image.bin"
+fpu = false
+scale = "2x"
+fast_boot = true
+skip_chime = false
+alt_command = true
+mouse_sensitivity = 0.5
+status_bar = true
+speed = 1
+window_mode = "windowed"

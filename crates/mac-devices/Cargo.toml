@@ -1,0 +1,27 @@
+[package]
+name = "mac-devices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The host-GPU rasterisers of the Voodoo2 and the VSA-100 (`voodoo2::raster`),
+# through wgpu.
+gpu = ["dep:wgpu", "dep:pollster", "dep:bytemuck"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["derive", "std"] }
+mac-core = { path = "../mac-core" }
+font8x8 = { version = "0.3.1", default-features = false, features = ["unicode"] }
+wgpu = { version = "25", default-features = false, features = ["wgsl", "vulkan", "metal"], optional = true }
+pollster = { version = "0.4", optional = true }
+bytemuck = { version = "1", optional = true }
+
+[dev-dependencies]
+mac-cpu-68k = { path = "../mac-cpu-68k" }
+# Save-state round trips in the tests (the machines serialize with it).
+postcard = { version = "1", default-features = false, features = ["use-std"] }

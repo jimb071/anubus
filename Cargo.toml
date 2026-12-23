@@ -1,0 +1,61 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/mac-core",
+    "crates/mac-devices",
+    "crates/mac-cpu-68k",
+    "crates/mac-classic",
+    "crates/mac-web",
+    "crates/mac-desktop",
+    "crates/mac-disk-manager",
+    "crates/mac-files",
+    "crates/mac-ui",
+    "crates/ppc-core",
+    "crates/ppc-g3",
+    "crates/ppc-g4",
+    "crates/ppc-tnt",
+    "crates/ppc-pdm",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 3
+lto = true
+
+# Release speed without the link-time optimisation pass: for the test suites
+# that boot real ROMs (`cargo test --profile fast -p mac-classic`). The link is
+# much quicker after a change; the emulators run somewhat slower than in a
+# release build.
+[profile.fast]
+inherits = "release"
+lto = false
+incremental = true
+codegen-units = 16
+
+# Keep the emulator crates fast in debug builds: the boot integration test
+# runs hundreds of millions of emulated cycles.
+[profile.dev.package.mac-cpu-68k]
+opt-level = 3
+[profile.dev.package.mac-devices]
+opt-level = 3
+[profile.dev.package.mac-classic]
+opt-level = 3
+[profile.dev.package.mac-core]
+opt-level = 3
+[profile.dev.package.ppc-core]
+opt-level = 3
+[profile.dev.package.ppc-g3]
+opt-level = 3
+[profile.dev.package.ppc-g4]
+opt-level = 3

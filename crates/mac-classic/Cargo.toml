@@ -1,0 +1,20 @@
+[package]
+name = "mac-classic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+mac-core = { path = "../mac-core" }
+mac-cpu-68k = { path = "../mac-cpu-68k", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+mac-devices = { path = "../mac-devices" }
+
+[dev-dependencies]
+# The disk manager's volume rewrite, booted in `boot_iici`.
+mac-files = { path = "../mac-files" }

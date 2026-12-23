@@ -1,0 +1,59 @@
+[package]
+name = "mac-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+mac-core = { path = "../mac-core" }
+mac-ui = { path = "../mac-ui" }
+mac-files = { path = "../mac-files" }
+# The Disk Explorer shows volumes with the disk manager's file list.
+mac-disk-manager = { path = "../mac-disk-manager" }
+mac-classic = { path = "../mac-classic" }
+# `gpu`: the Voodoo2 can draw on the host GPU (`VOODOO2_RASTER`).
+mac-devices = { path = "../mac-devices", features = ["gpu"] }
+ppc-g3 = { path = "../ppc-g3" }
+ppc-g4 = { path = "../ppc-g4" }
+ppc-tnt = { path = "../ppc-tnt" }
+ppc-pdm = { path = "../ppc-pdm" }
+ppc-core = { path = "../ppc-core" }
+# Both Linux display servers are compiled in (X11 and Wayland, chosen at run time).
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita"] }
+softbuffer = "0.4"
+cpal = "0.15"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+font8x8 = { version = "0.3.1", default-features = false, features = ["unicode"] }
+egui = { version = "=0.36.2", default-features = false, features = ["default_fonts"] }
+egui-winit = { version = "=0.36.2", default-features = false }
+# GPU presentation (Vulkan; Metal on macOS); the softbuffer path stays as the fallback.
+wgpu = { version = "25", default-features = false, features = ["wgsl", "vulkan", "metal"] }
+pollster = "0.4"
+bytemuck = { version = "1", features = ["derive"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+openh264 = "0.9"
+mp4 = "0.14"
+miniz_oxide = "0.9.1"
+# The host's clipboard, as text only (F6 and F7).
+arboard = { version = "3", default-features = false }
+trash = "5"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader"] }
+
+# File dialogs: the native ones on Windows and macOS; on Linux the XDG desktop
+# portal (no GTK), which works under X11 and Wayland alike.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+rfd = "0.15"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+
+# The executable's icon and name on Windows (build.rs).
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

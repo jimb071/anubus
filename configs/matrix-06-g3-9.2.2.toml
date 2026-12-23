@@ -1,0 +1,20 @@
+name = "Matrix 06: Beige G3, Mac OS 9.2.2"
+description = "Test matrix (docs/test-matrix.md): PowerPC 750, 128 MB, ATI Rage on board with a DDC monitor, Screamer sound, Mac OS 9.2.2 on the sparse ATA disk, NAT Ethernet"
+model = "g3beige"
+ram_kb = 131072
+rom = "roms/PowerPC/PowerMacG3_79D68D63.rom"
+scsi_hd = "disks/G3_9.2.2_Sparse_2047MB_ID0.hda"
+fpu = true
+printer = false
+laserwriter = false
+scale = "2x"
+fast_boot = true
+skip_chime = false
+alt_command = true
+mouse_sensitivity = 0.5
+status_bar = true
+speed = 1
+window_mode = "windowed"
+
+[network]
+ethernet = true

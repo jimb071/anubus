@@ -1,0 +1,23 @@
+[package]
+name = "mac-cpu-68k"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Derive serde for the register file (save states).
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["derive"], optional = true }
+# Transcendental functions for the FPU (pure Rust, no_std, no allocation).
+libm = "0.2"
+
+[dev-dependencies]
+serde_json = "1"
+# Skip reporting for the tests that need the (not vendored) vector files.
+mac-core = { path = "../mac-core" }

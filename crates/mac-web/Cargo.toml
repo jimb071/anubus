@@ -1,0 +1,17 @@
+[package]
+name = "mac-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mac-core = { path = "../mac-core" }
+mac-classic = { path = "../mac-classic" }
+wasm-bindgen = "0.2"
