@@ -146,7 +146,7 @@ A second window opens only for a display card in a PCI slot beside the machine's
 
 - **The speed is above 1x.** The app plays sound only at 1x real time. During fast boot and at 2x to 8x or Unthrottled it is silent; it resumes a few frames after returning to 1x.
 - **Quadra 700 and 900 start-up chime**: this chime is hardware-compressed and is not reproduced. Put a recording at `sounds/quadra_chime.wav` (16-bit PCM WAV) to hear one; without it these Macs start silently. Later sounds play normally.
-- **LC 580 start-up chime**: not audible, the same way.
+- **LC 580 start-up chime**: not audible, and no recording stands in for it.
 - **The Mac's own volume** may be at zero (Sound control panel).
 - **The host's audio device**: check the debug drawer's Video/Audio filter for underruns.
 
@@ -192,6 +192,8 @@ F7 types the host's clipboard as key presses on a US keyboard layout. A Mac set 
 6. **3D cards**: choose a GPU rasteriser on the Expansion Slots page (see [Expansion Cards](Expansion-Cards)).
 7. `MAC_TIMING=1` prints, once a second, where the time goes (see [Command Line](Command-Line)).
 
+[Speed and Performance](Speed-and-Performance) covers all of this in full.
+
 ### The Mac's clock is wrong
 
 The app sets the Mac's clock to the host's local time and time zone, and keeps it in step about once a second, at any speed. A time you set yourself in the Mac (Date & Time) is kept as an offset. Mac OS X reads the clock only at start-up and keeps its own time, so above 1x it drifts: turn on "Set date & time automatically" in its Date & Time preferences (the built-in NAT passes network time through).
@@ -208,7 +210,7 @@ A state can only be loaded into the same kind of machine. Load the configuration
 
 ### After loading a state my disk is not updated
 
-On the G3 and G4, a state carries its own copy of the raw hard disks, and those are no longer written back to the image files after a load (the app says "State loaded (its disks are not written back to the image files)"). Sparse disks are not part of the state and keep being written in place.
+A state carries its own copy of the flat hard disks, and those are no longer written back to the image files after a load (the app says "State loaded (its disks are not written back to the image files)"). Sparse disks are not part of the state and keep being written in place.
 
 ## Linux
 
@@ -236,7 +238,7 @@ Install the development packages listed on [Installation and Building](Installat
 | PRAM and NVRAM | `pram/` |
 | Configurations | `configs/` |
 
-All are inside the app's home folder: normally the checkout it was built from, or the folder of a copied app with its own `roms/` or `configs/`, or `ANUBUS_HOME`. See [Installation and Building: The folders the app uses](Installation-and-Building#the-folders-the-app-uses).
+[Files and Folders](Files-and-Folders) has the full list. All are inside the app's home folder: normally the checkout it was built from, or the folder of a copied app with its own `roms/` or `configs/`, or `ANUBUS_HOME`. See [Installation and Building: The folders the app uses](Installation-and-Building#the-folders-the-app-uses).
 
 ### Can I run two copies of Anubus at once?
 

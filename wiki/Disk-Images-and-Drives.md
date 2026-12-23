@@ -1,6 +1,6 @@
 # Disk Images and Drives
 
-The emulated Mac's hard disks, floppies and CDs are image files on your computer. This page lists the image formats Anubus reads, explains partitioned disks and the Apple SCSI driver, shows every way to create a new blank disk (in the app and in the Disk Manager), how to attach disks to each machine (SCSI IDs, ATA master and slave, the two SCSI buses of the 8100 and 8500), size limits, how the start-up disk is chosen, and how and when your image files are written. Floppies and CDs have their own page: [CD-ROMs-and-Floppies](CD-ROMs-and-Floppies).
+The emulated Mac's hard disks, floppies and CDs are image files on your computer. This page lists the image formats Anubus reads, explains partitioned disks and the Apple SCSI driver, shows every way to create a new blank disk (in the app and in the Disk Manager), how to attach disks to each machine (SCSI IDs, ATA master and slave, the two SCSI buses of the 8100 and 8500), size limits, how the start-up disk is chosen, and how and when your image files are written. Floppies and CDs have their own page: [CD ROMs and Floppies](CD-ROMs-and-Floppies).
 
 > **A running Mac writes to its disk images.** Keep a copy of any image you care about, and point a configuration at a copy when you experiment. **F12 > Drives > Disk Tools > Duplicate a Disk Image...** makes one.
 
@@ -33,7 +33,7 @@ These can be opened and read (listed, previewed, files copied out), **read-only*
 - **ISO 9660** volumes (with Joliet or Rock Ridge names and Apple's extensions), and both sides of a Mac/PC hybrid CD.
 - **Segmented** Disk Copy images (`NAME_01ofNN.smi.bin` and `.part.bin` files) are not joined.
 
-To use the contents of such an image in the Mac, create a blank image and copy the files into it with the [Disk-Manager](Disk-Manager), or attach the image's folder as a host folder disk ([Moving-Files](Moving-Files)).
+To use the contents of such an image in the Mac, create a blank image and copy the files into it with the [Disk Manager](Disk-Manager), or attach the image's folder as a host folder disk ([Moving Files](Moving-Files)).
 
 ## Partitioned disks, bare volumes and the Apple SCSI driver
 
@@ -58,13 +58,13 @@ The driver is used for:
 
 **The Power Macs' ATA disks are different.** The G3 and G4 ignore an ATA hard disk that does not carry Apple's **ATA** driver, which only Drive Setup (in the Mac) writes. So on those machines, initialise every new hard disk with Drive Setup (see [Initialising a new disk in the Mac](#initialising-a-new-disk-in-the-mac)). A host folder disk for a G3 or G4 copies the ATA driver from a hard disk of the same configuration that Drive Setup initialised: mount such a disk at ID 0 first.
 
-**A disk on a PCI SCSI card** (`scsi-53c875`, on the G3 and G4) needs a SCSI Manager 4.3 driver: initialise a blank disk on the card with Drive Setup from a Mac OS 9 CD. Disks made with Apple HD SC Setup or Pack Folder carry an older driver and are not mounted there. See [Expansion-Cards](Expansion-Cards).
+**A disk on a PCI SCSI card** (`scsi-53c875`, on the G3 and G4) needs a SCSI Manager 4.3 driver: initialise a blank disk on the card with Drive Setup from a Mac OS 9 CD. Disks made with Apple HD SC Setup or Pack Folder carry an older driver and are not mounted there. See [Expansion Cards](Expansion-Cards).
 
 ## Creating a new disk
 
 ### In the app: F12 > Drives > Create
 
-Open **F12 > Drives**. Each hard disk row (each SCSI ID on the SCSI Macs; **Hard disk** and **Hard disk 2** on the G3 and G4) has **Mount...**, **Create** and **Eject**. **Create** opens this menu:
+Open **F12 > Drives**. Each hard disk row (each SCSI ID on the SCSI Macs; **Hard disk** and **Hard disk 2** on the G3 and G4, and SCSI IDs 2 to 6 on the Beige G3) has **Mount...**, **Create** and **Eject**. **Create** opens this menu:
 
 | Section of the menu | Choices | What you get |
 |---|---|---|
@@ -72,8 +72,8 @@ Open **F12 > Drives**. Each hard disk row (each SCSI ID on the SCSI Macs; **Hard
 | Sparse (the file grows as it is written) | 512 MB, 1024 MB, 2047 MB, 4000 MB | The same layout in a sparse image: a 2 GB disk takes a few KB on your computer until the Mac fills it. Default name `disks/Sparse_<size>MB_ID<n>.hda`. |
 | Large and blank (initialize it with Drive Setup) | 8 GB, 32 GB, 128 GB | **G3 and G4 only, Hard disk and Hard disk 2 only.** An empty sparse image with no partition map. Drive Setup lists it as "<not initialized>" and makes it a Mac OS Extended (HFS Plus) volume. A blank 128 GB image is about 528 KB on your computer. Default name `disks/Blank_<size>GB_ID<n>.hda`. |
 | Unformatted (the Mac offers to initialize it) | 20 MB, 40 MB | The partition map and driver with an all-zero volume: the Finder offers to initialise it. Default name `disks/Blank_<size>MB_unformatted_ID<n>.hda`. |
-| From a host folder | Pack Folder to a Disk Image... | A new disk holding a copy of a folder on your computer (one way). See [Moving-Files](Moving-Files). |
-| | Mount Folder (two-way)... | A folder on your computer shared as a disk, with the Mac's changes copied back. See [Moving-Files](Moving-Files). |
+| From a host folder | Pack Folder to a Disk Image... | A new disk holding a copy of a folder on your computer (one way). See [Moving Files](Moving-Files). |
+| | Mount Folder (two-way)... | A folder on your computer shared as a disk, with the Mac's changes copied back. See [Moving Files](Moving-Files). |
 
 Each choice asks where to save the file (in `disks/` by default), creates it and puts it at that ID in the configuration. Hard disk changes take effect at the Mac's next cold restart; the page title is marked `*` while one is pending.
 
@@ -81,11 +81,11 @@ On the G3 and G4 the Blank and Sparse choices still write the Apple **SCSI** lay
 
 **The LC 580 / Performa 580CD** also has an internal ATA disk: **F12 > Drives > Internal Hard Disk (ATA)** with **Mount...**, **Create** (blank sparse images of 250, 500, 1024 or 2047 MB, default name `disks/Blank_<size>MB_ATA.hda`) and **Eject**. Initialise a blank one with the Performa CD's **Internal HD Format** (then **Restore All Software**), or with Drive Setup from the Mac OS 8 CD.
 
-**A disk for a PCI SCSI card** is created on **F12 > Expansion Slots** (a "New disk size" field from 20 MB to 128 GB, and **Create...** on each SCSI ID's row); see [Expansion-Cards](Expansion-Cards).
+**A disk for a PCI SCSI card** is created on **F12 > Expansion Slots** (a "New disk size" field from 20 MB to 128 GB, and **Create...** on each SCSI ID's row); see [Expansion Cards](Expansion-Cards).
 
 ### In the Disk Manager: New Image...
 
-The [Disk-Manager](Disk-Manager)'s toolbar (and each pane's row) has **New Image...**:
+The [Disk Manager](Disk-Manager)'s toolbar (and each pane's row) has **New Image...**:
 
 | Kind | Sizes | Formats |
 |---|---|---|
@@ -104,7 +104,7 @@ A blank floppy has no boot blocks, as Apple's own initialisation leaves it. A fl
 | 68k Macs | Apple HD SC Setup (System 7 Disk Tools), Drive Setup (System 7.5 and later) | Not needed for disks the app makes, which already carry Apple's driver. |
 | LC 580 internal ATA disk | Internal HD Format (Performa CD), or Drive Setup (Mac OS 8 CD, Utilities) | Both tried. |
 | Beige G3, Blue & White G3, G4 | **Drive Setup** from a Mac OS CD (Utilities folder) | Select the disk listed as "<not initialized>" and press **Initialize**. Tried with Mac OS 9.2.2's Drive Setup on 2 GB and 128 GB sparse disks. |
-| G4 under Mac OS X 10.2 | Disk Utility (from the install CD) | Used to erase an 8 GB disk before installing Mac OS X; see [Installing-Mac-OS](Installing-Mac-OS). |
+| G4 under Mac OS X 10.2 | Disk Utility (from the install CD) | Used to erase an 8 GB disk before installing Mac OS X; see [Installing Mac OS](Installing-Mac-OS). |
 
 Known issue, now fixed: an older Anubus wrote blank HFS volumes that the System 7.5.3 Installer rejected with "An unknown error #-127 has occurred". A disk created by an older build can be fixed with **Special > Erase Disk** in the Finder before installing.
 
@@ -129,7 +129,7 @@ Details:
 - **The Beige G3's second hard disk** is only looked for by the Mac OS with the later G3 ROM (`78F57389`). With the first ROM (`79D68D63`) it stays unseen, and the F12 window says so.
 - **The Beige G3's SCSI bus**: the rows **SCSI 2** to **SCSI 6** on **F12 > Drives** are disks on the G3's built-in SCSI controller (`[scsi_extra]` in a profile). They are handled like the 68k Macs' SCSI disks: a volume without a partition map is wrapped with the Apple SCSI driver, a flat image is written back when the Mac changed it, a sparse image is used in place. Mac OS 9.2.2 has started to the Finder from a disk at SCSI ID 2 with no ATA disk present. The row whose ID the profile keeps the CD-ROM drive's disc under (ID 3 unless you chose another) is not available for a disk. Not yet tested: several SCSI disks at once, a SCSI disk beside an ATA start-up disk, and the later ROM (`78F57389`) with a SCSI disk.
 - On the Blue & White G3 and the G4s, IDs 2 to 6 are not used (the F12 window warns about a disk there); disks on a PCI SCSI card are set on **F12 > Expansion Slots**.
-- A path can be typed into a row, or chosen with **Mount...** (`.hda`, `.hfv`, `.img`, `.image`). In a profile, the keys are `scsi_hd` (ID 0), `scsi_hd2` (ID 1) and `[scsi_extra]` (IDs 2 to 6); see [Configuration-Profiles](Configuration-Profiles).
+- A path can be typed into a row, or chosen with **Mount...** (`.hda`, `.hfv`, `.img`, `.image`). In a profile, the keys are `scsi_hd` (ID 0), `scsi_hd2` (ID 1) and `[scsi_extra]` (IDs 2 to 6); see [Configuration Profiles](Configuration-Profiles).
 - Dropping an image file on the window attaches it at the first free ID (only IDs 0 and 1 on the G3 and G4); a file of 1.44 MB or less goes to floppy drive 1 instead, and a CD image to the CD drive. A dropped folder becomes a host folder disk.
 
 ## Size limits
@@ -178,8 +178,8 @@ Do not open an image that a running Mac uses in another program that writes to i
 ### Backups and copies
 
 - **F12 > Drives > Disk Tools > Duplicate a Disk Image...** copies any image (a sparse image stays sparse).
-- **F12 > Drives > Disk Tools > Disk Explorer...** lists the files on a drive's image (read-only), writing the Mac's changes back first, and copies files out to your computer. See [Moving-Files](Moving-Files).
+- **F12 > Drives > Disk Tools > Disk Explorer...** lists the files on a drive's image (read-only), writing the Mac's changes back first, and copies files out to your computer. See [Moving Files](Moving-Files).
 
 ## Host folders as disks
 
-A folder on your computer can be shared with the Mac as a disk: **F12 > Drives > Shared Folder > Share a host folder with the Mac**, **Create > Mount Folder (two-way)...** on a hard disk row, or by dropping a folder on the window. The folder is packed into an HFS disk image at each start (reused when nothing changed), and what the Mac changes is copied back into the folder on eject, restart and quit. On the G3 and G4 it takes the second hard disk slot. The details, limits and the one-way **Pack Folder to a Disk Image...** are on [Moving-Files](Moving-Files).
+A folder on your computer can be shared with the Mac as a disk: **F12 > Drives > Shared Folder > Share a host folder with the Mac**, **Create > Mount Folder (two-way)...** on a hard disk row, or by dropping a folder on the window. The folder is packed into an HFS disk image at each start (reused when nothing changed), and what the Mac changes is copied back into the folder on eject, restart and quit. On the G3 and G4 it takes the second hard disk slot. The details, limits and the one-way **Pack Folder to a Disk Image...** are on [Moving Files](Moving-Files).

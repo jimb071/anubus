@@ -48,7 +48,7 @@ Building on macOS has not yet been tested. The dependencies (winit, wgpu with it
 ## Getting the source
 
 ```
-git clone <repository URL> anubus
+git clone https://github.com/jimb071/anubus.git
 cd anubus
 ```
 

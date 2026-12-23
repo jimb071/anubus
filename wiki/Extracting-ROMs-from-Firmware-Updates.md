@@ -10,7 +10,7 @@ The Power Macintosh G3 (Blue & White), the Power Mac G4 (PCI Graphics) and the P
 | Power Mac G4 (PCI Graphics) | the same **G3 Firmware Update 1.1** | the same file (see [below](#the-power-mac-g4-pci-graphics)) |
 | Power Mac G4 (AGP Graphics, "Sawtooth") | **Power Mac G4 Firmware Update 4.2.8** | Open Firmware 4.2.8f1, 1,048,576 bytes, CRC32 `EF98482C` (the `Sawtooth` machine in the updater) |
 
-You also need the Anubus Disk Manager (`mac-disk-manager`), which is built with the rest of Anubus (see [Installation-and-Building](Installation-and-Building)).
+You also need the Anubus Disk Manager (`mac-disk-manager`), which is built with the rest of Anubus (see [Installation and Building](Installation-and-Building)).
 
 Nothing here runs on a Mac or needs one: the updater is read on your computer.
 

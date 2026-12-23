@@ -4,9 +4,12 @@
 - [Installation and Building](Installation-and-Building)
 - [Getting Started](Getting-Started)
 - [Supported Machines](Supported-Machines)
+- [Tested Software](Tested-Software)
 - [Command Line](Command-Line)
 - [Troubleshooting and FAQ](Troubleshooting-and-FAQ)
 - [Web Frontend](Web-Frontend)
+- [Glossary](Glossary)
+- [Reporting Problems](Reporting-Problems)
 
 **ROMs**
 - [ROMs](ROMs)
@@ -26,6 +29,8 @@
 - [Sound](Sound)
 - [Save States](Save-States)
 - [Configuration Profiles](Configuration-Profiles)
+- [Files and Folders](Files-and-Folders)
+- [Speed and Performance](Speed-and-Performance)
 - [Debug Drawer](Debug-Drawer)
 
 **Connecting the Mac**

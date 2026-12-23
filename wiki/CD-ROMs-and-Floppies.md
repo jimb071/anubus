@@ -1,6 +1,6 @@
 # CD-ROMs and Floppies
 
-Removable media in Anubus are image files you insert and eject while the Mac runs, much as you would handle real disks. This page covers the floppy drives of each machine, inserting, creating and ejecting floppies, the CD-ROM drive (SCSI on most Macs, ATAPI on the G3 and G4), changing discs while the Mac runs, mixed-mode CDs with audio tracks, and starting a Mac from a CD. Hard disks are on [Disk-Images-and-Drives](Disk-Images-and-Drives).
+Removable media in Anubus are image files you insert and eject while the Mac runs, much as you would handle real disks. This page covers the floppy drives of each machine, inserting, creating and ejecting floppies, the CD-ROM drive (SCSI on most Macs, ATAPI on the G3 and G4), changing discs while the Mac runs, mixed-mode CDs with audio tracks, and starting a Mac from a CD. Hard disks are on [Disk Images and Drives](Disk-Images-and-Drives).
 
 Everything here is on **F12 > Removable Media**. Its **Insert...** and **Eject** buttons act on the running Mac at once: there is no Apply and nothing is asked. A disk the Mac ejects by itself (dragged to the Trash, Put Away, Special > Eject) leaves its drive on this page too.
 
@@ -30,7 +30,7 @@ Everything here is on **F12 > Removable Media**. Its **Insert...** and **Eject**
 
 A floppy image can be raw (`.dsk`, `.img`), Disk Copy 4.2 (`.image`, `.dc42`), or Disk Copy 4.2 inside MacBinary (`.bin`, as many 1984 disks are kept). **Insert...** also takes a StuffIt or BinHex archive (`.sit`, `.sea`, `.hqx`, or a MacBinary `.bin` holding one): see [below](#archives-as-floppies).
 
-Only raw images are written back. A Disk Copy 4.2 or MacBinary image can be changed by the Mac during the session, but those changes are not saved. To keep changes, use a raw `.dsk` (the [Disk-Manager](Disk-Manager) can make one and copy files across).
+Only raw images are written back. A Disk Copy 4.2 or MacBinary image can be changed by the Mac during the session, but those changes are not saved. To keep changes, use a raw `.dsk` (the [Disk Manager](Disk-Manager) can make one and copy files across).
 
 There is no write-protect switch for a floppy. To protect a disk, insert a copy, or use a Disk Copy 4.2 image (whose changes are never saved).
 
@@ -109,9 +109,9 @@ Disc changes on the 7100, 8100 and 8500 have not yet been tested.
 ### Which discs mount
 
 - **Discs with an Apple partition map and driver** (Mac OS install CDs, most Mac HFS CDs, hybrid Mac/PC discs): the ROM and the Mac mount them, even without the CD-ROM extension.
-- **A bare HFS volume** (an image of just the volume): Anubus wraps it with the Apple SCSI driver (`disks/apple_scsi_driver.bin`, see [Disk-Images-and-Drives](Disk-Images-and-Drives)) so it mounts like a hard disk image.
+- **A bare HFS volume** (an image of just the volume): Anubus wraps it with the Apple SCSI driver (`disks/apple_scsi_driver.bin`, see [Disk Images and Drives](Disk-Images-and-Drives)) so it mounts like a hard disk image.
 - **HFS discs made by Toast without a driver in their map** (games often are): mount with Apple's CD-ROM software (tried with System 7.5.3 and the Quake II CD).
-- **Pure ISO 9660 discs** (PC CDs): attached, but the ROM cannot mount them; mounting them through Apple's CD-ROM software and its ISO 9660 support has not yet been tested. The [Disk-Manager](Disk-Manager) reads them on your computer.
+- **Pure ISO 9660 discs** (PC CDs): attached, but the ROM cannot mount them; mounting them through Apple's CD-ROM software and its ISO 9660 support has not yet been tested. The [Disk Manager](Disk-Manager) reads them on your computer.
 - **DVD images** (larger than an 80-minute CD) on the G3 and G4 make the drive a DVD-ROM drive. A real Mac OS X 10.4 DVD has not yet been tested. Disc images are read whole into memory: a 4 GB image costs 4 GB of RAM.
 
 ## CDs with audio tracks
@@ -134,7 +134,7 @@ What has been tried, by machine:
 | LC 580 / Performa 580CD | Its Performa CD | Starts to its Finder; a disc put in at the question mark starts the machine. |
 | Power Macintosh G3 (Beige) | Mac OS 8.5, 9.0.4 and 9.2.2 CDs | Start to the Finder. |
 | Power Macintosh G4 (AGP Graphics) | Mac OS 9.2.2 CD; Mac OS X 10.2 install CD | 9.2.2 starts to the Finder; the 10.2 CD starts its Installer. |
-| Power Macintosh 7100, 8100, 8500 | | Not yet tested. |
+| Power Macintosh 7100, 8100, 8500 | The System 7.5.3 CD starts all three to the Finder (see [Tested Software](Tested-Software)). | Other discs are not yet tested. |
 
 How the Mac chooses the CD:
 
@@ -142,4 +142,4 @@ How the Mac chooses the CD:
 - **G4:** set **F12 > Drives > Start-up Disk** to **CD-ROM drive**, and back to **Automatic** or **Internal hard disk** after an install.
 - **Beige G3:** the Mac OS in the ROM chooses; with no hard disk carrying a system, it starts from the CD.
 
-For full walkthroughs, see [Installing-Mac-OS](Installing-Mac-OS).
+For full walkthroughs, see [Installing Mac OS](Installing-Mac-OS).

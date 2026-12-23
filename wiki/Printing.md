@@ -108,7 +108,7 @@ Not yet tested: a complete print from a LaserWriter driver; the System 6 LaserWr
 
 ## The prints folder
 
-`prints/` is in the Anubus folder (the top of the source tree the app was built from), next to `configs/` and `disks/`. It is made when the first job is saved. **Open Prints Folder** opens it.
+`prints/` is in the Anubus folder (see [Files and Folders](Files-and-Folders)), next to `configs/` and `disks/`. It is made when the first job is saved or when **Open Prints Folder** is used, which opens it.
 
 Print jobs are not part of a [save state](Save-States).
 

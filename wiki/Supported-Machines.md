@@ -22,9 +22,9 @@ Anubus emulates thirty Macintosh models, from the 1984 Macintosh 128K to the Pow
 | Macintosh Classic II (`classicii`) | 68030 | `3193670E` | 2, 4, 6, 10 MB | System 7.0.1 |
 | Macintosh LC II (`lcii`) | 68030 | `35C28F5F` | 4, 6, 8, 12 MB | System 7.0.1, 7.5.3 |
 | Macintosh LC III (`lciii`) | 68030 | `ECBBC41C` | 4 to 36 MB | System 7.5.3 |
-| Macintosh Quadra 700 (`quadra700`) | 68040 | `420DBFF3` | 4, 8, 16, 68 MB | System 7.0.1, 7.5.3, Mac OS 8.0 |
-| Macintosh Quadra 900 (`quadra900`) | 68040 | `420DBFF3` | 4 to 256 MB | System 7.0.1, 7.5.3 |
-| Macintosh Quadra 950 (`quadra950`) | 68040 | `3DC27823` | 4 to 256 MB | System 7.0.1 |
+| Macintosh Quadra 700 (`quadra700`) | 68040 | `420DBFF3` | 4, 8, 16, 68 MB | System 7.0.1, 7.5.3, Mac OS 8.0, 8.1 |
+| Macintosh Quadra 900 (`quadra900`) | 68040 | `420DBFF3` | 4 to 256 MB | System 7.0.1, 7.5.3, Mac OS 8.1 |
+| Macintosh Quadra 950 (`quadra950`) | 68040 | `3DC27823` | 4 to 256 MB | System 7.0.1, 7.5.3 |
 | Macintosh Quadra 650 (`quadra650`) | 68040 | `F1ACAD13` | 8 to 136 MB | System 7.5, 7.5.3, 7.6, Mac OS 8.1 |
 | Macintosh Quadra 800 (`quadra800`) | 68040 | `F1ACAD13` (or `F1A6F343`) | 8 to 136 MB | System 7.5, 7.5.3, 7.6, Mac OS 8.1 |
 | Macintosh Centris 650 (`centris650`) | 68040 | `F1ACAD13` (or `F1A6F343`) | 8 to 136 MB | System 7.5.3, Mac OS 8.1 |
@@ -253,7 +253,7 @@ The default configuration starts `disks/Quadra_2047MB_ID1.hda`, a sparse System 
 | Sound | The Enhanced ASC. Its start-up chime is hardware-compressed and not reproduced: the app plays `sounds/quadra_chime.wav` instead if you provide one, otherwise the Mac starts silently |
 | Ethernet | No (its SONIC chip is not emulated on this board) |
 | Accepted systems | System 7.0.1 to Mac OS 8.1 |
-| Known to start | System 7.0.1, 7.5.3 (24- and 32-bit addressing), Mac OS 8.0 from its install CD |
+| Known to start | System 7.0.1, 7.5.3 (24- and 32-bit addressing), Mac OS 8.0 from its install CD, Mac OS 8.1 from a volume prepared beforehand |
 
 ### Macintosh Quadra 900 and 950
 
@@ -268,7 +268,7 @@ The default configuration starts `disks/Quadra_2047MB_ID1.hda`, a sparse System 
 | SCSI | Two 53C96 buses; the disks go on the first, the second is empty | same |
 | Power | Soft power (Egret): Shut Down switches the machine off | same |
 | Accepted systems | System 7.0.1 to Mac OS 8.1 | same |
-| Known to start | System 7.0.1, 7.5.3 | System 7.0.1 |
+| Known to start | System 7.0.1, 7.5.3, Mac OS 8.1 | System 7.0.1, 7.5.3 |
 
 The processor-clock multiplier is not offered on these two. A larger memory makes the ROM's start-up memory test longer (at 256 MB the Finder comes at about frame 4,000 against 460 at 16 MB).
 
@@ -371,9 +371,9 @@ Not emulated yet: the floppy drive (SWIM3), Ethernet (MACE), video input. Its Op
 | Sound | Screamer: the start-up chime and alert sounds |
 | Ethernet | Built-in, connected to the host's network through the NAT (DHCP gives the Mac 10.0.2.15) |
 | Accepted systems | Mac OS 8.0 to 9.2.2 |
-| Known to start | Mac OS 8.5, 9.0.4 and 9.2.2, from CD and from an ATA hard disk |
+| Known to start | Mac OS 8.5, 9.0.4 and 9.2.2, from CD and from an ATA hard disk; Mac OS 9.2.2 also from a SCSI hard disk |
 
-Limitations: the second ATA disk (the slave) is only seen with the later ROM, `78F57389`. 800K floppies (SWIM3), sound input, 1920x1080 and the Rage Pro are not supported. A USB card in a slot is found by Open Firmware, but Mac OS 9.2.2 has no USB support for this machine. SCSI disks on the G3's internal SCSI bus work in the emulation but the app does not attach any there yet.
+Limitations: the second ATA disk (the slave) is only seen with the later ROM, `78F57389`. 800K floppies (SWIM3), sound input, 1920x1080 and the Rage Pro are not supported. A USB card in a slot is found by Open Firmware, but Mac OS 9.2.2 has no USB support for this machine.
 
 ### Power Macintosh G3 (Blue & White)
 

@@ -219,7 +219,7 @@ Hard disks and shared folders. They come in at the next cold reboot.
 
 **Hard Disks**
 
-- SCSI models list IDs 0 to 6; ATA models list **Hard disk:** and **Hard disk 2:**.
+- SCSI models list IDs 0 to 6; ATA models list **Hard disk:** and **Hard disk 2:**. The Beige G3 lists both: its two ATA disks, then SCSI IDs 2 to 6 of its built-in SCSI bus.
 - Each row has a path field, **Mount...**, **Create** and **Eject**.
 - **Create** offers blank formatted disks (20, 40, 80 or 250 MB), sparse disks (512, 1024, 2047 or 4000 MB), large blank disks (8, 32 or 128 GB, on Power Macs), unformatted disks (20 or 40 MB), and two ways to use a host folder: **Pack Folder to a Disk Image...** and **Mount Folder (two-way)...**.
 - On the 8500 and 8100 an **External** checkbox puts the ID on the external SCSI bus.

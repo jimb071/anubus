@@ -5,8 +5,8 @@ This page walks through getting a working system onto an emulated Mac, family by
 Before you start:
 
 - Have the machine's ROM in place ([ROMs](ROMs)).
-- For the SCSI Macs, have the Apple SCSI driver in `disks/apple_scsi_driver.bin` (made once from a System 7 Disk Tools floppy image; see [Disk-Images-and-Drives](Disk-Images-and-Drives#partitioned-disks-bare-volumes-and-the-apple-scsi-driver)). The app needs it to create blank SCSI disks.
-- Know where things are: **F12 > Quickstart** chooses the model, **F12 > Drives** holds the hard disks and the start-up disk, **F12 > Removable Media** the floppies and CDs. See [Getting-Started](Getting-Started) and [Hardware-Properties-Window](Hardware-Properties-Window).
+- For the SCSI Macs, have the Apple SCSI driver in `disks/apple_scsi_driver.bin` (made once from a System 7 Disk Tools floppy image; see [Disk Images and Drives](Disk-Images-and-Drives#partitioned-disks-bare-volumes-and-the-apple-scsi-driver)). The app needs it to create blank SCSI disks.
+- Know where things are: **F12 > Quickstart** chooses the model, **F12 > Drives** holds the hard disks and the start-up disk, **F12 > Removable Media** the floppies and CDs. See [Getting Started](Getting-Started) and [Hardware Properties Window](Hardware-Properties-Window).
 - Work on copies. A running Mac writes to its disk images.
 
 ## Which systems each model runs
@@ -107,7 +107,7 @@ The resulting disk also starts other 68k Macs that System 7.5.3 supports: the bo
 
 Tried: the Quadra 700 starting Mac OS 8.0 from its CD to the Finder with nothing else on the bus. **Installing** Mac OS 8.0 from the CD onto a blank SCSI disk has **not yet been tested**: the steps would be to create a blank disk on **SCSI 0** (**Create > Sparse > 2047 MB...**), start from the CD as above (the blank disk has no System, so the ROM still picks the CD), run Mac OS Install onto it, then eject the CD and restart.
 
-Mac OS 8.1 has been started on the Quadra 900 and the Quadra 650/800 from a volume prepared beforehand; installing it in Anubus has not been tested. The 68040 Quadras stop at Mac OS 8.1.
+Mac OS 8.1 has been started on the Quadra 700, the Quadra 900 and the Quadra 650/800 from a volume prepared beforehand; installing it in Anubus has not been tested. The 68040 Quadras stop at Mac OS 8.1.
 
 ### LC 580 / Performa 580CD and the Performa CD
 
@@ -132,7 +132,7 @@ Their default configurations expect `disks/Startup_7.5.3.hfv`: a bare System 7.5
 2. On the 8100 the disk is on the internal bus; tick **External** on its row to put it on the external bus instead. On the 8500 likewise (internal: MESH; external: the 53C94).
 3. Choose the model in **F12 > Quickstart** and start.
 
-**Installing a system on these machines has not yet been tested.** Neither starting from an install CD nor running an Installer on them has been tried, nor Mac OS 8.1. A volume that already holds a System 7.5.3 suitable for a Power Macintosh is what has been run.
+**Installing a system on these machines has not yet been tested.** The System 7.5.3 CD starts all three to the Finder, but running its Installer has not been tried, nor Mac OS 8.1. A volume that already holds a System 7.5.3 suitable for a Power Macintosh is what has been run otherwise.
 
 ## Power Macintosh G3 (Beige): Mac OS 8.5 to 9.2.2
 
@@ -151,7 +151,7 @@ The Beige G3 starts Mac OS 8.5, 9.0.4 and 9.2.2 from their CDs, and Mac OS 9.2.2
 Notes:
 
 - A **second hard disk** (**Hard disk 2**, the ATA slave) is only seen by the Mac OS with the later G3 ROM, `78F57389`. Choose it on **F12 > CPU, ROM & RAM** if you have it.
-- A disk on the Beige G3's built-in SCSI bus goes on the rows **SCSI 2** to **SCSI 6** of **F12 > Drives**; **Hard disk** and **Hard disk 2** are ATA. Mac OS 9.2.2 has started from a SCSI disk there. See [Disk-Images-and-Drives](Disk-Images-and-Drives).
+- A disk on the Beige G3's built-in SCSI bus goes on the rows **SCSI 2** to **SCSI 6** of **F12 > Drives**; **Hard disk** and **Hard disk 2** are ATA. Mac OS 9.2.2 has started from a SCSI disk there. See [Disk Images and Drives](Disk-Images-and-Drives).
 - Mac OS 9.2.2 on the Beige G3 has no USB support from its CD, so a USB card in a PCI slot does nothing there.
 - Installing Mac OS 8.5 or 9.0.4 onto a disk has not been tried (they have been started from their CDs, and 9.0.4 from a disk prepared beforehand).
 
@@ -200,10 +200,10 @@ Installing a system on these two has **not yet been tested**. What has been run:
 - Mac OS 9.2.2 starts to the Finder on both, from a copy of a disk on which Mac OS 9.2.2 was installed on the G4 (AGP Graphics), attached to either ATA controller. So one way to get a system there is to install it on the G4 (AGP Graphics) as above and give the Blue & White a copy of the disk.
 - Mac OS X 10.2 starts to its window server on the Blue & White G3 from an installed disk; the Setup Assistant and the desktop were not run there.
 
-Both machines need a display card: by default a `rage128-pci` card, which needs its Mac expansion ROM in `roms/PowerPC/expansion/`; the `anubus-gfx` card needs nothing. See [ROMs](ROMs#expansion-rom-files-for-pci-cards) and [Expansion-Cards](Expansion-Cards).
+Both machines need a display card: by default a `rage128-pci` card, which needs its Mac expansion ROM in `roms/PowerPC/expansion/`; the `anubus-gfx` card needs nothing. See [ROMs](ROMs#expansion-rom-files-for-pci-cards) and [Expansion Cards](Expansion-Cards).
 
 ## Moving a system between disks and machines
 
-- A host folder shared with the Mac ([Moving-Files](Moving-Files)) is the easiest way to bring installers, updates and applications in.
-- StuffIt and BinHex archives can be expanded by the app into floppy or disk images ([CD-ROMs-and-Floppies](CD-ROMs-and-Floppies#archives-as-floppies)).
-- Large flat images can be converted to sparse ones with the Disk Manager's **Convert to Sparse...**: the Mac starts from the converted disk as before, and the app no longer reads it whole into memory ([Disk-Images-and-Drives](Disk-Images-and-Drives#how-and-when-images-are-written)).
+- A host folder shared with the Mac ([Moving Files](Moving-Files)) is the easiest way to bring installers, updates and applications in.
+- StuffIt and BinHex archives can be expanded by the app into floppy or disk images ([CD ROMs and Floppies](CD-ROMs-and-Floppies#archives-as-floppies)).
+- Large flat images can be converted to sparse ones with the Disk Manager's **Convert to Sparse...**: the Mac starts from the converted disk as before, and the app no longer reads it whole into memory ([Disk Images and Drives](Disk-Images-and-Drives#how-and-when-images-are-written)).

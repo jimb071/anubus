@@ -239,7 +239,7 @@ Older profiles may have `sample_rate`; it was never used (the host device's rate
 |---|---|---|---|
 | `jit_cache_pages` | number | `8192` | G3 and G4: pages of the PowerPC translator's code cache (512 to 16384). The environment variable `PPC_JIT_PAGES` wins over it. |
 | `timing_log` | true/false | `false` | Write the per-second timing log to a file. See [Debug Drawer](Debug-Drawer). |
-| `timing_log_path` | text | empty | The log file, relative to the folder Anubus was started from. With no file named, no log is written (the Advanced page suggests `timing.log`). |
+| `timing_log_path` | text | empty | The log file; a relative name is relative to the Anubus folder (see [Files and Folders](Files-and-Folders)). With no file named, no log is written (the Advanced page suggests `timing.log`). |
 
 ## Examples
 

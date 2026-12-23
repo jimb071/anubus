@@ -94,7 +94,7 @@ Any of these, the first one found wins:
 
 1. The environment variable `MAC_TIMING_LOG=file`: lines are appended to that file.
 2. The environment variable `MAC_TIMING` (any value): lines go to standard error (the terminal Anubus was started from).
-3. **F12 > Advanced > Write the per-second timing log (MAC_TIMING) to a file**, with the file name in the field beside it (**Browse...** picks one; `timing.log` is suggested). A relative name is relative to the folder Anubus was started from. This setting takes effect at once and is saved in the configuration (`timing_log` and `timing_log_path` under `[advanced]`).
+3. **F12 > Advanced > Write the per-second timing log (MAC_TIMING) to a file**, with the file name in the field beside it (**Browse...** picks one; `timing.log` is suggested). A relative name is relative to the Anubus folder (a name given in `MAC_TIMING_LOG` instead is relative to the folder Anubus was started from). This setting takes effect at once and is saved in the configuration (`timing_log` and `timing_log_path` under `[advanced]`).
 
 A log file is appended to, never replaced. Each run starts with a line `timing: run started, unix time N`. Anubus prints `timing: logging to <file>` when it opens one, and falls back to standard error if it cannot write it.
 

@@ -78,7 +78,7 @@ Notes:
 - Only the **default configurations** (the profiles the app writes on first start, one per model and preset) are filled in by Rescan and Apply. A profile you made yourself keeps its `rom` exactly as you set it. A profile with no `rom` at all still starts with the best ROM found for its model.
 - **F12 > Quickstart**: choosing a model, or **Reset to Model Defaults**, takes the ROM the last scan matched to that model.
 
-See [Configuration-Profiles](Configuration-Profiles) for the `rom` and `rom_search` keys of a profile, and [Hardware-Properties-Window](Hardware-Properties-Window) for the rest of the F12 window.
+See [Configuration Profiles](Configuration-Profiles) for the `rom` and `rom_search` keys of a profile, and [Hardware Properties Window](Hardware-Properties-Window) for the rest of the F12 window.
 
 ## Every ROM the app knows
 
@@ -116,10 +116,10 @@ See [Configuration-Profiles](Configuration-Profiles) for the `rom` and `rom_sear
 | Power Macintosh 8500 (and 7500, 9500) | `96CD923D` | `A39FB2B9` | 4 MB | `PowerPC/PowerMac7300-7500-8500-9500_96CD923D.rom` | Main ROM; the "7300" in the file name is historical, the 7300's ROM is another one |
 | Power Macintosh 8500 (and 7500, 9500) | `9630C68B` | `FDAD904D` | 4 MB | (any) | Later ROM, an alternate revision; not yet tested |
 | Power Macintosh G3 (Beige) | `79D68D63` | `74A3BADF` | 4 MB | `PowerPC/PowerMacG3_79D68D63.rom` | Main ROM |
-| Power Macintosh G3 (Beige) | `78F57389` | `A7A4DBD3` | 4 MB | (any) | Alternate revision; needed for a second ATA hard disk (see [Disk-Images-and-Drives](Disk-Images-and-Drives)) |
+| Power Macintosh G3 (Beige) | `78F57389` | `A7A4DBD3` | 4 MB | (any) | Alternate revision; needed for a second ATA hard disk (see [Disk Images and Drives](Disk-Images-and-Drives)) |
 | Power Macintosh G3 (Beige) | `78FDB784` | not listed | 4 MB | (any) | Alternate revision, known by its header only |
-| Power Macintosh G3 (Blue & White), Power Mac G4 (PCI Graphics) | `4800060C` (Open Firmware 3.1.1, build 1.1f4) | `35C1363F` | 1 MB | `PowerPC/PowerMacG3_BlueWhite_1.1f4.rom` | Built from Apple's G3 Firmware Update 1.1: [Extracting-ROMs-from-Firmware-Updates](Extracting-ROMs-from-Firmware-Updates) |
-| Power Macintosh G4 (AGP Graphics, "Sawtooth") | `4E800020` (Open Firmware 4.2.8f1) | `EF98482C` | 1 MB | `PowerPC/PowerMacG4_Sawtooth_4.2.8f1.rom` | Built from Apple's Power Mac G4 Firmware Update 4.2.8: [Extracting-ROMs-from-Firmware-Updates](Extracting-ROMs-from-Firmware-Updates) |
+| Power Macintosh G3 (Blue & White), Power Mac G4 (PCI Graphics) | `4800060C` (Open Firmware 3.1.1, build 1.1f4) | `35C1363F` | 1 MB | `PowerPC/PowerMacG3_BlueWhite_1.1f4.rom` | Built from Apple's G3 Firmware Update 1.1: [Extracting ROMs from Firmware Updates](Extracting-ROMs-from-Firmware-Updates) |
+| Power Macintosh G4 (AGP Graphics, "Sawtooth") | `4E800020` (Open Firmware 4.2.8f1) | `EF98482C` | 1 MB | `PowerPC/PowerMacG4_Sawtooth_4.2.8f1.rom` | Built from Apple's Power Mac G4 Firmware Update 4.2.8: [Extracting ROMs from Firmware Updates](Extracting-ROMs-from-Firmware-Updates) |
 
 ### Recognised, but no emulated machine uses them
 
@@ -180,7 +180,7 @@ Some PCI cards for the Power Macs carry their own ROM (an "expansion" or "option
 
 Important:
 
-- **The Blue & White G3 and the Power Mac G4 (PCI Graphics) have no video on the board.** Their default configuration puts a `rage128-pci` card in slot J12, which needs the Rage 128 Mac ROM above. Without that file, put the `anubus-gfx` card in J12 instead (it needs no file). See [Expansion-Cards](Expansion-Cards).
+- **The Blue & White G3 and the Power Mac G4 (PCI Graphics) have no video on the board.** Their default configuration puts a `rage128-pci` card in slot J12, which needs the Rage 128 Mac ROM above. Without that file, put the `anubus-gfx` card in J12 instead (it needs no file). See [Expansion Cards](Expansion-Cards).
 - A ROM must contain an Open Firmware image. A card ROM for PCs (x86 code only) is refused: "the ROM has no Open Firmware image (a PC card's ROM?)".
 - A ROM made for other PCI IDs is refused with the IDs it names, for example "the ROM is for PCI 1002:5245, not the scsi-53c875 (1000:000F/008F)".
 - A dump that is cut short or whose FCode checksum does not match is shown in amber with the problem, and the F12 window warns; it may still work.
@@ -196,9 +196,9 @@ Some of these ROMs exist only inside the vendor's firmware updater or driver pac
 The cleanest ROM is one you read out of your own machine. General guidance:
 
 1. On the real Mac, run a ROM-dumping utility (several classic freeware utilities exist for this; other classic Mac emulators document them). It copies the ROM from memory into a file. Save the file to a disk you can move to your computer (a floppy, a Zip disk, a network share, or a serial transfer).
-2. Move the file to your computer **as a plain file**. If it arrives inside a MacBinary or BinHex wrapper, or with a resource fork, keep only the data fork. The [Disk-Manager](Disk-Manager) can copy files out of Mac disk images.
+2. Move the file to your computer **as a plain file**. If it arrives inside a MacBinary or BinHex wrapper, or with a resource fork, keep only the data fork. The [Disk Manager](Disk-Manager) can copy files out of Mac disk images.
 3. Check the size: it must be exactly the size in the tables above (for example 262,144 bytes for an SE, 524,288 for a IIci, 1,048,576 for a Quadra 700, 4,194,304 for an Old World Power Mac).
 4. Name it with a `.rom` extension and put it under `roms/`.
 5. Open **F12 > CPU, ROM & RAM** and press **Rescan**. The file should show **Verified** or **Alternate**. If it shows **Bad checksum**, compare its header and CRC32 with the tables: a wrong size usually means the utility saved too much or too little.
 
-The Blue & White G3 and the G4 Sawtooth boot ROMs are not dumped: build them from Apple's updaters, as [Extracting-ROMs-from-Firmware-Updates](Extracting-ROMs-from-Firmware-Updates) explains.
+The Blue & White G3 and the G4 Sawtooth boot ROMs are not dumped: build them from Apple's updaters, as [Extracting ROMs from Firmware Updates](Extracting-ROMs-from-Firmware-Updates) explains.

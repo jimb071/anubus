@@ -35,13 +35,11 @@ Two settings on **F12 > Sound, Network & Input** speed up the start of the compa
 | **Fast boot** | The chime plays at normal speed (the first 100 frames), then the Mac runs flat out, silent, until it first reads its start-up disk or shows the flashing disk icon, then drops back to normal speed. It never runs flat out for more than 5,400 frames (90 seconds of Mac time). | On |
 | **Skip chime** | Runs flat out from the very first frame, so the chime is skipped (not heard) as well. | Off |
 
-On the Quadras, the LC 580 and every Power Mac they would have no effect, so the page does not show them there: those Macs start at normal speed. **Skip chime** can be ticked only while **Fast boot** is on.
+On the Quadras, the LC 580 and every Power Mac they would have no effect, so the page does not show them there: those Macs start at normal speed. **Skip chime** can be ticked only while **Fast boot** is on. Both take effect at the next start.
 
 ### The Quadra and LC 580 chime
 
 The Quadras' ROM plays its start-up chime in a compressed format built into the sound chip, which has not been worked out. So the chime is silent on these machines, unless you supply a recording: put a 16-bit PCM `.wav` file of a Quadra's chime at `sounds/quadra_chime.wav` in the Anubus folder, and the Quadra models play it in place of the ROM's chime. None is included. The LC 580's chime is silent, and does not use that file.
-
-Both take effect at the next start.
 
 ## Audio CDs
 

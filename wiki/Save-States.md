@@ -19,7 +19,7 @@ Each configuration has one quick slot; a new `F5` replaces it. `F9` before any `
 To keep several states:
 
 1. Open **F12 > Capture & States**.
-2. Press **Save State...**. The dialog opens in the `states/` folder with a name made of the configuration's name and the time, such as `Macintosh IIci 2026-12-12 18.05.32.state`. Characters Windows does not allow in file names (such as the `/` in "8500/120") are replaced with `-`, so the suggested name always saves. Change it if you like and save.
+2. Press **Save State...**. The dialog opens in the `states/` folder with a name made of the configuration's name and the time, such as `Macintosh IIci 2001-03-24 18.05.32.state`. Characters Windows does not allow in file names (such as the `/` in "8500/120") are replaced with `-`, so the suggested name always saves. Change it if you like and save.
 3. Later, press **Load State...** and pick a `.state` file.
 
 States can live anywhere; `states/` (in the Anubus folder) is only the default.

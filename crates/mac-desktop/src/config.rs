@@ -638,7 +638,8 @@ pub struct AdvancedCfg {
     /// Write the per-second timing log (`MAC_TIMING`) to `timing_log_path`.
     /// `MAC_TIMING_LOG` or `MAC_TIMING` in the environment win over it.
     pub timing_log: bool,
-    /// The log's file; relative to the directory the app was started in.
+    /// The log's file; a relative name is inside the app's home folder, as
+    /// the profile's other paths (`resolve`).
     pub timing_log_path: String,
 }
 

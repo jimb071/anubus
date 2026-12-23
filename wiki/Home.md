@@ -36,7 +36,7 @@ If you are new, read these pages in order:
 4. [Disk Images and Drives](Disk-Images-and-Drives): floppy and hard disk images, creating blank disks.
 5. [Installing Mac OS](Installing-Mac-OS): putting a system onto a blank disk.
 
-If something goes wrong, look at [Troubleshooting and FAQ](Troubleshooting-and-FAQ).
+If something goes wrong, look at [Troubleshooting and FAQ](Troubleshooting-and-FAQ), and if that does not settle it, [Reporting Problems](Reporting-Problems) says what to send and where. Unfamiliar words are in the [Glossary](Glossary).
 
 ## All pages
 
@@ -44,9 +44,12 @@ If something goes wrong, look at [Troubleshooting and FAQ](Troubleshooting-and-F
 - [Installation and Building](Installation-and-Building)
 - [Getting Started](Getting-Started)
 - [Supported Machines](Supported-Machines)
+- [Tested Software](Tested-Software)
 - [Command Line](Command-Line)
 - [Troubleshooting and FAQ](Troubleshooting-and-FAQ)
 - [Web Frontend](Web-Frontend)
+- [Glossary](Glossary)
+- [Reporting Problems](Reporting-Problems)
 
 **ROMs**
 - [ROMs](ROMs)
@@ -66,16 +69,18 @@ If something goes wrong, look at [Troubleshooting and FAQ](Troubleshooting-and-F
 - [Sound](Sound)
 - [Save States](Save-States)
 - [Configuration Profiles](Configuration-Profiles)
+- [Files and Folders](Files-and-Folders)
+- [Speed and Performance](Speed-and-Performance)
 - [Debug Drawer](Debug-Drawer)
 
-**Connecting the Mac to the world**
+**Connecting the Mac**
 - [Networking and Serial](Networking-and-Serial)
 - [Printing](Printing)
 - [Expansion Cards](Expansion-Cards)
 
 ## A word on what has been tested
 
-Each machine was brought up and checked with automated tests that boot real system software. Much of the desktop application, however, is covered by tests that drive it without a window, and has had less hands-on use. Where this wiki says something is "not yet tested", it means exactly that: it may well work, but nobody has confirmed it.
+Each machine was brought up and checked with automated tests that boot real system software. Much of the desktop application, however, is covered by tests that drive it without a window, and has had less hands-on use. Where this wiki says something is "not yet tested", it means exactly that: it may well work, but nobody has confirmed it. [Tested Software](Tested-Software) lists what has been run on each machine.
 
 ## Legal note
 
