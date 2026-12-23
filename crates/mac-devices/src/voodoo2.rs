@@ -907,8 +907,8 @@ impl Voodoo2 {
         }
         let r = raster::create_vsa(backend, self.vram.len())?;
         let mut m = Box::new(VsaMirror::new(r, &self.vram));
-        for n in 0..2 {
-            m.palette(n, &self.tmus[n].palette);
+        for (n, tmu) in self.tmus.iter().enumerate().take(2) {
+            m.palette(n, &tmu.palette);
         }
         self.palette_dirty = [false; 2];
         self.vsa_gpu = Some(m);
@@ -1484,9 +1484,9 @@ impl Voodoo2 {
                 _ => None,
             };
             if let Some(k) = k {
-                for t in 0..2 {
+                for (t, tmu) in self.tmus.iter_mut().enumerate().take(2) {
                     if chips & (2 << t) != 0 {
-                        self.tmus[t].vsa[k] = v;
+                        tmu.vsa[k] = v;
                     }
                 }
             }
@@ -1545,9 +1545,7 @@ impl Voodoo2 {
             }
             reg::NOP_CMD => {
                 if v & 1 != 0 {
-                    for k in reg::FBI_PIXELS_IN..=reg::FBI_PIXELS_OUT {
-                        self.regs[k] = 0;
-                    }
+                    self.regs[reg::FBI_PIXELS_IN..=reg::FBI_PIXELS_OUT].fill(0);
                 }
             }
             reg::FASTFILL_CMD => self.fastfill(),
@@ -1589,9 +1587,9 @@ impl Voodoo2 {
             _ => None,
         };
         if let Some(j) = tmu_index {
-            for t in 0..2 {
+            for (t, tmu) in self.tmus.iter_mut().enumerate().take(2) {
                 if chips & (2 << t) != 0 {
-                    self.tmus[t].st[j] = value;
+                    tmu.st[j] = value;
                 }
             }
         }

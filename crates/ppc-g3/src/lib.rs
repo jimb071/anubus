@@ -524,12 +524,12 @@ impl G3Bus {
         let mut cuda = cuda::Cuda::new();
         // The RAM as DIMMs: the largest power of two that fits, in up to three slots.
         let mut left = ram_mb as u32;
-        for slot in 0..3 {
+        for dimm in cuda.dimms.iter_mut().take(3) {
             if left == 0 {
                 break;
             }
             let mb = (1u32 << left.ilog2()).min(256);
-            cuda.dimms[slot] = Some(cuda::spd_for_mb(mb));
+            *dimm = Some(cuda::spd_for_mb(mb));
             left -= mb;
         }
         G3Bus {

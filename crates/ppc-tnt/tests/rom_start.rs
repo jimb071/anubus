@@ -181,8 +181,8 @@ fn the_rom_starts_the_mac_os_and_its_drivers() {
         0,
         "standard bank, narrow bus"
     );
-    for i in 0..256 {
-        assert_eq!(c.dac.clut[i], [i as u8; 3]);
+    for (i, colour) in c.dac.clut.iter().enumerate().take(256) {
+        assert_eq!(*colour, [i as u8; 3]);
     }
     // The screen is the start-up desktop, which QuickDraw drew through the
     // big-endian aperture (`ScrnBase`, 68k address 0x824).

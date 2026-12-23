@@ -392,8 +392,8 @@ fn a_register_carried_from_one_instruction_to_the_next_is_the_stored_value() {
         mem[CODE as usize + 4 * len..][..4].copy_from_slice(&back.to_be_bytes());
         let mut c = Cpu::new();
         c.pc = CODE;
-        for g in 3..6 {
-            c.gpr[g] = r.next();
+        for g in &mut c.gpr[3..6] {
+            *g = r.next();
         }
         c.gpr[6] = 0x8000;
         c.gpr[7] = 0x40;
@@ -1409,9 +1409,9 @@ fn device_loads_and_stores_from_compiled_code_are_the_interpreters() {
         }
         // Bases: in the device (often at a page's end), at the end of RAM,
         // in RAM; small indexes.
-        for k in 1..=8 {
+        for base in &mut c.gpr[1..=8] {
             let low = r.pick(&[0u32, 0x10, 0x234, 0xFF0, 0xFF8, 0xFFC, 0xFFE, 0xFFF]);
-            c.gpr[k] = match r.next() % 8 {
+            *base = match r.next() % 8 {
                 0 => 0x8000 + low,
                 1 => RAM as u32 - 0x1000 + low,
                 2 => RAM as u32 + low,
@@ -1421,8 +1421,8 @@ fn device_loads_and_stores_from_compiled_code_are_the_interpreters() {
                 _ => DEV + (r.next() % 16) * 0x1000 + low,
             };
         }
-        for k in 9..=12 {
-            c.gpr[k] = r.pick(&[0u32, 4, 8, 0x40, 0xFFFF_FFFC, 2, 0x1000]);
+        for index in &mut c.gpr[9..=12] {
+            *index = r.pick(&[0u32, 4, 8, 0x40, 0xFFFF_FFFC, 2, 0x1000]);
         }
         for f in c.fpr.iter_mut() {
             *f = match r.next() % 3 {

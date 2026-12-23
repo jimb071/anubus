@@ -27,8 +27,8 @@ pub fn after_run(m: &mut BeigeG3) {
             m.cpu.dec
         );
         if std::env::var("REGS").is_ok() {
-            for r in 0..32 {
-                print!("r{r}={:x} ", m.cpu.gpr[r]);
+            for (r, value) in m.cpu.gpr.iter().enumerate() {
+                print!("r{r}={:x} ", value);
             }
             println!("ctr={:x} lr={:x}", m.cpu.ctr, m.cpu.lr);
         }

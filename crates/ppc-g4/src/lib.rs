@@ -1466,8 +1466,8 @@ impl Sawtooth {
             ata.verify_writes = cell.ata.verify_writes;
             ata.write_log = std::mem::take(&mut cell.ata.write_log);
             ata.write_mismatches = cell.ata.write_mismatches;
-            for u in 0..2 {
-                if let Some(mut d) = cell.ata.drives[u].take() {
+            for (u, drive) in cell.ata.drives.iter_mut().enumerate().take(2) {
+                if let Some(mut d) = drive.take() {
                     d.power_on();
                     bus.keylargo.ata[c].attach(u, d);
                 }
@@ -1478,8 +1478,8 @@ impl Sawtooth {
         bus.bridges[1].slots.reset();
         let mut old_usb = old.usb;
         for (n, u) in old_usb.iter_mut().enumerate() {
-            for p in 0..ohci::PORTS {
-                if let Some(mut d) = u.devices[p].take() {
+            for (p, device) in u.devices.iter_mut().enumerate().take(ohci::PORTS) {
+                if let Some(mut d) = device.take() {
                     d.reset();
                     bus.usb[n].attach(p, d);
                 }

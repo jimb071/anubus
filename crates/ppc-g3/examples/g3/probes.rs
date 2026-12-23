@@ -171,10 +171,10 @@ fn breakpoint(m: &mut BeigeG3, m_instr: u64) -> bool {
             "BREAK after {n} instructions: pc={:#x} lr={:#x}",
             m.cpu.pc, m.cpu.lr
         );
-        for r in 0..32 {
+        for (r, value) in m.cpu.gpr.iter().enumerate() {
             print!(
                 "r{r}={:08x}{}",
-                m.cpu.gpr[r],
+                value,
                 if r % 8 == 7 {
                     "
 "
@@ -185,8 +185,8 @@ fn breakpoint(m: &mut BeigeG3, m_instr: u64) -> bool {
         }
         println!("console={:?}", m.console_text());
         crate::dump_ram(m);
-        for c in 0..2 {
-            println!("dbdma{c}: {:x?}", m.bus.ata_dma[c]);
+        for (c, channel) in m.bus.ata_dma.iter().enumerate().take(2) {
+            println!("dbdma{c}: {:x?}", channel);
         }
         // The code around the break, read through the MMU (for
         // `scripts/disppc_words.py`-style reading: address and word).

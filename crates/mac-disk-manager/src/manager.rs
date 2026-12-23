@@ -1621,9 +1621,9 @@ impl Manager {
                             _ => "",
                         };
                         // Refresh a host pane showing that folder.
-                        for p in 0..2 {
-                            if self.panes[p].host_dir().is_some() {
-                                let _ = self.panes[p].refresh();
+                        for pane in self.panes.iter_mut().take(2) {
+                            if pane.host_dir().is_some() {
+                                let _ = pane.refresh();
                             }
                         }
                         self.run(Cmd::OpenPath(n.pane, path.clone()), host);

@@ -43,11 +43,11 @@ fn num(s: &Value, key: &str) -> Option<u32> {
 }
 
 fn load(cpu: &mut Cpu, bus: &mut TestBus, s: &Value) {
-    for i in 0..8 {
-        cpu.d[i] = num(s, &format!("d{i}")).unwrap_or(0);
+    for (i, d) in cpu.d.iter_mut().enumerate() {
+        *d = num(s, &format!("d{i}")).unwrap_or(0);
     }
-    for i in 0..7 {
-        cpu.a[i] = num(s, &format!("a{i}")).unwrap_or(0);
+    for (i, a) in cpu.a.iter_mut().enumerate().take(7) {
+        *a = num(s, &format!("a{i}")).unwrap_or(0);
     }
     cpu.set_sr(0x2000);
     cpu.set_isp(num(s, "isp").or(num(s, "ssp")).unwrap_or(0));
@@ -75,11 +75,11 @@ fn compare(cpu: &Cpu, bus: &mut TestBus, f: &Value) -> Vec<String> {
             }
         }
     };
-    for i in 0..8 {
-        cmp(format!("d{i}"), cpu.d[i], num(f, &format!("d{i}")));
+    for (i, d) in cpu.d.iter().enumerate() {
+        cmp(format!("d{i}"), *d, num(f, &format!("d{i}")));
     }
-    for i in 0..7 {
-        cmp(format!("a{i}"), cpu.a[i], num(f, &format!("a{i}")));
+    for (i, a) in cpu.a.iter().enumerate().take(7) {
+        cmp(format!("a{i}"), *a, num(f, &format!("a{i}")));
     }
     cmp("sr".into(), u32::from(cpu.sr()), num(f, "sr"));
     cmp("pc".into(), cpu.pc, num(f, "pc"));
