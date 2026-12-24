@@ -108,7 +108,7 @@ Notes:
 | Power Macintosh 8100/80 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder, twice in a row with the parameter RAM kept. | Automated test |
 | Power Macintosh 7100/66 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder, twice in a row. | A single run, not a repeated test |
 
-System 7.5.3 has been installed from its CD onto a blank disk on the 7100 and 8100 (Easy Install), and the new disk then started each machine twice: a run without a window, not a repeated test. The install was not run on the 6100. Not yet tested: Mac OS 8.1 and later, disks at other SCSI IDs, changing a disc while the Mac runs, and the later 7100 ROM. There is no floppy drive and no Ethernet on these machines in Anubus.
+System 7.5.3 has been installed from its CD onto a blank disk on the 6100, 7100 and 8100 (Easy Install), and the new disk then started each machine twice: a run without a window, not a repeated test. Not yet tested: Mac OS 8.1 and later, disks at other SCSI IDs, changing a disc while the Mac runs, and the later 7100 ROM. There is no floppy drive and no Ethernet on these machines in Anubus.
 
 ## Power Macintosh 8500
 
