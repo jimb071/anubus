@@ -132,7 +132,7 @@ Their default configurations expect `disks/Startup_7.5.3.hfv`: a bare System 7.5
 2. On the 8100 the disk is on the internal bus; tick **External** on its row to put it on the external bus instead. On the 8500 likewise (internal: MESH; external: the 53C94).
 3. Choose the model in **F12 > Quickstart** and start.
 
-**Installing a system on these machines has not yet been tested.** The System 7.5.3 CD starts all three to the Finder, but running its Installer has not been tried, nor Mac OS 8.1. A volume that already holds a System 7.5.3 suitable for a Power Macintosh is what has been run otherwise.
+**System 7.5.3 installs from its CD on all three.** Attach the CD and create a blank formatted disk at SCSI ID 0 (**F12 > Drives > Create**, 250 MB for example), start from the CD, open the Installer and choose Easy Install onto the new disk ("Untitled"), **Quit** at "Installation was successful", shut down, eject the CD and start again. This was run without a window (with 40 MB on the 7100 and 8100, 64 MB on the 8500), not yet by hand in the app; the 7100 and 8100 take several minutes of the Mac's time over it. Mac OS 8.1 and the CD's other installers have not been tried. A blank disk made by an older Anubus does not mount beside the CD on the 8500: create a new one.
 
 ## Power Macintosh G3 (Beige): Mac OS 8.5 to 9.2.2
 
@@ -195,7 +195,7 @@ Notes:
 
 ## Blue & White G3 and Power Mac G4 (PCI Graphics)
 
-Installing a system on these two has **not yet been tested**. What has been run:
+**Mac OS 9.2.2 installs from its CD on both**, with the steps of the G4 (AGP Graphics) above: the CD in the CD-ROM drive, a blank sparse disk as **Hard disk**, Drive Setup to initialise it, Mac OS Install, Shut Down, then a start from the new disk (the Mac OS Setup Assistant appears at the first). This was run without a window, at 640x480 with 128 MB, not yet by hand in the app. Also run:
 
 - Mac OS 9.2.2 starts to the Finder on both, from a copy of a disk on which Mac OS 9.2.2 was installed on the G4 (AGP Graphics), attached to either ATA controller. So one way to get a system there is to install it on the G4 (AGP Graphics) as above and give the Blue & White a copy of the disk.
 - Mac OS X 10.2 starts to its window server on the Blue & White G3 from an installed disk; the Setup Assistant and the desktop were not run there.

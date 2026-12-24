@@ -165,6 +165,48 @@ On the Power Mac 8500 every start-up after the first ended in a bus error: Cuda 
 
 **Checked: two start-ups with the PRAM carried over** (8 MB): System 7.5.3 from `System 7.5.3 - IIci 80MB.hda` at SCSI ID 0, and the System 7.5.3 CD (`System753.iso`) at ID 3. Each start ran to the Finder and 600 frames on; its 256 bytes of PRAM (what the desktop app keeps) went to a file, and the second machine started from that file and from the disk as the first left it. All four start-ups reached the Finder (about 1,340 frames from the disk and 1,050 from the CD, the same at both starts), with `DSErrCode` 0, no fault and the processor not halted.
 
-**The probes.** A temporary log in Cuda showed the same TV probes as on the 8500 (`$41`, `$4F`, `$80`, `$C1`, the combined read of `$28`/`$29`) and others the 8500 did not make (`$DE`, `$DF`, `$50`, `$4D`, `$28` with sub-address `$81`). All of them found nothing and got the empty answer. Nothing faults: a 68040 runs the 68k code, with no DR emulator, and the ROM is at `0x40800000` on this machine, so the digitizer's read of `0x40800012` would read the ROM. Nothing was changed: `i2c_errors` stays off for this board. Whether a real LC 580's Cuda answers with its error packet, and whether the System's view of TV hardware is wrong here (the LC 580 family had a TV tuner option), were not checked.
+**The probes.** A temporary log in Cuda showed the same TV probes as on the 8500 (`$41`, `$4F`, `$80`, `$C1`, the combined read of `$28`/`$29`) and others the 8500 did not make (`$DE`, `$DF`, `$50`, `$4D`, `$28` with sub-address `$81`). All of them found nothing and got the empty answer. Nothing faults: a 68040 runs the 68k code, with no DR emulator, and the ROM is at `0x40800000` on this machine, so the digitizer's read of `0x40800012` would read the ROM. Nothing was changed: `i2c_errors` stays off for this board. Whether a real LC 580's Cuda answers with its error packet, and whether the System's view of TV hardware is wrong here (the LC 580 family had a TV tuner option), were not checked. *(2026-12-23: the System's view was read, last section.)*
 
 **Test:** `boot_lc580`'s `system_7_5_3_starts_the_lc_580_again_with_the_pram_it_left` (release; the ROM, the IIci 7.5.3 image and the CD): both media, two starts each.
+
+## 2026-12-23: the TV probes, Gestalt `'tv  '` and the video digitizers
+
+What System 7.5.3 asks Cuda's I2C for on the LC 580, what it concludes and what it opens, read from the running guest. Nothing in the emulation was changed: `Cuda::new()` keeps `i2c_errors` off.
+
+**How.** A throwaway runner (removed) started the machine twice with the PRAM carried over, as the 2026-12-20 check did (8 MB; `System 7.5.3 - IIci 80MB.hda` at SCSI ID 0, and `System753.iso` at ID 3), with a temporary log of Cuda's I2C requests (removed). It stepped the 68040 one instruction at a time, watched the `'vdig'` resources of every open resource file and the program counter inside their code, and wrote the 8 MB of memory to a file 300 million instructions past the Finder. The Gestalt table, the unit table, the resource maps and the Component Manager's table were read from the files.
+
+**The I2C requests** are the same 21 at every start (first and second, disk and CD), in this order, as the packets Cuda receives:
+
+| Packets | What |
+|---|---|
+| `01 22 DE 0C 47`, `01 22 DE 0F 41`, `01 22 DE 0E 07` | writes to `$DE`, sub-addresses `$0C`, `$0F`, `$0E` |
+| `01 22 80 05 80` | a write to `$80`, sub-address 5 |
+| `01 22 50 00 00`, `01 22 50 02 1B`, `01 22 50 01 0E`, `01 22 50 03 02` | writes to `$50`, sub-addresses 0 to 3 (the 8500 gets the last three too) |
+| `01 21 01`, twice | command `0x21`, address `$01` (as on the Power Macs) |
+| `01 22 DF 02`, `01 22 DE 02 80`, `01 22 4D 02` | |
+| `01 25 28 81 28 02` | a combined read of `$28`, sub-address `$81` |
+| `01 22 41`, `01 22 4F`, `01 22 80 05 C0`, `01 22 C1`, `01 25 28 00 29` | the five TV probes of `'gpch'` 750 (docs/power-mac-8500.md): decoder and scaler, stereo decoder, sound fader, tuner, closed captioning |
+| `01 22 80 04 FF`, `01 22 80 05 40` | writes to the fader's sub-addresses 4 and 5, after the digitizers below |
+
+The packets for `$41`, `$4F` and `$C1` carry the address only. Every request gets `[1, 0, command]`: no data and no error.
+
+**Gestalt `'tv  '` is `0x0000003F`**, at both starts from the disk and from the CD: all six bits, the TV tuner, the sound fader, closed captioning, the IR remote, the video decoder and scaler and the stereo decoder, each "present" because its probe got no error (the PDM Power Macs do not make the closed-captioning probe and have `0x3B`, docs/power-mac-pdm.md). The Gestalt table is an array of 10-byte entries sorted by selector (the selector, a value or a function's address, a flag word whose bit 0 says "value"), found by searching memory for `'tv  '` between its neighbours: 118 entries after a start from the disk, 93 from the CD. The `'tv  '` entry is a function in the system heap (`$00099C52` from the disk, `$000A58D2` from the CD): `move.l #$0000003F,d0; lea *-$22(pc),a0; jmp (a0)`, with the value `'gpch'` 750 worked out stored in the instruction. Gestalt `'mach'` is 99 (`BoxFlag`, `$CB3`: 93).
+
+**No video-input driver.** The unit table after a start from the disk: `.Sony`, `.Sound`, `.AIn`, `.AOut`, `.BIn`, `.BOut`, `.MPP`, `.ATP`, `.XPP`, `.AFPTranslator`, `.SCSI00`, `.Display_Video_Apple_Valkyrie` (unit 48), `.GCDriver`, `.AppleSoundInput`, `.EDisk`, `.BCScreen` and `.ATDrvr` (both in the ROM), `.DSP`, `.ipp`, `.PartDriver`, `.PrinterShare`. From the CD: the ROM's, `.AppleCD`, `.Display_Video_Apple_Valkyrie`, `.AppleSoundInput`. (`.ATDrvr`, at `$408600B0` in the ROM, is presumably its ATA driver, the name the 2026-12-14 section left open; it is open with no ATA disk attached.)
+
+**One video digitizer registers.** The digitizers are components. The System file has `'thng'` -16729 and -16730 (`'vdig'` `'m3tv'` `'appl'`; code `'vdig'` -16728 and -16730) and "System 7.5 Update" has `'thng'` -16731 (`'vdig'` `'jbtv'` `'appl'`; code `'vdig'` -16731 for the 68k), each with the flag that asks for the register message. At every start, about 180 million instructions after the reset from the disk (155 million from the CD; the Finder comes at 210 and 164 million), the Component Manager loads them one after another, and each leaves the resource map before it runs:
+
+- `'vdig'` -16728 (`'m3tv'`): Open (Gestalt `'mach'` at `+$ACC`), the register message (Gestalt `'mach'` at `+$125E`), Close. It does not register.
+- `'vdig'` -16731 (`'jbtv'`): Open calls Gestalt `'tv  '` at `+$B62`, gets `0x3F` and goes on (presumably the path that on the 8500 read `0x40800012`, which is the ROM here); then the register message, then Close. **It registers.**
+- `'vdig'` -16730 (`'m3tv'`): Open, then Close, with no Gestalt call and no register message.
+
+These three ran about 530 instructions in all. After the start the Component Manager's table (records with the type, subtype and manufacturer inline) holds `'vdig'` `'jbtv'` `'appl'`, `'i2c '` `'m3tv'` and `'adio'` `'tvav'`, with the sound components; every `'vdig'` resource's handle is nil again, so the code is not loaded and no instance is open. This is the one use of `'tv  '` seen: the function was called once in each start, by that Open.
+
+**So the System's view is wrong here**, as the 2026-12-20 section suspected: Mac OS takes this LC 580 to have the TV tuner and the video-input card with all their chips, and offers their digitizer to any program that asks the Component Manager for one. Nothing at start-up opens it. A program that does (the Apple Video Player) would talk to chips Cuda says are there and that answer nothing; not tried. A machine without the cards presumably reports `0x08`, as the 8500 does now, and registers no digitizer; that needs `i2c_errors` on for this board, with the start-ups and the PRAM test run again.
+
+**Not verified:**
+- What the requests to `$DE`, `$DF`, `$50`, `$4D` and `$28` sub-address `$81` are for, and who sends them and `21 01` (the first eight come before the System's TV probes).
+- What the `'jbtv'` digitizer checks between Gestalt `'tv  '` and registering, and what the `'m3tv'` ones look for in `'mach'`.
+- The Apple Video Player, or anything else that opens the digitizer or the `'adio'` `'tvav'` sound input.
+- The start-ups with `i2c_errors` on, and a real LC 580's answers with and without the cards.
+- The Performa CD's System 7.5.1 (only System 7.5.3 was read).

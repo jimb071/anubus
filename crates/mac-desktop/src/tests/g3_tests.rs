@@ -434,3 +434,157 @@ fn the_g3_profile_starts_mac_os_9_2_2_from_a_scsi_disk() {
     assert!(mac.disk_io().0 .0 > 1000, "the disk activity counts MESH");
     assert!(mac.fault().is_none());
 }
+
+/// The volumes the File Manager has mounted, by name (the VCB queue at
+/// `$356`, read through the processor's translation once data translation
+/// is on, as `ppc-g3`'s own tests read it).
+fn g3_volumes(mac: &mut Mac) -> Vec<String> {
+    let Mac::G3(g) = mac else {
+        panic!("not the G3");
+    };
+    let m = &mut g.g3;
+    for _ in 0..1_000_000 {
+        if m.cpu.msr & 0x10 != 0 {
+            break;
+        }
+        m.run(100);
+    }
+    let m = &*m;
+    let byte = |ea: u32| -> u8 {
+        m.cpu
+            .translate_peek(ea, ppc_core::Access::Read, |pa| {
+                (0..4).fold(0, |v, k| {
+                    v << 8 | u32::from(m.bus.peek8(pa + k).unwrap_or(0))
+                })
+            })
+            .and_then(|pa| m.bus.peek8(pa))
+            .unwrap_or(0)
+    };
+    let long = |ea: u32| (0..4).fold(0u32, |v, k| v << 8 | u32::from(byte(ea + k)));
+    let mut out = Vec::new();
+    let mut vcb = long(0x358);
+    while vcb != 0 && out.len() < 16 {
+        let len = byte(vcb + 44).min(27);
+        let name: Vec<u8> = (0..u32::from(len)).map(|k| byte(vcb + 45 + k)).collect();
+        out.push(mac_core::hfs_read::mac_roman(&name));
+        vcb = long(vcb);
+    }
+    out
+}
+
+/// The Drives page's rows as a person fills them on a Beige G3: the Mac OS
+/// 9.2.2 disk as **Hard disk** (ATA), the "SCSI Test" disk at SCSI 2 and a
+/// new formatted 20 MB disk at SCSI 5, the profile saved and loaded again.
+/// All three volumes mount, and the flat SCSI disk is tracked for writing
+/// back. With a System on both, a G3 with fresh
+/// parameter RAM starts from the SCSI disk: the Mac OS ROM picks the disk
+/// on this machine (the Drives page's Start-up disk is not written to it,
+/// `config::boot_device_path`), and it tries SCSI before ATA. Ejecting
+/// SCSI 2 leaves the ATA rows as they were, and the G3 then starts from
+/// its ATA disk with the new volume beside it (scratch copies; skipped
+/// without the files).
+#[test]
+fn the_beige_g3_mounts_scsi_disks_beside_its_ata_start_up_disk() {
+    if cfg!(debug_assertions) {
+        mac_core::fixtures::skip("debug build (run with --release)");
+        return;
+    }
+    let mut p = g3_profile();
+    if !p.rom_path().is_file() {
+        mac_core::fixtures::skip("missing Power Macintosh G3 ROM");
+        return;
+    }
+    let ata_src = config::resolve("disks/G3_9.2.2_Sparse_2047MB_ID0.hda");
+    let scsi_src = config::resolve("disks/SCSI_TEST_8GB.hda");
+    let driver_src = config::resolve("disks/apple_scsi_driver.bin");
+    if !mac_core::fixtures::exists(&ata_src) || !mac_core::fixtures::exists(&scsi_src) {
+        return;
+    }
+    let Ok(driver) = mac_core::fixtures::read(&driver_src) else {
+        return;
+    };
+    let scratch = mac_core::fixtures::ScratchDir::new("g3-app-ata-scsi");
+    let file = |name: &str| scratch.join(name).to_string_lossy().into_owned();
+    mac_core::fixtures::copy(
+        mac_core::fixtures::locate(&ata_src),
+        scratch.join("ata.hda"),
+    )
+    .expect("copy the ATA disk");
+    mac_core::fixtures::copy(
+        mac_core::fixtures::locate(&scsi_src),
+        scratch.join("scsi2.hda"),
+    )
+    .expect("copy the SCSI disk");
+    let blank = mac_core::hda::blank_hda(&driver, 20);
+    std::fs::write(scratch.join("scsi5.hda"), &blank).unwrap();
+    p.scsi_hd = Some(file("ata.hda"));
+    p.set_scsi_disk(2, Some(file("scsi2.hda")));
+    p.set_scsi_disk(5, Some(file("scsi5.hda")));
+    // Saved and loaded again, the rows are the same.
+    let saved = scratch.join("g3.toml");
+    config::save(&saved, &p).expect("the profile saves");
+    let p = config::load(&saved).expect("and loads");
+    assert_eq!(p.scsi_hd.as_deref(), Some(file("ata.hda").as_str()));
+    assert_eq!(
+        p.scsi_disks().into_iter().map(|d| d.0).collect::<Vec<_>>(),
+        [0, 2, 5]
+    );
+    assert!(validate::check(&p)
+        .iter()
+        .all(|i| i.severity != validate::Severity::Block));
+    // To the Finder: the volumes in the File Manager's order (the start-up
+    // volume first) and the blocks read from the ATA disk.
+    let start = |p: &Profile| {
+        let (mut mac, media, warn) = build_machine(p).expect("builds");
+        assert!(warn.is_empty(), "{warn:?}");
+        // Only the flat disk is tracked; the sparse ones are used in place.
+        assert_eq!(media.hd.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [5]);
+        let mut frames = 0;
+        while !mac.finder_running() {
+            for _ in 0..120 {
+                mac.step_frame();
+            }
+            frames += 120;
+            assert!(frames < 12_000, "no Finder after {frames} frames");
+        }
+        for _ in 0..600 {
+            mac.step_frame();
+        }
+        assert!(mac.fault().is_none());
+        let volumes = g3_volumes(&mut mac);
+        // The flat disk is the one the app would write back (a write to
+        // it through MESH is checked in the test above).
+        assert_eq!(mac.hd_data(5).map(<[u8]>::len), Some(media.hd[0].1.len));
+        let Mac::G3(g) = &mac else {
+            panic!("not the G3");
+        };
+        let mesh = &g.g3.bus.mesh;
+        assert!(mesh.scsi_commands[5] > 0);
+        assert_eq!(mesh.timeouts[5], 0, "ID 5 always answered");
+        assert!(g.g3.bus.ata[0].drives[1].is_none());
+        let ata = g.g3.bus.ata[0].drives[0].as_ref().expect("the ATA disk");
+        (volumes, ata.blocks_read, mesh.scsi_commands[2])
+    };
+    let (volumes, ata_reads, id2) = start(&p);
+    assert_eq!(volumes, ["SCSI Test", "Untitled", "untitled"]);
+    assert!(id2 > 1000, "started from SCSI 2: {id2} commands");
+    assert!(ata_reads > 100, "the ATA volume was mounted: {ata_reads}");
+
+    // Eject on SCSI 2 (what `hd.2.eject` does to the profile): the ATA rows
+    // are as they were, and the G3 starts from its ATA disk.
+    let mut q = p.clone();
+    q.set_scsi_disk(2, None);
+    assert_eq!((&q.scsi_hd, &q.scsi_hd2), (&p.scsi_hd, &p.scsi_hd2));
+    assert_eq!(
+        q.scsi_disks().into_iter().map(|d| d.0).collect::<Vec<_>>(),
+        [0, 5]
+    );
+    // Started from ATA, the new volume at SCSI 5 mounts beside it: the
+    // driver posts its disk-inserted event for a disk that is not the
+    // start-up disk only with its mark in the partition map
+    // (`hda::DRIVER_MARK`), which `blank_hda` once left out.
+    let (volumes, ata_reads, id2) = start(&q);
+    assert_eq!(volumes, ["untitled", "Untitled"]);
+    assert!(ata_reads > 1000, "started from ATA: {ata_reads}");
+    assert_eq!(id2, 0);
+}

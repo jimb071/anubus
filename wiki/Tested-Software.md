@@ -106,7 +106,7 @@ Notes:
 | Power Macintosh 8100/80 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder, twice in a row with the parameter RAM kept. | Automated test |
 | Power Macintosh 7100/66 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder, twice in a row. | A single run, not a repeated test |
 
-Not yet tested: installing a system on these machines, Mac OS 8.1 and later, disks at other SCSI IDs, changing a disc while the Mac runs, and the later 7100 ROM. There is no floppy drive and no Ethernet on these machines in Anubus.
+System 7.5.3 has been installed from its CD onto a blank disk on both (Easy Install), and the new disk then started each machine twice: a run without a window, not a repeated test. Not yet tested: Mac OS 8.1 and later, disks at other SCSI IDs, changing a disc while the Mac runs, and the later 7100 ROM. There is no floppy drive and no Ethernet on these machines in Anubus.
 
 ## Power Macintosh 8500
 
@@ -116,7 +116,7 @@ Not yet tested: installing a system on these machines, Mac OS 8.1 and later, dis
 | Power Macintosh 8500/120 | System 7.5.3 | Its CD | Finder, twice in a row with the NVRAM kept. An earlier fault (a bus error at every start after the first) was found by hand in the app and fixed. | A single run, not a repeated test |
 | Power Macintosh 8500/120 | Open Firmware 1.0.5 | The serial port | Reaches its prompt and lists the board. | Automated test |
 
-Not yet tested: installing a system, Mac OS 8.1 and later, disks at other SCSI IDs, and the later ROM revision. There is no floppy drive and no Ethernet on this machine in Anubus.
+System 7.5.3 has been installed from its CD onto a blank disk (Easy Install), and the new disk then starts the machine twice: an automated test. Not yet tested: Mac OS 8.1 and later, disks at other SCSI IDs, and the later ROM revision. There is no floppy drive and no Ethernet on this machine in Anubus.
 
 ## G3
 
@@ -133,7 +133,7 @@ Not yet tested: installing a system, Mac OS 8.1 and later, disks at other SCSI I
 
 Also checked by automated tests on the Beige G3 under Mac OS 9: the alert sound, a 1.44 MB floppy, a monitor that offers the large modes, and a disk on a PCI SCSI card.
 
-Not yet tested: installing Mac OS 8.5 or 9.0.4 onto a disk; installing any system on the Blue & White G3 or the G4 (PCI Graphics); Mac OS 8.5.1 to 9.1 on those two; Ethernet, save states in the app, and Mac OS X through a configuration on the Blue & White G3; Mac OS X on the G4 (PCI Graphics).
+Mac OS 9.2.2 has been installed from its CD on the Blue & White G3 and on the G4 (PCI Graphics) (Drive Setup, then Mac OS Install), and the new disk starts each twice: an automated test. The Mac OS 9.0.4 CD does not start the Blue & White G3 (it stops after its volume mounts; the cause is not known), and Open Firmware refuses it on the G4 (PCI Graphics), which that CD does not support. Not yet tested: installing Mac OS 8.5 or 9.0.4 onto a disk; Mac OS 8.5.1 to 9.1 on those two apart from that; Ethernet, save states in the app, and Mac OS X through a configuration on the Blue & White G3; Mac OS X on the G4 (PCI Graphics).
 
 ## G4
 
@@ -170,7 +170,7 @@ Not yet tested: Mac OS 8.6 to 9.1, and a Mac OS X 10.4 DVD.
 | Mac OS Install (Mac OS 9.2.2 CD) | Beige G3, G4 | Installs onto an ATA disk (Beige G3) and onto a disk on a PCI SCSI card (G4, Beige G3); the machine then starts from it. | A System Folder copied from the CD in the Finder does not start: the CD's system works only from the original disc. |
 | Mac OS X 10.2 Installer, Disk Utility, Setup Assistant | G4 | Disk Utility erases the disk, the Installer installs from both discs, the Setup Assistant runs to the Finder, including its network pages. | Once the Installer refused the disk ("Couldn't prepare volume for installation") until Disk Utility's Repair Disk had been run; the cause was not found. |
 
-Not yet tested: Apple's Installer for System 6 or 7.0.1 on a compact Mac; installs of System 6.0.8, 7.6 and Mac OS 8.x onto a blank disk; installing Mac OS 8.0 from its CD on the Quadra 700; any install on the 7100, 8100, 8500, Blue & White G3 or G4 (PCI Graphics). See [Installing Mac OS](Installing-Mac-OS).
+Not yet tested: Apple's Installer for System 6 or 7.0.1 on a compact Mac; installs of System 6.0.8, 7.6 and Mac OS 8.x onto a blank disk; installing Mac OS 8.0 from its CD on the Quadra 700; Mac OS X installed on the Blue & White G3 or the G4 (PCI Graphics). See [Installing Mac OS](Installing-Mac-OS).
 
 ### Applications and system features
 
@@ -246,7 +246,7 @@ Not yet tested (it may work):
 - Most of the application's window in live use: the tests drive the application without one.
 - System 7.1 to 7.5.5 on the compact Macs and on the SE/30, IIx and IIcx; System 7.1 with its enabler on the Quadra 610, 650 and 800 and the Centris models.
 - Mac OS 8.5.1 to 9.1 on the Blue & White G3, the G4 (PCI Graphics) and the G4 (AGP Graphics).
-- Installing a system on the 7100, 8100, 8500, Blue & White G3 and G4 (PCI Graphics).
+- Any install by hand in the application's window on the 7100, 8100, 8500, Blue & White G3 and G4 (PCI Graphics) (they were run without one).
 - Display cards in the slots of the Quadra 900, 950, 610, 650 and 800 and the Centris models.
 - A complete print job from a Mac's printer driver.
 - A terminal, modem, SLIP or PPP program on a serial link; two Macs joined by a serial link.

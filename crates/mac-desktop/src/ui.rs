@@ -1149,6 +1149,42 @@ mod tests {
         assert!(LAST_RECTS.with(|r| !r.borrow().contains_key("fd.1.create")));
     }
 
+    /// The Beige G3's Drives page: the two ATA rows, then SCSI 2 to 6 of
+    /// its built-in bus, each with Mount and Eject that give that ID's
+    /// command; the ID the CD-ROM drive's disc is kept under has no
+    /// buttons. The G4 keeps its two ATA rows only.
+    #[test]
+    fn the_beige_g3s_drives_page_has_ata_and_scsi_rows() {
+        let mut profile = crate::config::model_profile(
+            crate::config::model_info("g3beige").expect("the Beige G3 is a model"),
+        );
+        profile.scsi_hd = Some("disks/ata.hda".into());
+        profile
+            .scsi_cd
+            .insert("3".into(), "disks/install.iso".into());
+        let drives = crate::panel::Panel::select_drives_tab;
+        // As wide as the window itself (`props::SIZE`).
+        let size = (860, 900);
+        let shot = |events, name| page_shot_of(&profile, drives, None, events, name, size);
+        let (_, chosen) = shot(Vec::new(), "g3-drives.ppm");
+        assert!(chosen.is_empty(), "{chosen:?}");
+        let has = |key: &str| LAST_RECTS.with(|r| r.borrow().contains_key(key));
+        for id in [0, 1, 2, 4, 5, 6] {
+            assert!(has(&format!("hd.{id}.mount")), "Mount at {id}");
+            assert!(has(&format!("hd.{id}.eject")), "Eject at {id}");
+        }
+        assert!(!has("hd.3.mount") && !has("hd.3.eject"), "the CD's ID");
+        for key in ["hd.2.mount", "hd.6.mount", "hd.5.eject", "hd.0.eject"] {
+            let at = widget_at(key);
+            let (_, chosen) = shot(click_at(at.0, at.1), "g3-drives2.ppm");
+            assert_eq!(chosen, [key]);
+        }
+        // The G4 (the default profile): ATA rows only.
+        page_shot(drives, None, Vec::new(), "g4-drives.ppm");
+        let has = |key: &str| LAST_RECTS.with(|r| r.borrow().contains_key(key));
+        assert!(has("hd.0.mount") && has("hd.1.mount") && !has("hd.2.mount"));
+    }
+
     /// The Removable Media page: each floppy drive's Insert and Eject and
     /// the CD-ROM drive's Mount are commands the app carries out at once
     /// (no Apply); the disk in a drive is shown, not edited.

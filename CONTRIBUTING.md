@@ -43,8 +43,8 @@ cargo run --release -p mac-disk-manager       # the disk manager; `-- LEFT RIGHT
 | 68000 against the Tom Harte suite | `scripts/fetch_harte_tests.sh`, then `HARTE_STRICT=1 cargo test --release -p mac-cpu-68k --test harte -- --nocapture` |
 | 128K/512K, Plus, SE, Classic, SE/30, IIx, IIcx, IIci, IIsi, Classic II, LC II, LC III, Quadra 700/900/950/650/800, LC 580 | `cargo test --release -p mac-classic` (tests `boot_mac128k`, `boot_macplus`, `boot_se`, `boot_se30`, `boot_floppy`, `screen_buffer`, `boot_iici`, `boot_iisi`, `boot_classic2`, `boot_lcii`, `boot_lciii`, `boot_quadra700`, `boot_quadra900`, `boot_quadra950`, `boot_quadra800`, `boot_lc580`, `scsi_probe`) |
 | Beige G3 | `cargo test --release -p ppc-g3 --test open_firmware` / `--test mac_os` / `--test mac_os_hd` |
-| Blue and White G3 | `cargo test --release -p ppc-g3 --test blue_white` |
-| Power Mac 8500 | `cargo test --release -p ppc-tnt --test rom_start`; in the app: `cargo test --release -p mac-desktop the_8500` |
+| Blue and White G3 | `cargo test --release -p ppc-g3 --test blue_white`; Mac OS 9.2.2 installed from its CD on it and on the G4 (PCI Graphics): `--test install_yosemite` |
+| Power Mac 8500 | `cargo test --release -p ppc-tnt --test rom_start`; System 7.5.3 installed from its CD: `--test install`; in the app: `cargo test --release -p mac-desktop the_8500` |
 | Power Mac 7100, 8100 | `cargo test --release -p ppc-pdm --test rom_start` |
 | Sawtooth G4 | `cargo test --release -p ppc-g4 --test open_firmware` / `--test mac_os` / `--test mac_os_hd` / `--test big_disk` / `--test anubus` / `--test mac_os_x` / `--test two_gigabytes` |
 | Desktop machines end to end | `cargo test --release -p mac-desktop` |

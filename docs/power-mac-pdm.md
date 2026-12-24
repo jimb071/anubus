@@ -10,6 +10,8 @@ The Power Macintoshes of 1994 (Apple's "PDM" family: the 6100, the 7100 "Carl Sa
 - **In the desktop app** (since the third session, "In the desktop app"): `pm7100` and `pm8100` run from Quickstart with the picture, sound, ADB keyboard and mouse, SCSI disks and the CD-ROM drive (the 7100's on Curio's bus; the 8100's on its internal bus, an ID ticked External on Curio's, since the fourth session), PRAM kept in `pram/`, F5/F9 states, Restart and Shut Down. Their default profiles start System 7.5.3 to the Finder through the app's builder.
 - RAM: the board's 8 MB at 0 and the SIMMs in their sockets' windows (`0x01000000 + n * 0x04000000`, up to 32 MB each, "The fourth session"); 16, 24, 32, 40, 72 and 128 MB each start System 7.5.3 to the Finder. 32 MB stopped at "Welcome to Macintosh" until the fourth session: the old model answered the first bank at a second window and the nanokernel got the same RAM twice.
 - **Start-ups after the first** (2026-12-20): with the PRAM the first start left, the 7100 and the 8100 start System 7.5.3 to the Finder again, from the disk and from the System 7.5.3 CD. The 8500's second-start bus error does not happen here ("Second start-ups and Cuda's I2C answers", last section).
+- **The TV probes** (2026-12-23): Gestalt `'tv  '` is `0x3B` on these boards (Cuda answers the probes of absent TV chips without an error); the video digitizers are asked at every start and none registers or stays open, and no video-input driver is opened. **The 6100** does not start as modelled: this ROM knows it as ID `3011`, not `3010`; with that entry it reaches the Finder in 8 MB (the last two sections).
+- **System 7.5.3 installs from Apple's CD** (2026-12-23): on the 7100 and the 8100, started from the System 7.5 Version 7.5.3 CD, Installer 4.0.3's Easy Install fills a blank disk, and that disk then starts the machine on its own, twice, with the PRAM carried over ("Installing System 7.5.3 from the CD", last section).
 - **Not modelled:** SWIM3 (no floppy), MACE Ethernet and the Ethernet address ROM, NuBus cards, the HPV video card, the L2 cache, AMIC's native interrupt mode, the serial DMA, sound input.
 
 ## Sources
@@ -29,7 +31,7 @@ The register map, the machine IDs, the HMC's control register and AMIC's registe
 | `0x4000_0000`, `0xFFC0_0000` | the ROM |
 | `0x50F0_0000` | AMIC, 256 KB of registers |
 | `0x50F4_0000` | the HMC |
-| `0x5FFF_FFFC` | the machine ID: `A5 5A 30` and the model, `0x10` (6100), `0x12` (7100), `0x13` (8100) |
+| `0x5FFF_FFFC` | the machine ID: `A5 5A 30` and the model, `0x10` (6100), `0x12` (7100), `0x13` (8100). *(2026-12-23: the ROM's product table has `3011`, `3012` and `3013`; nothing in it answers to `3010`, and the model's 6100 hangs. Last section.)* |
 
 *(Superseded by "The fourth session": the RAM is in sockets.)* The model keeps the board's RAM and bank A in one array; bank B is not modelled. The ROM probes for RAM by writing "David" past each bank's end (`0x02FFFFF8`, `0x011FFFF8`, ...: the unmapped accesses of every run) and finds the 8 MB and the SIMM's size: the 7100 reached the Finder with 8 and with 32 MB of SIMMs. The low-memory MemTop was not compared with the RAM given (the 68k's low memory is not at physical 0 under the nanokernel: `Pdm::peek_logical` reads it through the page table).
 
@@ -67,7 +69,7 @@ The sound cell at `+0x14000` with the AWACS behind it. The codec's registers are
 
 `cargo test -p ppc-pdm` (15 without files: the machine IDs, the ROM's two places, bank A's alias, the HMC's bit register, AMIC's 68k-mode latch, the 60 Hz pulse on CA1, the video's depths and Ariel's colours, the monitor sense, the sound's two buffers and their interrupt, AMIC's SCSI channel, the 8100's second chip, a state round trip, the codec's handshake, a state saved mid-buffer that plays on identically after loading, a selection of each ID on an empty bus ending in a disconnect interrupt through VIA2) and `cargo test --release -p ppc-pdm --test rom_start` (2, with the ROM; release only): `the_rom_chimes_and_shows_the_question_disk` (the chime's level and length, the ROM's codec settings, no clipping, the grey desktop at 640 x 480, the "?" disk, no access outside RAM, I/O and NuBus space, the host's SCSI ID 7 in PRAM) and `system_7_5_3_starts_to_the_finder` (the 7100, with a saved state taken at a billion instructions and restored into a new machine, and the 8100; the menu bar in 8-bit colour; on the 7100 the Finder's alert sound: a quarter of a second at 22,050 Hz, both sides, no gap, no clipping; needs `disks/apple_scsi_driver.bin` and `Startup 7.5.3.hfv`, or its copy `disks/Startup_7.5.3.hfv`, the 8500's default disk).
 
-**Not verified:** System 7.1.2 or 7.5 (the 7100's own system; only 7.5.3 was at hand) and Mac OS 8.1; the 6100 (the same board without the 7100's slots and VRAM, model `0x10`; only its ID is modelled); typing in the Finder; the Sound control panel's volume (it writes the codec, which now arrives, but was not tried); the 8100's internal bus; RAM beyond 40 MB.
+**Not verified:** System 7.1.2 or 7.5 (the 7100's own system; only 7.5.3 was at hand) and Mac OS 8.1; the 6100 (the same board without the 7100's slots and VRAM, model `0x10`; only its ID is modelled; *2026-12-23: and that ID is wrong, last section*); typing in the Finder; the Sound control panel's volume (it writes the codec, which now arrives, but was not tried); the 8100's internal bus; RAM beyond 40 MB.
 
 ## The second session (2026-12-17): the codec, the app's methods, the audit
 
@@ -117,4 +119,132 @@ On the Power Mac 8500 every start-up after the first ended in a bus error (docs/
 
 **Test:** `rom_start`'s `system_7_5_3_starts_again_with_the_pram_it_left` (release; the ROM, the driver, the volume and the CD): the 7100 from the disk and the 8100 from the CD, each started twice with the PRAM file; the Finder, `DSErrCode` 0, and the ROM at `0x40800000` after each start. The other two combinations ran in the check above and are not in the test, to keep its length down.
 
-**Not verified:** Gestalt `'tv  '` on this board; whether a video digitizer is opened at all; the 6100 (`Model::Pm6100` not tried); the app's own PRAM file across two sessions (the test writes the same 256 bytes the app keeps).
+**Not verified:** Gestalt `'tv  '` on this board; whether a video digitizer is opened at all; the 6100 (`Model::Pm6100` not tried); the app's own PRAM file across two sessions (the test writes the same 256 bytes the app keeps). *(2026-12-23: the first three are answered in the next two sections.)*
+
+## 2026-12-23: the TV probes, Gestalt `'tv  '` and the video digitizers
+
+What System 7.5.3 asks Cuda's I2C for, what it concludes and what it opens, read from the running guest. Nothing in the emulation was changed: `Cuda::new()` keeps `i2c_errors` off.
+
+**How.** A throwaway runner (removed) started each machine twice with the PRAM carried over, as the 2026-12-20 check did, with a temporary log of Cuda's I2C requests (removed), and wrote the 24 MB of logical memory (`Pdm::peek_logical`) to a file after each start, 500 million instructions past the Finder. Run: the 7100 from `Startup 7.5.3.hfv` (wrapped) at ID 0, the 8100 from `System753.iso` at ID 3, each with 16 MB of SIMMs, and the 6100 experiment of the next section from the disk. The Gestalt table, the unit table, the resource maps and the Component Manager's table were then read from the files.
+
+**The I2C requests** are the same eight at every start (first and second, the three machines, disk and CD), as the packets Cuda receives:
+
+| Packet | What |
+|---|---|
+| `01 21 01`, twice | command `0x21`, address `$01` |
+| `01 22 41` | the video decoder and scaler probe |
+| `01 22 4F` | the stereo decoder probe |
+| `01 22 80 05 C0` | the sound fader probe, sub-address 5 |
+| `01 22 C1` | the TV tuner probe |
+| `01 22 80 04 FF`, `01 22 80 05 40` | writes to the fader's sub-addresses 4 and 5, after the first two digitizers below were loaded |
+
+The packets for `$41`, `$4F` and `$C1` carry the address only. The combined read of `$28`/`$29` (closed captioning) is never sent here; the 8500 and the LC 580 send it. Every request gets `[1, 0, command]`: no data and no error.
+
+**Gestalt `'tv  '` is `0x0000003B`** on the 7100, the 8100 and the 6100 experiment, at both starts. The Gestalt table is an array of 10-byte entries sorted by selector (the selector, a value or a function's address, a flag word whose bit 0 says "value"), found by searching logical memory for `'tv  '` between `'tsmv'` and `'vers'`: 100 entries after a start from the disk, 104 from the CD. The `'tv  '` entry is a function in the system heap (`$0007EE54` and `$0008AE58` at the 7100's two starts, `$00086B90` and `$000A27F8` at the 8100's), six words long: `move.l #$0000003B,d0; lea *-$22(pc),a0; jmp (a0)`. `'gpch'` 750 stores the value it worked out in the instruction. `0x3B` is bits 0, 1, 3, 4 and 5 of the 8500's table (docs/power-mac-8500.md): the TV tuner, the sound fader, the IR remote (never probed), the video decoder and scaler, the stereo decoder, each "present" because its probe got no error. Bit 2 (closed captioning) is clear and its probe is not made on this board. The same reading on the 8500 (`ppc-tnt`, `Startup 7.5.3.hfv`, two starts with the NVRAM carried over) gives `0x00000008` at both starts, what its notes expected after the fix.
+
+**No video-input driver.** The unit table (`UTableBase` `$11C`, 96 entries) holds after each start: `.Sound`, `.Sony`, `.AIn`, `.AOut`, `.BIn`, `.BOut`, `.MPP`, `.ATP`, `.XPP`, `.EDisk`, `.SCSI00` (or `.AppleCD` from the CD), `.Display_Video_Apple_Sonora` (unit 50, the on-board video's driver, from the System), `.AppleSoundInput` and `.DSP`.
+
+**The video digitizers are asked at every start and none registers.** They are components, not drivers. The System file has `'thng'` -16729 and -16730 (`'vdig'` `'m3tv'` `'appl'`, flags `0x80000000`: the component wants the register message; code `'vdig'` -16728 and -16730), and "System 7.5 Update" has `'thng'` -16731 (`'vdig'` `'jbtv'` `'appl'`, the same flags; code `'vdig'` -16732 for PowerPC and -16731 for the 68k), -16738 (`'i2c '` `'m3tv'`, flags 0) and -16573 (`'adio'` `'tvav'`, flags `0x80000000`). At every start (about 1.87 billion instructions after the reset on the 7100's first start from the disk, 0.58 billion on its second) the Component Manager loads `'vdig'` -16728 (`0x70A4` bytes), then -16732 (`0xD42C`), then -16730 (`0x698C`); each leaves the resource map within 7,000 instructions and runs detached. Single-stepped from the load, with the 68k program counter (`r24`) watched:
+
+- -16728 is entered by the 68k emulator's dispatch 1,508 times (several per 68k instruction): Open (it calls Gestalt `'mach'` at `+$ACC`), the register message (Gestalt `'mach'` again at `+$125E`), Close.
+- -16730 1,219 times: Open, then Close, with no Gestalt call and no register message.
+- -16732 is PowerPC code; no 68k instruction runs in it.
+- None of them calls Gestalt `'tv  '` (on the LC 580 the 68k `'jbtv'` code does, docs/quadra-630.md).
+
+After the start the Component Manager's table (68-byte records with the type, subtype and manufacturer inline; found beside `'sdev'` `'awac'` `'appl'`) holds the sound components, `'i2c '` `'m3tv'` and `'adio'` `'tvav'`, and no `'vdig'`; every `'vdig'` resource's handle in the two maps is nil. So no digitizer is registered or open, at a first start or a second. The 8500's table for comparison: `'vdig'` `'tnt0'` (its own) and `'i2c '` `'m3tv'`, no `'adio'` `'tvav'`.
+
+**What the wrong value does here.** `'adio'` `'tvav'` registers on these boards and not on the 8500, whose `'tv  '` is `0x08`; presumably it is the TV sound input, registered because `'tv  '` says a tuner is there, and the two fader writes after it are its own. Nothing else was seen to depend on `'tv  '`. With `i2c_errors` on the value would presumably be `0x08` here too.
+
+**Seen on the way:** Gestalt `'mach'` is 61 on the 7100 and on the 6100 experiment and 66 on the 8100 (`BoxFlag`, `$CB3`: 55, 55, 60), where the ROM's product table says kinds 106, 69 and 58 (next section), and the clock Gestalts are implausible (`'bclk'` 0 or `0x34D`, `'pclk'` `0xA9000000`, `0x73C1053F`, `0x1304FF71`). Not looked into.
+
+**Not verified:**
+- Who sends `21 01`, and that the fader writes are `'adio'` `'tvav'`'s.
+- Whether `'vdig'` -16732 (PowerPC) runs, and why it does not register: the PowerPC program counter was seen inside its block for 172 instructions at one start and for none at another, which settles nothing.
+- What the two `'m3tv'` digitizers look for in `'mach'`.
+- Whether the Sound control panel offers a TV input because `'adio'` `'tvav'` registered.
+- The start-ups with `i2c_errors` on, and a real board's answers.
+- The 7100 from the CD and the 8100 from the disk in this probe (they ran in the 2026-12-20 check, without it).
+- Why `'mach'` and the clock Gestalts are what they are.
+
+## 2026-12-23: the Power Macintosh 6100, a feasibility check
+
+No board code was written. "ROM" below is read from `9FEB69B3` or seen by running it; "general knowledge" is not checked here.
+
+**The ROM.** `9FEB69B3` is the 6100/60's as well as the 7100/66's and the 8100/80's: its product table has an entry for each (below). It is in `roms/PowerPC/` and in the collection, and `mac_core::rom_db` already lists `pm6100` among its models. The collection also has `9B7A3AAD` ("Power Mac 7100 (newer)", 4 MB, version word `$077D`, the word at `$12` is `$23F1` where this ROM has `$20F2`): the words `3011`, `3013`, `3014` and `3012` stand `$5C` apart in it (`$15298`, `$152F4`, `$15350`, `$153AC`), so its table has a fourth machine. Which ROM a 6100/66 has was not found out (general knowledge: `9FEB69B3` or a later one).
+
+**How the ROM picks the machine (ROM).** `$4080FFFA` reads `$5FFFFFFC`, checks that writing 0 and -1 does not change it and that its top word is `A55A`. `$4080F8D6` then walks the product table (the offsets from ROM `$148A0`), comparing each entry's word at `+$54` with the register's low word, and with no match it stops at `bra.s *` (`$4080F984`). The three PDM entries:
+
+| ID | Entry | Product kind (`+$12`) | Decoder kind (`+$13`) | Decoder table | Flags (`+$18`) | `UnivROMFlags` (`+$24`, `$DD4`) | `+$1C` |
+|---|---|---|---|---|---|---|---|
+| `3011` | `$15010` | `$45` (69) | `$0F` | `$154F8` | `0x0100301D` | `0xA300BF26` | 0 |
+| `3012` | `$150C8` | `$6A` (106) | `$0F` | `$154F8` | `0x0100301D` | `0x8300BF26` | `$4D4` |
+| `3013` | `$1506C` | `$3A` (58) | `$0F` | `$155CC` | `0x0300301D` | `0x8300BF26` | 0 |
+
+Kinds 69 and 106 are the box flags of the 6100/60 and the 7100/66 (Gestalt 75 and 112, general knowledge), so **the 6100's ID is `A55A 3011`**. It shares the 7100's decoder table and flags; the 8100 has its own table and one more flag bit (`0x02000000`, presumably its second SCSI chip). What bit 29 of the 6100's `UnivROMFlags` and the 7100's `+$1C` are was not found out.
+
+**`Model::Pm6100` does not start: its ID is wrong.** The model reads `A55A 3010` ("Memory map", from DingusPPC, not rechecked there), and the ROM has no entry for `3010`. `MODEL=6100` in the runner plays the chime (88 buffers) and then stays at the 68k `bra.s *` (`r24` `0x0000F984`: the ROM's 68k code runs at its ROM offset this early) with the display off (mode `0x9F`) and PRAM untouched, for 600 million instructions. Only its ID and its 60 MHz were modelled, and it was never run before.
+
+**An experiment with the right entry (not kept).** A scratch copy of the ROM whose `3011` entry answers to `3010` (the byte at `$15065`; the ROM does not mind its checksum) and `MODEL=6100` (60 MHz, one SCSI bus, 16 MB of SIMMs): the chime, then System 7.5.3 from `Startup 7.5.3.hfv` at ID 0 to the Finder at both of two starts with the PRAM carried over (1.86 and 0.65 billion instructions), 640 x 480 in 8 bits, `DSErrCode` 0, `$DD4` `0xA300BF26`, the same drivers, I2C probes and `'tv  '` (`0x3B`) as the 7100. **But with the board's 8 MB only**: Gestalt `'ram '` is `0x00800000` and `BufPtr` `$00707E00`. On this entry the ROM does not look at the windows from `0x01000000`; it writes "David" from `0x081FFFF8` to `0x17FFFFF8` in 2 MB steps (`0x08000000`-`0x17FFFFFF`), where the model has nothing.
+
+**The three machines in `ppc-pdm` now.** `Model` decides the ID byte (`id_byte`), the clock (`mhz`: 60, 66, 80) and the second 53C94 with its DMA channel (`has_scsi2`, the 8100 only). Everything else is one board: the 8 MB at 0, eight socket windows, the HMC's register, AMIC, Curio's 53C94, the AWACS, and the on-board video with its frame buffer in main memory and Ariel. That video is the one all three boards have, and the 6100's only one; the 7100's and 8100's VRAM cards (HPV, AV) and NuBus are not modelled.
+
+**What the 6100 needs.**
+- The ID byte `0x11` (ROM), with `tests.rs`'s ID test.
+- Its SIMM windows (ROM: `0x08000000`-`0x17FFFFFF` is where the sizing looks). General knowledge: 8 MB soldered and two 72-pin sockets filled as a pair, 72 MB at most with Apple's SIMMs. How the windows divide, and whether the HMC maps them or the ROM only expects them there, needs a trace of the sizing like the fourth session's; then `SOCKET_BASE`, `SOCKET_STRIDE`, `SOCKETS`, `socket_sizes` and `ram_index` become per model, and the processor's direct view of RAM (`Bus::ram`) with them.
+- Nothing new for SCSI (one bus, as the 7100), video (on-board only; general knowledge: the same modes and sense lines on its HDI-45 connector), sound, Cuda or the SCC. Its one PDS slot stays empty like the others' slots.
+- General knowledge, for the names and presets: 60 MHz (6100/60) and 66 MHz (6100/66), no L2 cache as shipped, a CD-ROM drive at ID 3.
+
+**In the desktop app** a `pm6100` needs an entry in: `pdm.rs` (`model_for`, and `RAM_MB` per model), `config.rs` (`MODELS`, `is_pdm` and the two matches on the PDM ids), `presets.rs` (a `pmac-6100-60` beside the other two), `validate.rs` (`Limits`, the RAM sizes, the External-SCSI warning the 7100 has), `defaults.rs` (the drives text, the PRAM file, the default profile and its ROM check), `compat.rs`, `builder.rs`, `ui.rs` (the two model lists), the Drives and Media pages (nothing new: they single out `pm8100`), `configs/` (a default profile and a preset profile) and `configs/README.md`; the wiki's Supported-Machines, ROMs, Tested-Software and Command-Line pages say the 6100 cannot be chosen.
+
+**Tests** that would get a 6100: `ppc-pdm`'s ID test and the socket tests; `rom_start` (the chime and "?" disk, System 7.5.3 to the Finder, the two-start PRAM pairs from the disk and the CD); `mac-desktop`'s `pdm::tests`, `pdm_tests` (the builder's disks, the default profile to the Finder), the model lists in `config/tests.rs`, `validate/tests.rs`, `defaults.rs` and `rom_db.rs`; a `configs/matrix-*.toml` row in docs/test-matrix.md.
+
+**Risks.**
+- The SIMM windows are the unknown. If they resist, the machine has 8 MB: enough for System 7.5.3 as shipped on the start-up volume, too little to be worth offering.
+- `BoxFlag` is 55 on both the 7100 and the 6100 experiment (previous section): the guest cannot tell them apart, and neither value is the product table's. Software that asks `'mach'` sees a wrong machine on all three already.
+- Bit 29 of `UnivROMFlags` may switch on a path the 7100 never takes; System 7.5.3 reached the Finder with it, nothing else was run.
+- System 7.1.2, the 6100's own, is still not at hand; the floppy and Ethernet are missing as on the other two.
+
+**Recommendation: do it, the ID first.** It is the smallest machine left to add, and the board as modelled is closer to the 6100 than to the other two. In order:
+1. The ID byte `0x11` with its test and a `rom_start` run to the "?" disk and the Finder in 8 MB: an hour, and it turns a model that hangs into one that starts.
+2. The trace of the RAM sizing and the 6100's sockets in `ppc-pdm`, with their tests and a state check: the one piece of real work, half a session if the windows are plain.
+3. Why `BoxFlag` is 55: before or with the app entry, because it decides whether the guest knows it is a 6100; of unknown size, and it concerns the 7100 and 8100 as well.
+4. The app's `pm6100` (the files above), profiles, the matrix row and the wiki: half a session, mostly lists and tests.
+
+**Not verified:** the 6100's ID on a real board or in other emulators' sources (the ROM's table is the evidence); the SIMM windows' layout; the 6100/66's ROM and `9B7A3AAD`'s fourth machine; every statement marked general knowledge; anything but System 7.5.3 from the disk on the experiment.
+
+## 2026-12-23: installing System 7.5.3 from the CD
+
+The first installs tried on this board, on the 7100 and then the 8100 (each 40 MB: 32 MB of SIMMs, blank PRAM): the machine started from the System 7.5 Version 7.5.3 CD (`System753.iso`) in a CD-ROM drive at ID 3, with a blank 160 MB disk from `mac_core::hda::blank_hda` (Apple's driver from `disks/apple_scsi_driver.bin`) at ID 0 of the same bus: Curio's on the 7100, the internal Fast SCSI bus on the 8100 (Curio's empty). Driven through `Pdm`'s pointer and keys with the screen read from the frame buffer, by a throwaway runner that kept the machine's state and the disk between steps. The same script, click for click, served both machines and the 8500 (docs/power-mac-8500.md).
+
+**What was done and seen,** the same on both:
+1. The CD starts to the Finder (1.95 billion instructions on the 7100, 0.9 on the 8100) with its window open and the blank disk on the desktop as "Untitled". (On the 8500 the same disk did not mount until its driver partition's map entry was marked; here it mounts unmarked. What mounts it here was not traced.)
+2. The folder System Software Installers, then Install System Software (a double-click each): Installer 4.0.3 (`'vers'` 1 of `System Software:Installer` on the CD) with the script `Install System Software` 7.5.3. "Welcome to System 7.5, Version 7.5.3": Continue (Return).
+3. The Installer's window: Easy Install, Destination Disk "Untitled". Install (Return). No "-127" (docs/storage-and-hfs.md): the blank disk's B-trees are as the Mac makes them.
+4. "Preparing to install...", then the progress window ("Reading from: System 7.5.3 Install", "Installing onto the disk "Untitled""), which reads for the first 12 to 16 billion instructions before the first block is written. No other dialog, no error; `DSErrCode` 0 throughout.
+5. "Installation was successful. If you are finished, click Quit to leave the Installer. If you wish to do additional installations, click Continue.": Quit (Return), back to the Finder; no restart is asked for.
+6. Special > Shut Down: "It is now safe to switch off your Macintosh" (`DSErrCode` 42; the headless model has no power to cut).
+
+| | 7100 | 8100 |
+|---|---|---|
+| Install pressed at | 4.8 billion instructions | 4.4 billion |
+| Last block written by | 27.9 billion (it was still writing at 24.6) | 28.4 billion (still writing at 24.4) |
+| From Install to done | 20 to 23 billion: 5 to 6 minutes of machine time at 66 instructions a microsecond | 20 to 24 billion: 4 to 5 minutes at 80 |
+| Blocks written to the disk | 72,344 (35.3 MB) | 72,366 |
+| Blocks read on the bus | about 77,600 from Install on | about 89,000 from the reset on (the start-up from the CD included) |
+
+The two figures for the end are checkpoints 3,000 frames apart; the moment between them was not found. The 8500's Easy Install writes more (89,125 blocks): the Installer picks the parts by machine.
+
+**The installed disk starts the machine.** Without the CD (the drive empty), the disk at ID 0 and the PRAM the install session left:
+
+| | 7100 | 8100 |
+|---|---|---|
+| First start | the Finder after 0.95 billion instructions; the desktop with "Untitled", the clock in the menu bar; `DSErrCode` 0; then Special > Shut Down to the switch-off message | the Finder after 1.15 billion; the same desktop on the screen; Shut Down to the switch-off message (`DSErrCode` was read only after it: 42) |
+| Second start, with the PRAM and the disk as the first left them | the Finder after 0.95 billion; the same desktop; `DSErrCode` 0 | the Finder after 1.10 billion; the same desktop; `DSErrCode` 0 |
+
+No Control Strip and no Energy Saver message here (the 8500 gets both). A second start of the 7100 made without shutting the first down showed "This computer may not have been shut down properly the last time it was used" over the desktop, with the Finder current and `DSErrCode` 0, as it should.
+
+**No test kept.** The install alone is 20 to 24 billion instructions after 4 to 5 billion to get there, and this board runs at about 25 million instructions a second in the runner and about 40 in a release test (`the_rom_chimes_and_shows_the_question_disk`: 38 s), against about 220 on the 8500: 10 to 20 minutes a machine, where the 8500's whole install test takes two and a half. Why the 601's board is five to nine times slower than the 604's was not looked into (the two machines' `run` loops have the same shape, 256 instructions and then the devices); it is the one thing the installs showed that is worth a session. The procedure above is the record; `ppc-tnt`'s `tests/install.rs` is the script to copy once the speed allows it.
+
+**Nothing was changed in the emulator** for these installs: no hang, no system error, no device the Installer missed.
+
+**Not verified:** the 6100; Custom Install and the CD's other installers (OpenDoc, PowerTalk, QuickDraw GX); the 7100 with the disk on another ID or the 8100 with the disk on Curio's bus; less RAM than 40 MB; the exact instruction at which each install ended; whether Shut Down reaches Cuda's power-off on this board (the switch-off message was seen; `Cuda::power_off` was not read); what the installed System does beyond its first 20 seconds at the Finder (no application was opened); the same install in the desktop app's window; the 7.5.5 update on top; why an unmarked disk mounts beside the CD here and not on the 8500.

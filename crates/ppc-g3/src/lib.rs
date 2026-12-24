@@ -111,22 +111,44 @@ impl Board {
             Board::Yosemite => yosemite::TIME_BASE_MHZ,
         }
     }
+
+    /// The fewest instructions a tick of the time base takes with
+    /// [`BeigeG3::set_mips`]: one on the Beige G3,
+    /// [`yosemite::TIME_BASE_DIV_MIN`] on the Blue and White G3.
+    pub fn time_base_div_min(self) -> u32 {
+        match self {
+            Board::Gossamer => 1,
+            Board::Yosemite => yosemite::TIME_BASE_DIV_MIN,
+        }
+    }
 }
 
 /// The Blue and White G3's fixed points.
 pub mod yosemite {
-    /// The time base's rate in guest time, in MHz. Two things bound it.
+    /// The time base's rate in guest time, in MHz. Three things bound it.
     /// Open Firmware 3.1.1 measures the bus clock (four times this) and
     /// reports no more than 140 MHz, so above 35 MHz the Mac OS is told a
-    /// slower time base than it has and its clock runs fast. The Mac OS X
-    /// kernel (`PE_Determine_Clock_Speeds`) counts the time base over a
-    /// loop of 11.25 million instructions and multiplies the count by
+    /// slower time base than it has and its clock runs fast. Mac OS 9
+    /// appears to keep sixteen VIA clocks (12,533,760 Hz) over the time
+    /// base's rate as a 32-bit fraction (inferred from the rates measured
+    /// at seven time bases, not read in its code): under that rate the
+    /// fraction wraps and its time runs slow (5.4 times at 10 MHz: `Ticks`, the
+    /// clock, every timed wait; Mac OS Install never finished "Updating
+    /// Apple hard disk drivers"). And the Mac OS X kernel needs
+    /// [`TIME_BASE_DIV_MIN`] instructions a tick. A real machine's is
+    /// 16.7 or 25 MHz; 14 MHz is nineteen instructions a tick at the 266
+    /// MIPS a new machine runs at.
+    pub const TIME_BASE_MHZ: u32 = 14;
+    /// The fewest instructions a tick of the time base may take. The Mac
+    /// OS X kernel (`PE_Determine_Clock_Speeds`) counts the time base over
+    /// a loop of 11.25 million instructions and multiplies the count by
     /// `0xBF401675E5D` in 64 bits: over 1.4 million ticks the product
     /// overflows, the kernel takes the bus for 1 MHz and every timeout
-    /// comes some hundreds of times early. That needs nine instructions a
-    /// tick or more (a real one has about 14), at the slowest rate the
-    /// desktop runs the machine at (100 MIPS): 10 MHz gives ten.
-    pub const TIME_BASE_MHZ: u32 = 10;
+    /// comes some hundreds of times early. Nine instructions a tick or
+    /// more keep it under (a real machine has about 14). With
+    /// [`TIME_BASE_MHZ`] that makes 126 MIPS the slowest rate
+    /// [`BeigeG3::set_mips`](crate::BeigeG3::set_mips) gives this board.
+    pub const TIME_BASE_DIV_MIN: u32 = 9;
     /// The DEC 21154 PCI-to-PCI bridge, on bus 0.
     pub const BRIDGE_DEV: u32 = 13;
     /// Paddington (`106B:0017`), behind the bridge.

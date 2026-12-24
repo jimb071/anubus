@@ -305,7 +305,8 @@ fn low_word(m: &Pdm, at: u32) -> u16 {
 
 /// Two start-ups in a row with the PRAM the first left, kept in a file as
 /// the desktop app keeps it, and the disk as the first left it: the 7100
-/// from the start-up disk and the 8100 from the System 7.5.3 CD. On the
+/// and the 8100, each from the start-up disk and from the System 7.5.3 CD
+/// (each of the four with a PRAM file of its own). On the
 /// 8500 the second start ended in a bus error: Cuda answered I2C probes of
 /// absent chips as if they were there, and under the ROM's DR emulator a
 /// video digitizer read the 68k ROM's address `0x40800012`, which nothing
@@ -324,9 +325,15 @@ fn system_7_5_3_starts_again_with_the_pram_it_left() {
         return;
     };
     let dir = fixtures::ScratchDir::new("pdm-pram");
-    for (model, from_cd) in [(Model::Pm7100, false), (Model::Pm8100, true)] {
+    for (model, from_cd) in [
+        (Model::Pm7100, false),
+        (Model::Pm7100, true),
+        (Model::Pm8100, false),
+        (Model::Pm8100, true),
+    ] {
         let what = format!("{model:?} from the {}", if from_cd { "CD" } else { "disk" });
-        let pram_file = dir.join(&format!("pram-{model:?}.bin"));
+        let medium = if from_cd { "cd" } else { "disk" };
+        let pram_file = dir.join(&format!("pram-{model:?}-{medium}.bin"));
         let mut media = if from_cd { cd.clone() } else { disk.clone() };
         for start in 1..=2 {
             let mut m = Pdm::new(model, 16);

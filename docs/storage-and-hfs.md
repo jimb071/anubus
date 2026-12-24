@@ -496,3 +496,11 @@ The updater can be given in any form the archive and image code reads:
 The firmware file is found on the image's HFS volume by its type.
 
 An updater that holds the ROM of several machines (the G4 Firmware Update 4.2.8 has 26 configuration records) lists them first (`fw_update::models_in_update`, which reads only the records' names), and the one chosen is built. Nothing is written unless every section's Adler-32 matches. The report names the CRC32 and the registry's entry. Steps, dialogs and tests: [desktop-app.md](desktop-app.md), the ninth-session section.
+
+## 2026-12-23: Apple's mark in the driver partition's map entry
+
+`hda::map_entry` writes `0x00010600` at offset `$88` of a driver partition's map entry (`hda::DRIVER_MARK`, `DRIVER_MARK_AT`; the entry's padding after the processor name). Apple's SCSI driver (`disks/apple_scsi_driver.bin`) looks for it in its own entry and posts the disk-inserted event that mounts a volume which is not the start-up disk only when it is there (traced in the driver's code on the 8500, docs/power-mac-8500.md). The `Apple_Driver43` entries of the Mac OS 8.0 CD hold the same four bytes; the other drivers' entries on Apple's discs hold their own (`ptDR`, `CDvr`, `ATPI`, `wiki`). Every image the writer made before had zeros there, in the collection's fixtures too (`System_7.0.1.hda`, `20MB_Test.hda` and the others with a plain `Apple_Driver` entry).
+
+What it changed: a blank or wrapped disk now mounts beside another start-up disk on the Power Macintosh 8500 and on the Beige G3's SCSI bus. The 68k Macs and the 7100 and 8100 mounted unmarked disks already (what mounts them there was not traced), and their suites pass with the mark. Test: `hda::tests::the_driver_partitions_entry_carries_apples_mark`; in a Mac, `ppc-tnt`'s `install` test and `mac-desktop`'s `the_beige_g3_mounts_scsi_disks_beside_its_ata_start_up_disk`.
+
+**Not verified:** the four other fields the driver reads from the entry's padding (`$8E`, `$93`, `$95`, `$96`), left zero as on the Mac OS 8.0 CD; whether the Disk Manager's save of an older image keeps its unmarked map (there is no tool to add the mark to one).

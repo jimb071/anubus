@@ -244,7 +244,7 @@ The page is drawn by the test `ui::...::the_advanced_page_is_drawn` (`UI_SHOT=<d
 The G3 and G4 used to run at a fixed 100 MIPS of guest time (`DESKTOP_MIPS`, chosen for the interpreter), which left a JIT-compiled G4 at 60 fps using about half the host's time and Alpha Centauri sluggish when moving units (a real 450 MHz 7400 retires several times that). `Pace` in `main.rs` now moves the rate while the machine runs at normal speed (`speed = 1`; not while fast-booting or at other speeds):
 
 - The rate starts at `DESKTOP_MIPS` (100), which is also its floor, and never exceeds the processor's clock (`Mac::mips`: the G4's PLL setting, 450 for the default preset; `REAL_MIPS` 266 on the G3, so 250 there).
-- It moves in steps of 50, the time base's rate in MHz, so the divider stays whole (the Blue and White G3's time base is 10 MHz since 2026-12-13, which divides the same steps).
+- It moves in steps of 50, the time base's rate in MHz, so the divider stays whole (the Blue and White G3's time base was 10 MHz from 2026-12-13, which divided the same steps; since 2026-12-23 it is 14 MHz and never fewer than nine instructions a tick, so `set_mips` gives that board the multiple of 14 at or under the rate asked and at least 126: the pace's 100 is 126 there, 150 is 140, 250 is 238. Not re-measured in the app; ppc-g3.md, the last section).
 - It goes up a step after 30 frames whose average emulation time, scaled to the next step, would stay under 80% of a frame (70% at first; Alpha Centauri's map takes 52% at 100 MIPS on the test host, so the rate never left 100 there).
 - It goes down a step when that average is over 90%. After three frames in a row over 95% it drops towards the rate that would have taken 80%, by at most 100 MIPS (`PACE_DROP`, since 2026-12-04); if the frames stay over, it drops again every three frames, so 450 to 100 takes 12 frames. Before, it dropped the whole way at once: in a `MAC_TIMING` log from Alpha Centauri a burst of compiling (64 of 174 seconds had a frame over 25 ms) sent the rate to 100, where it spent 69 of the 174 seconds climbing back 50 at a time. At start-up, where the overrun lasts, the change makes no difference (24 seconds of 107 at 100 before and after).
 - `MAC_MIPS=n` holds it at `n` (rounded down to a multiple of 50).
@@ -865,7 +865,7 @@ Model `g3bw`, "Power Macintosh G3 (Blue & White)" (`config::MODELS`, `ui::RUNNAB
 - **Compatibility entry**: Mac OS 8.5.1 to 9.2.2 (`compat.rs`); only 9.2.2 was run.
 - **Tests** (`tests::g3bw_tests`): the profile is seeded and valid; the machine builds on its own board; with the ROM, the card's ROM and the disk, the profile starts Mac OS 9.2.2 to the Finder at the app's 100 MIPS (release).
 - **Preset** `g3-blue-white` ("Power Macintosh G3 Blue & White (128 MB, Rage 128 card)", `presets::PRESETS`, now eleven): model `g3bw`, 128 MB of 64/128/256, the Rage 128 card in `J12`, 640x480 (the window's first size: Mac OS 9.2.2 sets 1280x1024 on the card's emulated monitor since 2026-12-13, and offers 640x480 to 1600x1200, docs/ppc-g3.md); seeded as `configs/g3-blue-white.toml` and offered in F12 > Machine > Presets and Quickstart. Tests: `presets::tests` (its hardware record) and `g3bw_tests::the_blue_and_white_g3_preset_is_seeded_round_trips_and_may_start`.
-- **Time base**: this board's is 10 MHz of guest time, not the Beige G3's 50 (ppc-g3.md, "Mac OS X 10.2 starts"); `set_mips` keeps the divider whole at the pace's steps of 50 (10 at 100 MIPS, 25 at 250).
+- **Time base**: this board's was 10 MHz of guest time, not the Beige G3's 50 (ppc-g3.md, "Mac OS X 10.2 starts"); `set_mips` kept the divider whole at the pace's steps of 50 (10 at 100 MIPS, 25 at 250). Since 2026-12-23 it is 14 MHz with at least nine instructions a tick, because Mac OS 9's clock ran 5.4 times slow at 10 MHz: the board's slowest rate is 126 MIPS (ppc-g3.md, the last section).
 - **Not verified**: the model in the app's own window; save states; Mac OS X through a profile (the headless test in `ppc-g3` starts it at 266 MIPS).
 
 ## 2026-12-13 (later): the Rage 128's 3D setting, the Power Mac G4 (PCI Graphics) and the Macintosh IIsi
@@ -1150,3 +1150,23 @@ On the Beige G3 the Drives page is "Hard Disks (ATA and SCSI)": Hard disk and Ha
 `panel.rs` (3,725 lines) keeps the window, the shared widgets (`act`, `cmd`, `group`) and the page dispatch (861 lines); each page is a file under `panel/`: `configurations.rs`, `quickstart.rs`, `cpu.rs`, `display.rs`, `drives.rs`, `media.rs`, `slots.rs` and `host.rs` (Capture & States, Advanced, Sound/Network/Input). Repeated rows became helpers (`path_field`, `taken_row`, `sensed_monitor`, one label for the floppy drive note); the widgets, their order, labels and command strings are the same, and the UI tests pass unchanged.
 
 `tests/matrix_tests.rs` (2,921 lines) keeps the shared helpers (182 lines); the tests are in `tests/matrix_tests/`: `compact.rs` (M11, M01, M26), `classic.rs` (M02, M03), `iici.rs` (M04), `quadra.rs` (M05, the Quadra 900 and 950), `defaults.rs` (IIsi, Classic II, LC II, LC III, LC 580) and `ppc.rs` (M06, M07). The test names are the same, so a filter by name (`cargo test --release -p mac-desktop m11_mac_512k`) works as before; a test's full path has its family's module in it (`tests::matrix_tests::compact::m11_...`), where earlier sections give `matrix_tests::m11_...`.
+
+## 2026-12-23: the home folder's order checked with a copied release build
+
+The release `mac-desktop.exe` was copied to a temporary folder outside the checkout and started with `--profile` naming a profile that does not exist: that path seeds the default configurations in the home folder, prints "no such profile ...; profiles are in `<home>/configs`" and exits with 2, without a window. Six cases, each as the READMEs and `data_root` say:
+
+| The copy | `ANUBUS_HOME` | Home chosen |
+|---|---|---|
+| alone in a folder, nothing beside or above it | unset | the checkout it was built from |
+| the same | a temporary folder | that folder (its `configs/` was made and seeded, 56 files) |
+| two folders below a folder holding `roms/` | unset | the folder holding `roms/` |
+| with `configs/` beside it | unset | its own folder |
+| with `configs/` beside it | a temporary folder | `ANUBUS_HOME`'s folder |
+| with `configs/` beside it | set but empty | its own folder (an empty value does not count) |
+
+The temporary copies were removed afterwards. **Not verified:** the last step of the order (the executable's own folder when the checkout no longer exists), which needs the checkout moved away; `config::tests::the_data_folder_follows_the_executable_before_the_checkout` covers it on `data_root` itself. A copied app run in a window (a Mac started from it) is still not tried.
+
+## 2026-12-23: the Beige G3's Drives rows checked without a window
+
+- `ui::tests::the_beige_g3s_drives_page_has_ata_and_scsi_rows` draws the Drives page for a Beige G3 profile at the window's width: **Hard disk**, **Hard disk 2** and SCSI 2, 4, 5 and 6 each have Mount and Eject, a click gives that ID's command (`hd.2.mount`, `hd.6.mount`, `hd.5.eject`, `hd.0.eject`), the ID the CD's disc is kept under (3) has no buttons, and the G4's page has no `hd.2` row.
+- `g3_tests::the_beige_g3_mounts_scsi_disks_beside_its_ata_start_up_disk` (release, the ROM and three disks): a profile with the Mac OS 9.2.2 disk on ATA, the "SCSI Test" disk at SCSI 2 and a new formatted 20 MB disk (`blank_hda`, what Create > 20 MB... makes) at SCSI 5 is saved, loaded and built. What it found is in docs/ppc-g3.md ("SCSI beside ATA"): the Mac starts from the SCSI disk, not the ATA one; and the 20 MB volume did not mount from an ATA start until `mac_core::hda` wrote Apple's mark in the driver partition's map entry (fixed the same day).

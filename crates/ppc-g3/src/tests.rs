@@ -1369,32 +1369,35 @@ fn the_blue_and_white_keeps_its_variables_in_chrp_partitions() {
     );
 }
 
-/// The Blue and White G3's time base runs at 10 MHz of guest time whatever
+/// The Blue and White G3's time base runs at 14 MHz of guest time whatever
 /// the instruction rate, and never ticks more often than every ninth
-/// instruction: the Mac OS X kernel counts it over 11.25 million
-/// instructions and its arithmetic overflows past 1.4 million ticks. The
-/// Beige G3 keeps 50 MHz.
+/// instruction, so the slowest rate is 126 MIPS: the Mac OS X kernel
+/// counts it over 11.25 million instructions and its arithmetic overflows
+/// past 1.4 million ticks, and Mac OS 9's time runs slow with a time base
+/// under sixteen VIA clocks (12.5 MHz). The Beige G3 keeps 50 MHz.
 #[test]
 fn the_blue_and_white_time_base_is_slow_enough_for_the_mac_os_x_kernel() {
     let mut m = BeigeG3::blue_and_white(64);
-    assert_eq!(m.bus.board.time_base_mhz(), 10);
-    assert_eq!((m.bus.mips, m.cpu.tb_div), (266, 26));
+    assert_eq!(m.bus.board.time_base_mhz(), 14);
+    assert_eq!((m.bus.mips, m.cpu.tb_div), (266, 19));
     // The kernel's loop, and the largest count it can multiply by
     // 0xBF401675E5D in 64 bits.
     const LOOP: u64 = 11_250_000;
     const MOST: u64 = u64::MAX / 0xBF4_0167_5E5D;
-    for (ask, mips) in [(100, 100), (149, 140), (250, 250), (266, 260), (5, 10)] {
+    // Mac OS 9's Time Manager: sixteen VIA clocks over the time base's
+    // rate must be less than one.
+    const VIA_16: u32 = 16 * 783_360;
+    for (ask, mips) in [(100, 126), (149, 140), (250, 238), (266, 266), (5, 126)] {
         assert_eq!(m.set_mips(ask), mips);
-        assert_eq!(m.bus.mips / m.cpu.tb_div, 10, "10 MHz at {mips} MIPS");
-        if mips >= 100 {
-            let ticks = LOOP / u64::from(m.cpu.tb_div);
-            assert!(ticks <= MOST, "{ticks} ticks at {mips} MIPS");
-        }
+        assert_eq!(m.bus.mips / m.cpu.tb_div, 14, "14 MHz at {mips} MIPS");
+        assert!(m.bus.mips * 1_000_000 / m.cpu.tb_div > VIA_16);
+        let ticks = LOOP / u64::from(m.cpu.tb_div);
+        assert!(ticks <= MOST, "{ticks} ticks at {mips} MIPS");
     }
     // A reset keeps the ratio.
     m.set_mips(100);
     m.reset();
-    assert_eq!(m.cpu.tb_div, 10);
+    assert_eq!(m.cpu.tb_div, 9);
 
     let mut beige = BeigeG3::new(64);
     assert_eq!((beige.bus.mips, beige.cpu.tb_div), (266, 2));

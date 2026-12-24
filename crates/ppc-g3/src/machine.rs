@@ -96,8 +96,8 @@ impl BeigeG3 {
         // Firmware delay loops spin on the time base; at the real ratio (16
         // instructions per tick) they take too long to interpret. The Blue
         // and White G3's firmware and systems measure the time base, and
-        // need it slow ([`yosemite::TIME_BASE_MHZ`]): 26 instructions a
-        // tick at the 266 MIPS a new machine runs at.
+        // need it within bounds ([`yosemite::TIME_BASE_MHZ`]): 19
+        // instructions a tick at the 266 MIPS a new machine runs at.
         cpu.tb_div = match board {
             Board::Gossamer => 2,
             Board::Yosemite => REAL_MIPS / yosemite::TIME_BASE_MHZ,
@@ -404,13 +404,15 @@ impl BeigeG3 {
 
     /// Run the processor at `mips` million instructions a guest second,
     /// rounded down to a multiple of the board's time base rate
-    /// ([`Board::time_base_mhz`]; at least that), with the time base kept
-    /// at that rate of guest time (on the Beige G3 two instructions a tick
-    /// at 100), so the rate can change while the Mac OS runs without its
-    /// clock or timers drifting. Returns the rate set.
+    /// ([`Board::time_base_mhz`]) and no slower than the board's fewest
+    /// instructions a tick allow ([`Board::time_base_div_min`]: 50 MIPS on
+    /// the Beige G3, 126 on the Blue and White G3), with the time base
+    /// kept at that rate of guest time (on the Beige G3 two instructions a
+    /// tick at 100), so the rate can change while the Mac OS runs without
+    /// its clock or timers drifting. Returns the rate set.
     pub fn set_mips(&mut self, mips: u32) -> u32 {
         let rate = self.bus.board.time_base_mhz();
-        let div = (mips / rate).max(1);
+        let div = (mips / rate).max(self.bus.board.time_base_div_min());
         self.bus.mips = div * rate;
         self.cpu.tb_div = div;
         self.bus.mips

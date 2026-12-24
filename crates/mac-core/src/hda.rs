@@ -74,9 +74,22 @@ fn map_entry(
         put32(&mut b, 100, 0); // pmBootAddr
         put32(&mut b, 116, u32::from(cksum));
         put_str(&mut b, 120, "68000");
+        // The driver's own mark, in the entry's padding, as Apple's tools
+        // write it (the `Apple_Driver43` entries of the Mac OS 8.0 CD hold
+        // the same four bytes). Apple's SCSI driver posts the event that
+        // mounts a volume which is not the start-up disk only when it
+        // finds this in its partition's entry: without it such a disk
+        // never appeared beside another start-up disk on the Power Mac
+        // 8500 or on the Beige G3's SCSI bus (docs/storage-and-hfs.md).
+        put32(&mut b, DRIVER_MARK_AT, DRIVER_MARK);
     }
     b
 }
+
+/// Where a driver partition's map entry holds [`DRIVER_MARK`].
+pub const DRIVER_MARK_AT: usize = 0x88;
+/// What Apple's SCSI driver looks for in its own map entry.
+pub const DRIVER_MARK: u32 = 0x0001_0600;
 
 /// Partition status flags.
 const STATUS_ALLOC: u32 = 1 << 0;
@@ -449,6 +462,30 @@ pub fn build_hda_on_head(head: &[u8], hfs: &[u8], name: &str) -> Result<Vec<u8>,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The driver's partition entry carries Apple's mark, and only that
+    /// entry: the driver mounts a disk that is not the start-up disk only
+    /// when it finds it.
+    #[test]
+    fn the_driver_partitions_entry_carries_apples_mark() {
+        let image = blank_hda(&[0x4E, 0x75], 1);
+        let mut marked = Vec::new();
+        for block in 1..8 {
+            let e = &image[block * BLOCK..(block + 1) * BLOCK];
+            if !e.starts_with(b"PM") {
+                continue;
+            }
+            let kind: Vec<u8> = e[48..80].iter().copied().take_while(|c| *c != 0).collect();
+            let mark =
+                u32::from_be_bytes(e[DRIVER_MARK_AT..DRIVER_MARK_AT + 4].try_into().unwrap());
+            if mark == DRIVER_MARK {
+                marked.push(String::from_utf8(kind).unwrap());
+            } else {
+                assert_eq!(mark, 0);
+            }
+        }
+        assert_eq!(marked, ["Apple_Driver"]);
+    }
 
     #[test]
     fn blank_disks_hold_a_formatted_volume_unless_asked_not_to() {
