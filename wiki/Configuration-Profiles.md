@@ -70,6 +70,7 @@ Presets are configurations modelled on machines as Apple sold them.
 | `centris-610-20` | Macintosh Centris 610 (20 MHz, 8 MB) |
 | `quadra-610-25` | Macintosh Quadra 610 (25 MHz, 8 MB) |
 | `centris-650-25` | Macintosh Centris 650 (25 MHz, 8 MB) |
+| `pmac-6100-60` | Power Macintosh 6100/60 (60 MHz, 40 MB, 13-inch display) |
 | `pmac-7100-66` | Power Macintosh 7100/66 (66 MHz, 40 MB, 13-inch display) |
 | `pmac-8100-80` | Power Macintosh 8100/80 (80 MHz, 40 MB, 13-inch display) |
 | `pmac-8500-120` | Power Macintosh 8500/120 (120 MHz, 64 MB, 13-inch display) |
@@ -132,7 +133,7 @@ Keys at the top level come first; then the tables (`[video]`, `[slots]` and so o
 | `quadra650`, `quadra800`, `quadra610` | Macintosh Quadra 650, 800, 610 |
 | `centris610`, `centris650` | Macintosh Centris 610, 650 |
 | `lc580` | Macintosh LC 580 / Performa 580CD |
-| `pm7100`, `pm8100` | Power Macintosh 7100/66, 8100/80 |
+| `pm6100`, `pm7100`, `pm8100` | Power Macintosh 6100/60, 7100/66, 8100/80 |
 | `pm8500` | Power Macintosh 8500/120 |
 | `g3beige` | Power Macintosh G3 (Beige) |
 | `g3bw` | Power Macintosh G3 (Blue & White) |
@@ -161,7 +162,7 @@ Keys at the top level come first; then the tables (`[video]`, `[slots]` and so o
 | `[scsi_cd]` | table | CD images (`.iso`, `.toast`, `.cdr`, `.img`, `.cue`) by SCSI ID, `"0"` to `"6"`. On the G3 and G4 the image with the lowest ID goes in the ATAPI CD-ROM drive. |
 | `[host_folders]` | table | Host folders turned into disks by SCSI ID: the folder is packed into the disk image at that ID when the Mac starts, and what the Mac changes is copied back. See [Moving Files](Moving-Files). |
 | `scsi_driver` | text | The Apple SCSI driver used to make bare HFS volumes bootable. Default: `disks/apple_scsi_driver.bin`. |
-| `startup_scsi_id` | number | 68k Macs, 7100, 8100, 8500: the SCSI ID to start from, written into PRAM at every power-on (it wins over the Startup Disk control panel). Left out: the Mac's own choice. |
+| `startup_scsi_id` | number | 68k Macs, 6100, 7100, 8100, 8500: the SCSI ID to start from, written into PRAM at every power-on (it wins over the Startup Disk control panel). Left out: the Mac's own choice. |
 | `boot_device` | text | G3 and G4: the start-up disk. Empty: what the Mac left in NVRAM. `"hd"`, `"cd"`, `"pci-scsi:SLOT:ID"`, or an Open Firmware path written as it is. |
 | `scsi_external` | list of numbers | 8500 and 8100: the SCSI IDs on the external bus, e.g. `[4, 5]`. |
 

@@ -82,7 +82,7 @@ Choosing a model switches the draft to that model's defaults (RAM, ROM, display)
 
 | Row | Buttons |
 |---|---|
-| Floppy 1 | **Insert...**, **Eject** (not shown on the models without a floppy drive: the G4 (AGP Graphics), the Blue and White G3, the G4 (PCI Graphics), the LC 580, the 8500, the 7100 and 8100) |
+| Floppy 1 | **Insert...**, **Eject** (not shown on the models without a floppy drive: the G4 (AGP Graphics), the Blue and White G3, the G4 (PCI Graphics), the LC 580, the 8500, the 6100, 7100 and 8100) |
 | Hard disk | **Mount...**, **Eject** |
 | CD-ROM | **Mount...**, **Eject** (on 68k Macs the CD drive is at SCSI ID 3 unless a hard disk is there) |
 
@@ -158,6 +158,7 @@ The page also reminds you that `mac-desktop --last` starts the configuration use
 | Quadra 900, 950 | 4 MB to 256 MB |
 | Quadra 650, 800 | 8 MB to 136 MB |
 | LC 580 | 4, 8, 16 or 32 MB |
+| Power Mac 6100 | 8, 16, 24, 40 or 72 MB |
 | Power Mac 7100, 8100 | 16, 24, 32, 40, 72 or 128 MB |
 | Power Mac 8500 | 16 MB to 1 GB |
 | G3 (Beige) | 32, 64, 128 or 256 MB |
@@ -195,7 +196,7 @@ Each page costs about 13 KB of host memory. The environment variable `PPC_JIT_PA
 
 Floppies and CDs. Inserting and ejecting here takes effect at once.
 
-**Floppy Drives** (not shown on the G4 (AGP Graphics), the Blue and White G3 and the G4 (PCI Graphics), which have no floppy drive, nor on the LC 580, the 8500, or the 7100 and 8100, whose floppy controllers are not emulated)
+**Floppy Drives** (not shown on the G4 (AGP Graphics), the Blue and White G3 and the G4 (PCI Graphics), which have no floppy drive, nor on the LC 580, the 8500, or the 6100, 7100 and 8100, whose floppy controllers are not emulated)
 
 | Row | Buttons |
 |---|---|
@@ -214,7 +215,7 @@ Hard disks and shared folders. They come in at the next cold reboot.
 
 **Start-up Disk**
 
-- On 68k Macs, the 7100, 8100 and 8500: **The Mac's own choice** (whatever the Startup Disk control panel left in PRAM) or a SCSI ID.
+- On 68k Macs, the 6100, 7100, 8100 and 8500: **The Mac's own choice** (whatever the Startup Disk control panel left in PRAM) or a SCSI ID.
 - On the G3 and G4: **Automatic (as the Mac left it)**, **Internal hard disk**, **CD-ROM drive**, a disk on a PCI SCSI card, or an Open Firmware path typed in.
 
 **Hard Disks**

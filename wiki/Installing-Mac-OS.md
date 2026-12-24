@@ -26,7 +26,7 @@ Before it starts a machine, the app reads which System is on the disk the Mac wo
 | Quadra 700, 900, 950 | System 7.0.1 to Mac OS 8.1 |
 | Quadra 610, 650, 800; Centris 610, 650 | System 7.1 (with System Enabler 040) to Mac OS 8.1 |
 | LC 580 / Performa 580CD | System 7.5.1 to Mac OS 8.1 |
-| Power Macintosh 7100, 8100 | System 7.1.2 to Mac OS 9.1 |
+| Power Macintosh 6100, 7100, 8100 | System 7.1.2 to Mac OS 9.1 |
 | Power Macintosh 8500 | System 7.5.2 to Mac OS 9.1 |
 | Power Macintosh G3 (Beige) | Mac OS 8.0 to Mac OS 9.2.2 |
 | Power Macintosh G3 (Blue & White) | Mac OS 8.5.1 to Mac OS 9.2.2 |
@@ -122,7 +122,7 @@ The LC 580 has no floppy drive (its SWIM2 is not emulated), and its own internal
 
 Drive Setup from the Mac OS 8 CD also initialises an ATA disk that the LC 580 then mounts.
 
-## Power Macintosh 7100, 8100 and 8500 (System 7.5.3)
+## Power Macintosh 6100, 7100, 8100 and 8500 (System 7.5.3)
 
 These machines start System 7.5.3 to the Finder from a SCSI disk at ID 0 (on either bus of the 8100 and 8500). They have no floppy drive in Anubus (the SWIM3 is not emulated).
 
@@ -132,7 +132,7 @@ Their default configurations expect `disks/Startup_7.5.3.hfv`: a bare System 7.5
 2. On the 8100 the disk is on the internal bus; tick **External** on its row to put it on the external bus instead. On the 8500 likewise (internal: MESH; external: the 53C94).
 3. Choose the model in **F12 > Quickstart** and start.
 
-**System 7.5.3 installs from its CD on all three.** Attach the CD and create a blank formatted disk at SCSI ID 0 (**F12 > Drives > Create**, 250 MB for example), start from the CD, open the Installer and choose Easy Install onto the new disk ("Untitled"), **Quit** at "Installation was successful", shut down, eject the CD and start again. This was run without a window (with 40 MB on the 7100 and 8100, 64 MB on the 8500), not yet by hand in the app; the 7100 and 8100 take several minutes of the Mac's time over it. Mac OS 8.1 and the CD's other installers have not been tried. A blank disk made by an older Anubus does not mount beside the CD on the 8500: create a new one.
+**System 7.5.3 installs from its CD on the 7100, 8100 and 8500.** The install has not been run on the 6100, which starts from the CD to the Finder. Attach the CD and create a blank formatted disk at SCSI ID 0 (**F12 > Drives > Create**, 250 MB for example), start from the CD, open the Installer and choose Easy Install onto the new disk ("Untitled"), **Quit** at "Installation was successful", shut down, eject the CD and start again. This was run without a window (with 40 MB on the 7100 and 8100, 64 MB on the 8500), not yet by hand in the app; the 7100 and 8100 take several minutes of the Mac's time over it. Mac OS 8.1 and the CD's other installers have not been tried. A blank disk made by an older Anubus does not mount beside the CD on the 8500: create a new one.
 
 ## Power Macintosh G3 (Beige): Mac OS 8.5 to 9.2.2
 

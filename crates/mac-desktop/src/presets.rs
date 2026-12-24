@@ -99,7 +99,7 @@ const fn g4(cpu: &'static str, mhz: u32, devices: &'static [&'static str]) -> Ha
     }
 }
 
-pub const PRESETS: [MachinePreset; 25] = [
+pub const PRESETS: [MachinePreset; 26] = [
     MachinePreset {
         id: "mac-se-8",
         name: "Macintosh SE FDHD (8 MHz, 4 MB)",
@@ -546,9 +546,39 @@ pub const PRESETS: [MachinePreset; 25] = [
         ram_kb: 8 * MB,
         g4: None,
     },
-    // The NuBus Power Macintoshes on the PDM ROM (9FEB69B3): the 7100/66
-    // (the later 7100/80 has another ROM) and the 8100/80. No disk, as the
-    // 8500's.
+    // The NuBus Power Macintoshes on the PDM ROM (9FEB69B3): the 6100/60,
+    // the 7100/66 (the later 7100/80 has another ROM) and the 8100/80. No
+    // disk, as the 8500's.
+    MachinePreset {
+        id: "pmac-6100-60",
+        name: "Power Macintosh 6100/60 (60 MHz, 40 MB, 13-inch display)",
+        model: "pm6100",
+        hw: Hardware {
+            cpu: "601",
+            clock_khz: 60_000,
+            rom_kb: 4096,
+            // (`validate::PM6100_RAM_KB`: the board's 8 MB and one pair of
+            // SIMMs.)
+            ram_kb: &[8 * MB, 16 * MB, 24 * MB, 40 * MB, 72 * MB],
+            address_bits: 32,
+            fpu: true,
+            mmu: true,
+            color_quickdraw: true,
+            // No cache card in its slot as shipped.
+            l2_kb: 0,
+            screen: (640, 480, 8),
+            audio: (16, 2),
+            devices: &[
+                "Curio 53C94 SCSI",
+                "On-board video (13-inch display)",
+                "AWACS sound",
+                "ADB",
+                "SCC serial",
+            ],
+        },
+        ram_kb: 40 * MB,
+        g4: None,
+    },
     MachinePreset {
         id: "pmac-7100-66",
         name: "Power Macintosh 7100/66 (66 MHz, 40 MB, 13-inch display)",
@@ -868,7 +898,7 @@ mod tests {
     #[test]
     fn each_preset_has_its_era_s_processor_clock_memory_and_screen() {
         type Row = (&'static str, &'static str, u32, usize, (u32, u32, u8));
-        let expect: [Row; 25] = [
+        let expect: [Row; 26] = [
             ("mac-se-8", "68000", 7834, 4, (512, 342, 1)),
             ("mac-se30-16", "68030", 15_667, 8, (512, 342, 1)),
             ("mac-iici-25", "68030", 25_000, 8, (640, 480, 8)),
@@ -884,6 +914,7 @@ mod tests {
             ("centris-610-20", "68LC040", 20_000, 8, (640, 480, 8)),
             ("quadra-610-25", "68040", 25_000, 8, (640, 480, 8)),
             ("centris-650-25", "68040", 25_000, 8, (640, 480, 8)),
+            ("pmac-6100-60", "601", 60_000, 40, (640, 480, 8)),
             ("pmac-7100-66", "601", 66_000, 40, (640, 480, 8)),
             ("pmac-8100-80", "601", 80_000, 40, (640, 480, 8)),
             ("pmac-8500-120", "604", 120_000, 64, (640, 480, 8)),
@@ -1016,6 +1047,7 @@ mod tests {
             "g3-blue-white.toml",
             "mac-se-8.toml",
             "pmac-8500-120.toml",
+            "pmac-6100-60.toml",
             "pmac-7100-66.toml",
             "pmac-8100-80.toml",
         ] {
@@ -1119,11 +1151,15 @@ mod tests {
         assert_eq!((p.video.width, p.video.height), (640, 480));
         // The 7100 and 8100: their board's RAM sizes, the 13-inch
         // display, no floppy drive, no disk.
-        for id in ["pmac-7100-66", "pmac-8100-80"] {
+        for (id, l2, most) in [
+            ("pmac-6100-60", 0, 72),
+            ("pmac-7100-66", 256, 128),
+            ("pmac-8100-80", 256, 128),
+        ] {
             let pdm = preset(id).unwrap();
-            assert_eq!((pdm.hw.l2_kb, pdm.hw.rom_kb), (256, 4096), "{id}");
+            assert_eq!((pdm.hw.l2_kb, pdm.hw.rom_kb), (l2, 4096), "{id}");
             assert_eq!(pdm.hw.ram_kb, validate::limits(pdm.model).ram_kb, "{id}");
-            assert_eq!(pdm.hw.max_ram_mb(), 128, "{id}");
+            assert_eq!(pdm.hw.max_ram_mb(), most, "{id}");
             let p = pdm.profile();
             assert_eq!((p.video.width, p.video.height), (640, 480), "{id}");
             assert!(p.floppy1.is_none() && p.scsi_hd.is_none() && !p.network.ethernet);

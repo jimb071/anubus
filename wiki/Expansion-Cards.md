@@ -37,7 +37,7 @@ nubus = { C = "anubus-gfx" }          # 68k Macs: NuBus slot name = card
 "4" = "voodoo2"
 ```
 
-Models with no card slots in Anubus show "This model has no NuBus slots." These include the compact Macs, the IIsi, Classic II, LC II, LC III and SE/30 (their processor-direct slots take no card here), the LC 580, and the Power Macintosh 7100, 8100 and 8500.
+Models with no card slots in Anubus show "This model has no NuBus slots." These include the compact Macs, the IIsi, Classic II, LC II, LC III and SE/30 (their processor-direct slots take no card here), the LC 580, and the Power Macintosh 6100, 7100, 8100 and 8500.
 
 ## NuBus: the 68k Macs
 

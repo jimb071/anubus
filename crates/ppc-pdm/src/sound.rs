@@ -186,12 +186,14 @@ impl PdmBus {
                 }
                 continue;
             }
+            let layout = self.model.sockets();
             let s = &mut self.sound;
             let base = (self.dma_base & 0xFFFC_0000) + if s.buf == 0 { BUF0 } else { BUF1 };
             let n = ((len - s.pos) as usize).min(chunk.len());
             let at = base + s.pos;
             for (k, b) in chunk[..n].iter_mut().enumerate() {
-                *b = crate::ram_index(&self.sockets, at + k as u32)
+                *b = layout
+                    .ram_index(&self.sockets, at + k as u32)
                     .and_then(|i| self.ram.get(i).copied())
                     .unwrap_or(0);
             }

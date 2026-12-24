@@ -542,6 +542,7 @@ fn every_model_is_in_one_cpu_group() {
         (
             "PowerPC",
             &[
+                "pm6100",
                 "pm7100",
                 "pm8100",
                 "pm8500",
@@ -620,14 +621,14 @@ fn the_model_table_names_canonical_roms_and_seeds_only_runnable_models() {
     // The three base profiles (SE, Classic), the 128K, 512K, Plus,
     // SE FDHD, SE/30, IIx, IIcx, IIci, IIsi, Classic II, LC II, LC III, Quadra 700,
     // 900, 950, 650 and 800, Centris 610, Quadra 610, Centris 650, LC 580,
-    // Power Macintosh 7100, 8100 and 8500, Beige G3 and G4
+    // Power Macintosh 6100, 7100, 8100 and 8500, Beige G3 and G4
     // (the Blue and White G3 and the G4 on its board among them), plus
-    // the runnable era presets (`presets`), the 7100's, 8100's and
-    // 8500's among them.
-    assert_eq!(default_profiles().len(), 56);
-    // The 7100 and 8100: the PDM ROM, 40 MB, 640x480, the System 7.5.3
-    // start-up volume at ID 0, no Ethernet, their own PRAM files.
-    for id in ["pm7100", "pm8100"] {
+    // the runnable era presets (`presets`), the 6100's, 7100's, 8100's
+    // and 8500's among them.
+    assert_eq!(default_profiles().len(), 58);
+    // The 6100, 7100 and 8100: the PDM ROM, 40 MB, 640x480, the System
+    // 7.5.3 start-up volume at ID 0, no Ethernet, their own PRAM files.
+    for id in ["pm6100", "pm7100", "pm8100"] {
         let (_, p) = default_profiles()
             .into_iter()
             .find(|(f, _)| *f == format!("{id}.toml"))
@@ -854,6 +855,7 @@ fn only_models_with_a_floppy_drive_show_one() {
         "g4yikes",
         "lc580",
         "pm8500",
+        "pm6100",
         "pm7100",
         "pm8100",
     ];

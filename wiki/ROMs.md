@@ -112,7 +112,7 @@ See [Configuration Profiles](Configuration-Profiles) for the `rom` and `rom_sear
 
 | Machine(s) | First word | CRC32 | Size | File under `roms/` | Notes |
 |---|---|---|---|---|---|
-| Power Macintosh 7100, 8100 (and 6100) | `9FEB69B3` | `A43FADBC` | 4 MB | `PowerPC/PowerMac6100-7100-8100_9FEB69B3.rom` | The 6100 itself is not emulated |
+| Power Macintosh 6100, 7100, 8100 | `9FEB69B3` | `A43FADBC` | 4 MB | `PowerPC/PowerMac6100-7100-8100_9FEB69B3.rom` | One ROM for all three |
 | Power Macintosh 8500 (and 7500, 9500) | `96CD923D` | `A39FB2B9` | 4 MB | `PowerPC/PowerMac7300-7500-8500-9500_96CD923D.rom` | Main ROM; the "7300" in the file name is historical, the 7300's ROM is another one |
 | Power Macintosh 8500 (and 7500, 9500) | `9630C68B` | `FDAD904D` | 4 MB | (any) | Later ROM, an alternate revision; not yet tested |
 | Power Macintosh G3 (Beige) | `79D68D63` | `74A3BADF` | 4 MB | `PowerPC/PowerMacG3_79D68D63.rom` | Main ROM |
@@ -147,7 +147,7 @@ The LC's ROM does not start on the LC II's board, so the LC is not offered. The 
 | `97221136` (256 KB) | Macintosh SE/30, IIx and IIcx |
 | `420DBFF3` (1 MB) | Quadra 700 and 900 |
 | `F1ACAD13` (1 MB) | Quadra 610, 650 and 800; Centris 610 and 650 (the board tells the machines apart) |
-| `9FEB69B3` (4 MB) | Power Macintosh 7100 and 8100 |
+| `9FEB69B3` (4 MB) | Power Macintosh 6100, 7100 and 8100 |
 | `35C1363F` boot ROM (1 MB) | Power Macintosh G3 (Blue & White) and Power Mac G4 (PCI Graphics). No boot ROM of the G4 (PCI Graphics) itself is known; the app lets the Blue & White's firmware start on the G4's processor when it loads it, without changing your file. |
 
 ## Common problems

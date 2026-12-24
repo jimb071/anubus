@@ -249,6 +249,48 @@ fn the_real_time_clock_counts_seconds_and_nanoseconds() {
     assert_eq!((c.gpr[4], c.gpr[5], c.pc), (3, 1280, 0x1008));
 }
 
+/// The 601's decrementer counts nanoseconds: 128 for each tick of the
+/// real-time clock, with no low seven bits. The PDM ROM's clock
+/// measurement depends on it. The 750's counts ticks. Both the
+/// interpreter and compiled code.
+#[test]
+fn the_601s_decrementer_counts_nanoseconds() {
+    for jit in [false, true] {
+        // 0x1000: sixteen `addi r5,r5,1`, then a branch to itself.
+        let mut ram = Ram(vec![0; 1 << 20]);
+        for k in 0..16 {
+            ram.write32(0x1000 + 4 * k, d(14, 5, 5, 1));
+        }
+        ram.write32(0x1040, 0x4800_0000);
+        let mut c = Cpu::with_model(CpuModel::Ppc601);
+        c.use_jit = jit;
+        c.pc = 0x1000;
+        c.tb_div = 4;
+        // The low seven bits are not kept.
+        c.write_spr(spr::DEC, 1000);
+        assert_eq!(c.read_spr(spr::DEC_R), 896, "jit {jit}");
+        c.write_spr(spr::DEC, 128 * 10);
+        c.run(&mut ram, 12);
+        assert_eq!(c.read_spr(spr::DEC_R), 128 * 7, "three ticks, jit {jit}");
+        assert!(!c.dec_pending);
+        // Through zero: the interrupt is asked for at the eleventh tick.
+        c.run(&mut ram, 28);
+        assert_eq!(c.read_spr(spr::DEC_R), 0, "jit {jit}");
+        assert!(!c.dec_pending, "jit {jit}");
+        c.run(&mut ram, 4);
+        assert_eq!(c.read_spr(spr::DEC_R), 0u32.wrapping_sub(128), "jit {jit}");
+        assert!(c.dec_pending, "jit {jit}");
+
+        let mut c = Cpu::with_model(CpuModel::Ppc750);
+        c.use_jit = jit;
+        c.pc = 0x1000;
+        c.tb_div = 4;
+        c.write_spr(spr::DEC, 1000);
+        c.run(&mut ram, 12);
+        assert_eq!(c.read_spr(spr::DEC), 997, "jit {jit}");
+    }
+}
+
 #[test]
 fn a_601_bat_translates_fetches_and_data_with_its_keys() {
     let mut c = Cpu::with_model(CpuModel::Ppc601);

@@ -33,14 +33,14 @@ Where it goes:
 
 | Machine | Where the shared folder appears |
 |---|---|
-| 68k Macs, Power Macintosh 7100, 8100, 8500 | The first free SCSI ID (0 to 6) with neither a disk nor a CD. If all seven are taken: "All seven SCSI IDs are in use. Eject a disk or a CD-ROM to share a folder." |
+| 68k Macs, Power Macintosh 6100, 7100, 8100, 8500 | The first free SCSI ID (0 to 6) with neither a disk nor a CD. If all seven are taken: "All seven SCSI IDs are in use. Eject a disk or a CD-ROM to share a folder." |
 | Power Macintosh G3 and G4 | The second hard disk (ID 1), replacing a disk there. |
 
 The change takes effect at the Mac's next cold reboot, like every hard disk change on the Drives page. The Drives page shows the ID as "(the shared host folder)".
 
 **What it needs.** The disk Anubus builds must carry a driver, which is Apple's code:
 
-- On the 68k Macs (and the 7100, 8100 and 8500), Apple's SCSI driver, `disks/apple_scsi_driver.bin` (or the file the configuration names). Without it: "The Apple SCSI driver is needed for a host folder disk".
+- On the 68k Macs (and the 6100, 7100, 8100 and 8500), Apple's SCSI driver, `disks/apple_scsi_driver.bin` (or the file the configuration names). Without it: "The Apple SCSI driver is needed for a host folder disk".
 - On the G3 and G4, Apple's ATA driver, which Anubus copies from one of your hard disks that Drive Setup initialised. Mount such a disk at ID 0 first; otherwise the folder is left out with a warning.
 
 See [Disk Images and Drives](Disk-Images-and-Drives) for both drivers.

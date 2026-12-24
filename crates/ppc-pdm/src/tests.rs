@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn the_machine_id_names_each_model() {
     for (model, byte) in [
-        (Model::Pm6100, 0x10),
+        (Model::Pm6100, 0x11),
         (Model::Pm7100, 0x12),
         (Model::Pm8100, 0x13),
     ] {
@@ -36,17 +36,84 @@ fn the_rom_answers_at_both_places_and_ignores_writes() {
 
 #[test]
 fn the_simms_fill_their_sockets_in_powers_of_two() {
-    assert_eq!(socket_sizes(0), Vec::<usize>::new());
-    assert_eq!(socket_sizes(8), [8 << 20]);
-    // 24 MB is two banks, a 16 MB one and an 8 MB one.
-    assert_eq!(socket_sizes(24), [16 << 20, 8 << 20]);
-    assert_eq!(socket_sizes(32), [32 << 20]);
-    assert_eq!(socket_sizes(64), [32 << 20, 32 << 20]);
+    for model in [Model::Pm7100, Model::Pm8100] {
+        let sizes = |mb| socket_sizes(model, mb);
+        assert_eq!(sizes(0), Vec::<usize>::new());
+        assert_eq!(sizes(8), [8 << 20]);
+        // 24 MB is two banks, a 16 MB one and an 8 MB one.
+        assert_eq!(sizes(24), [16 << 20, 8 << 20]);
+        assert_eq!(sizes(32), [32 << 20]);
+        assert_eq!(sizes(64), [32 << 20, 32 << 20]);
+        assert_eq!(
+            sizes(120),
+            [32 << 20, 32 << 20, 32 << 20, 16 << 20, 8 << 20]
+        );
+        assert_eq!(sizes(1000).len(), SOCKETS, "every window full");
+    }
+}
+
+/// The 6100's two sockets take a pair of equal SIMMs and are one bank.
+#[test]
+fn the_6100s_pair_of_simms_is_one_bank() {
+    let sizes = |mb| socket_sizes(Model::Pm6100, mb);
+    assert_eq!(sizes(0), Vec::<usize>::new());
+    for mb in [2, 8, 16, 32, 64, 128, 256] {
+        assert_eq!(sizes(mb), [mb << 20], "{mb} MB");
+    }
+    // What is over a power of two has no socket to go in.
+    assert_eq!(sizes(24), [16 << 20]);
+    assert_eq!(sizes(1000), [256 << 20], "the window full");
+}
+
+/// The 6100's bank answers from `0x08000000`, where its ROM entry looks
+/// (the windows of the 7100 answer nothing), and a state keeps it without
+/// the 120 MB of nothing before it.
+#[test]
+fn the_6100s_bank_answers_at_128_mb() {
+    let mut p = Pdm::new(Model::Pm6100, 16);
+    let b = &mut p.bus;
+    assert_eq!(b.sockets, [16 << 20]);
+    assert_eq!(b.ram.len(), (128 + 16) << 20);
+    let top = SOCKET_BASE_6100 + (16 << 20);
+    for (pa, v) in [
+        (0u32, 1u32),
+        (BOARD_RAM as u32 - 4, 2),
+        (SOCKET_BASE_6100, 3),
+        (top - 4, 4),
+    ] {
+        b.write32(pa, v);
+        assert_eq!(b.read32(pa), v, "{pa:08x}");
+    }
     assert_eq!(
-        socket_sizes(120),
-        [32 << 20, 32 << 20, 32 << 20, 16 << 20, 8 << 20]
+        b.ram_index(SOCKET_BASE_6100 + 8),
+        Some(SOCKET_BASE_6100 as usize + 8)
     );
-    assert_eq!(socket_sizes(1000).len(), SOCKETS, "every window full");
+    for pa in [
+        BOARD_RAM as u32,
+        SOCKET_BASE,
+        SOCKET_BASE_6100 - 4,
+        top,
+        0x17FF_FFF8,
+        0x1800_0000,
+    ] {
+        assert!(b.is_device(pa), "{pa:08x}");
+        assert_eq!(b.read8(pa), 0xFF, "{pa:08x}");
+    }
+    assert_eq!(ppc_core::Bus::ram(b).map(|r| r.len()), Some(144 << 20));
+    let rom = vec![0x60; ROM_SIZE];
+    assert!(p.load_rom(&rom));
+    let state = p.save_state();
+    assert!(state.len() < 1 << 20, "{} bytes", state.len());
+    let mut q = Pdm::new(Model::Pm6100, 16);
+    assert!(q.load_rom(&rom));
+    q.load_state(&state).unwrap();
+    assert_eq!(q.bus.ram.len(), 144 << 20);
+    assert_eq!(q.bus.read32(top - 4), 4);
+    assert_eq!(q.bus.read32(BOARD_RAM as u32 - 4), 2);
+    // With no SIMMs the board's 8 MB are all there is.
+    let b = PdmBus::new(Model::Pm6100, 0);
+    assert_eq!(b.ram.len(), BOARD_RAM);
+    assert!(b.is_device(SOCKET_BASE_6100));
 }
 
 /// Socket n's RAM answers at `0x01000000 + n * 0x04000000`, up to its
@@ -164,7 +231,7 @@ fn a_state_round_trips_and_needs_the_same_rom() {
     p.bus.write8(HMC_BASE, 1);
     p.cpu.gpr[3] = 42;
     let state = p.save_state();
-    assert!(state.starts_with(b"PDM601B"));
+    assert!(state.starts_with(b"PDM601C"));
     let mut q = Pdm::new(Model::Pm7100, 8);
     assert!(q.load_rom(&rom));
     q.load_state(&state).unwrap();

@@ -39,43 +39,108 @@ pub const SOCKET_STRIDE: u32 = 0x0400_0000;
 pub const SOCKET_MAX: usize = 32 << 20;
 /// The windows the ROM looks at.
 pub const SOCKETS: usize = 8;
-/// The most SIMM memory the model takes (every window full).
+/// The most SIMM memory the 7100 and 8100 models take (every window full).
 pub const SIMM_MAX: usize = SOCKETS * SOCKET_MAX;
+/// The 6100's SIMMs: its two sockets are filled as a pair and are one
+/// bank, which the ROM looks for in one window from `0x08000000` to
+/// `0x17FFFFFF` (the same "David" probes from the top down in 2 MB steps).
+pub const SOCKET_BASE_6100: u32 = 0x0800_0000;
+pub const SOCKET_MAX_6100: usize = 256 << 20;
 
-/// Where physical address `pa` is in a board's `ram` with SIMM sockets of
-/// these sizes, if RAM: the board's RAM and socket 0 where they are, the
-/// other sockets one after another behind socket 0.
-fn ram_index(sockets: &[usize], pa: u32) -> Option<usize> {
-    let a = pa as usize;
-    if a < BOARD_RAM {
-        return Some(a);
-    }
-    let n = (pa.checked_sub(SOCKET_BASE)? / SOCKET_STRIDE) as usize;
-    let size = *sockets.get(n)?;
-    let off = (pa - SOCKET_BASE) as usize - n * SOCKET_STRIDE as usize;
-    if off >= size {
-        return None;
-    }
-    if n == 0 {
-        return Some(a);
-    }
-    let before: usize = sockets[1..n].iter().sum();
-    Some(SOCKET_BASE as usize + sockets[0] + before + off)
+/// Where a model's SIMM banks are in the physical map: bank n in the
+/// window at `base + n * stride`, up to `max` from its start, `count`
+/// windows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SocketLayout {
+    pub base: u32,
+    pub stride: u32,
+    pub max: usize,
+    pub count: usize,
 }
 
-/// How `simm_mb` of SIMMs fill the sockets: powers of two of at most
-/// 32 MB, largest first (24 MB is a 16 MB bank and an 8 MB one, as real
-/// SIMMs would be), in bytes.
-pub fn socket_sizes(simm_mb: usize) -> Vec<usize> {
-    let mut left = (simm_mb << 20).min(SIMM_MAX);
+impl SocketLayout {
+    /// The most SIMM memory the model takes (every window full).
+    pub fn simm_max(self) -> usize {
+        self.count * self.max
+    }
+
+    /// Where physical address `pa` is in a board's `ram` with SIMM banks
+    /// of these sizes, if RAM: the board's RAM and bank 0 where they are,
+    /// the other banks one after another behind bank 0.
+    fn ram_index(self, sockets: &[usize], pa: u32) -> Option<usize> {
+        let a = pa as usize;
+        if a < BOARD_RAM {
+            return Some(a);
+        }
+        let n = (pa.checked_sub(self.base)? / self.stride) as usize;
+        let size = *sockets.get(n)?;
+        let off = (pa - self.base) as usize - n * self.stride as usize;
+        if off >= size {
+            return None;
+        }
+        if n == 0 {
+            return Some(a);
+        }
+        let before: usize = sockets[1..n].iter().sum();
+        Some(self.base as usize + sockets[0] + before + off)
+    }
+}
+
+/// How `simm_mb` of SIMMs fill `model`'s banks, in bytes: powers of two of
+/// at most the window's size, largest first. On the 7100 and 8100 24 MB is
+/// a 16 MB bank and an 8 MB one, as real SIMMs would be; the 6100 has one
+/// bank (a pair of equal SIMMs), so what is over a power of two is left
+/// out there.
+pub fn socket_sizes(model: Model, simm_mb: usize) -> Vec<usize> {
+    let layout = model.sockets();
+    let mut left = (simm_mb << 20).min(layout.simm_max());
     let mut out = Vec::new();
-    while left >= 1 << 20 && out.len() < SOCKETS {
-        let size = (1usize << left.ilog2()).min(SOCKET_MAX);
+    while left >= 1 << 20 && out.len() < layout.count {
+        let size = (1usize << left.ilog2()).min(layout.max);
         out.push(size);
         left -= size;
     }
     out
 }
+
+/// `ram` in a state: its length and the 64 KB pages that are not all
+/// zero. The 6100's bank starts at 128 MB, and the 120 MB between the
+/// board's RAM and it are in `ram` (so that the processor's direct view is
+/// the physical map) but hold nothing.
+mod sparse_ram {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    const PAGE: usize = 0x1_0000;
+
+    pub fn serialize<S: Serializer>(ram: &[u8], s: S) -> Result<S::Ok, S::Error> {
+        let pages: Vec<(u32, &[u8])> = ram
+            .chunks(PAGE)
+            .enumerate()
+            .filter(|(_, page)| page.iter().any(|&b| b != 0))
+            .map(|(n, page)| (n as u32, page))
+            .collect();
+        (ram.len() as u64, pages).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
+        let (len, pages): (u64, Vec<(u32, Vec<u8>)>) = Deserialize::deserialize(d)?;
+        let len = usize::try_from(len).map_err(serde::de::Error::custom)?;
+        if len > super::RAM_LEN_MAX {
+            return Err(serde::de::Error::custom("more RAM than any model has"));
+        }
+        let mut ram = vec![0; len];
+        for (n, page) in pages {
+            let at = n as usize * PAGE;
+            ram.get_mut(at..at + page.len())
+                .ok_or_else(|| serde::de::Error::custom("a page outside the RAM"))?
+                .copy_from_slice(&page);
+        }
+        Ok(ram)
+    }
+}
+
+/// The longest `ram` any model has (the 6100's window full).
+const RAM_LEN_MAX: usize = SOCKET_BASE_6100 as usize + SOCKET_MAX_6100;
 
 /// AMIC's 256 KB of registers.
 pub const AMIC_BASE: u32 = 0x50F0_0000;
@@ -103,9 +168,43 @@ pub enum Model {
 impl Model {
     pub fn id_byte(self) -> u8 {
         match self {
-            Model::Pm6100 => 0x10,
+            Model::Pm6100 => 0x11,
             Model::Pm7100 => 0x12,
             Model::Pm8100 => 0x13,
+        }
+    }
+
+    /// Instructions for each tick of the 601's real-time clock
+    /// (7.8125 MHz), rounded up: 8, 9 and 11. The ROM finds the
+    /// processor's clock by timing 1,024 turns of a loop of nine
+    /// instructions with the decrementer, and picks the machine's kind
+    /// (`BoxFlag`) from the answer: up to 60 MHz a 6100/60, up to 73 MHz a
+    /// 7100/66, up to 100 MHz an 8100/80 (the other kinds of each ID are
+    /// the faster and slower boards). An instruction a cycle is slower
+    /// than a 601, which runs that loop in eight cycles a turn; rounded
+    /// down (7, 8 and 10) the 7100 and the 8100 measured 55.7 and 69.6 MHz
+    /// and were taken for other machines. Rounded up they measure 55.7,
+    /// 62.7 and 76.6 MHz, each its own kind (docs/power-mac-pdm.md).
+    pub fn rtc_div(self) -> u32 {
+        (u64::from(self.mhz()) * 1_000_000).div_ceil(ppc_core::RTC_601_HZ) as u32
+    }
+
+    /// Where the model's SIMM banks are: the 7100's and 8100's eight
+    /// windows, the 6100's one.
+    pub fn sockets(self) -> SocketLayout {
+        match self {
+            Model::Pm6100 => SocketLayout {
+                base: SOCKET_BASE_6100,
+                stride: SOCKET_MAX_6100 as u32,
+                max: SOCKET_MAX_6100,
+                count: 1,
+            },
+            Model::Pm7100 | Model::Pm8100 => SocketLayout {
+                base: SOCKET_BASE,
+                stride: SOCKET_STRIDE,
+                max: SOCKET_MAX,
+                count: SOCKETS,
+            },
         }
     }
 
@@ -212,7 +311,9 @@ pub struct PdmBus {
     pub model: Model,
     /// The board's 8 MB at 0 and socket 0's window as they are in the
     /// physical map (the 8 MB between them unused), then the other
-    /// sockets' RAM one after another ([`PdmBus::ram_index`]).
+    /// sockets' RAM one after another ([`PdmBus::ram_index`]). On the
+    /// 6100 its one bank is at `0x08000000`, with 120 MB unused before it.
+    #[serde(with = "sparse_ram")]
     pub ram: Vec<u8>,
     /// The SIMM sockets' sizes in bytes, socket 0 first.
     pub sockets: Vec<usize>,
@@ -279,9 +380,10 @@ impl PdmBus {
     /// The board of `model` with `simm_mb` of SIMMs in its sockets (on
     /// top of the board's 8 MB; [`socket_sizes`]).
     pub fn new(model: Model, simm_mb: usize) -> PdmBus {
-        let sockets = socket_sizes(simm_mb);
+        let sockets = socket_sizes(model, simm_mb);
+        let base = model.sockets().base as usize;
         let len = match sockets.split_first() {
-            Some((first, rest)) => SOCKET_BASE as usize + first + rest.iter().sum::<usize>(),
+            Some((first, rest)) => base + first + rest.iter().sum::<usize>(),
             None => BOARD_RAM,
         };
         PdmBus {
@@ -346,14 +448,14 @@ impl PdmBus {
     /// gives the processor).
     pub fn identity_len(&self) -> usize {
         match self.sockets.first() {
-            Some(first) => SOCKET_BASE as usize + first,
+            Some(first) => self.model.sockets().base as usize + first,
             None => BOARD_RAM,
         }
     }
 
     /// Where physical address `pa` is in `ram`, if RAM.
     pub fn ram_index(&self, pa: u32) -> Option<usize> {
-        ram_index(&self.sockets, pa)
+        self.model.sockets().ram_index(&self.sockets, pa)
     }
 
     fn rom_index(pa: u32) -> Option<usize> {
@@ -721,7 +823,7 @@ impl Bus for PdmBus {
 }
 
 /// The state's magic: the machine and its format.
-const STATE_MAGIC: &[u8; 8] = b"PDM601B\0";
+const STATE_MAGIC: &[u8; 8] = b"PDM601C\0";
 
 /// A PDM Power Macintosh: the 601 and the board.
 pub struct Pdm {
@@ -735,8 +837,7 @@ impl Pdm {
     /// `model` with `simm_mb` of SIMMs on top of the board's 8 MB.
     pub fn new(model: Model, simm_mb: usize) -> Pdm {
         let mut cpu = Cpu::with_model(CpuModel::Ppc601);
-        // The real-time clock's ticks (7.8125 MHz) in instructions.
-        cpu.tb_div = (u64::from(model.mhz()) * 1_000_000 / ppc_core::RTC_601_HZ).max(1) as u32;
+        cpu.tb_div = model.rtc_div();
         let bus = PdmBus::new(model, simm_mb);
         cpu.set_code_memory(bus.identity_len() as u32, ROM_MIRROR, ROM_SIZE as u32);
         Pdm {

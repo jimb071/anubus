@@ -14,14 +14,14 @@ The Cargo packages keep their working names: `mac-desktop` is Anubus and `mac-di
 
 ## The machines at a glance
 
-Thirty models can be chosen in the app. The full list, with each model's ROM, memory sizes, drives and known limits, is on [Supported Machines](Supported-Machines).
+Thirty-one models can be chosen in the app. The full list, with each model's ROM, memory sizes, drives and known limits, is on [Supported Machines](Supported-Machines).
 
 | Family | Models | Systems known to start |
 |---|---|---|
 | 68000 compact Macs | Macintosh 128K, 512K, Plus, SE, SE FDHD, Classic | System 1.1 (128K/512K); System 6.0.3 to 7.0.1 and later on the others |
 | 68030 Macs | SE/30, IIx, IIcx, IIci, IIsi, Classic II, LC II, LC III | System 6.0.3 to 7.5.3, depending on the model |
 | 68040 Macs | Quadra 700, 900, 950, 650, 800, 610; Centris 610, 650; LC 580 / Performa 580CD | System 7.0.1 to Mac OS 8.1, depending on the model |
-| NuBus Power Macs | Power Macintosh 7100/66, 8100/80 | System 7.5.3 |
+| NuBus Power Macs | Power Macintosh 6100/60, 7100/66, 8100/80 | System 7.5.3 |
 | PCI Power Macs | Power Macintosh 8500/120 | System 7.5.3 |
 | G3 | Power Macintosh G3 (Beige), G3 (Blue & White) | Mac OS 8.5 to 9.2.2; Mac OS X 10.2 on the Blue & White (not yet tested in the app) |
 | G4 | Power Macintosh G4 (PCI Graphics), G4 (AGP Graphics, "Sawtooth") | Mac OS 9.2.2; Mac OS X 10.2 on the Sawtooth |

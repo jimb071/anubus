@@ -48,7 +48,7 @@ pub(super) fn media_page(ui: &mut egui::Ui, d: &mut Profile, out: &mut Vec<Strin
     }
     if d.is_pm8500() || d.is_pdm() {
         let which = if d.is_pdm() {
-            "7100's and 8100's"
+            "6100's, 7100's and 8100's"
         } else {
             "8500's"
         };
@@ -65,7 +65,7 @@ pub(super) fn media_page(ui: &mut egui::Ui, d: &mut Profile, out: &mut Vec<Strin
             "The SCSI IDs are on the 8100's internal bus (its second 53C94); tick External \
              to put one on the external bus behind Curio's 53C94."
         } else {
-            "Every SCSI ID is on the bus behind Curio's 53C94 (the 7100 has one bus)."
+            "Every SCSI ID is on the bus behind Curio's 53C94 (the 6100 and 7100 have one bus)."
         };
         ui.label(egui::RichText::new(text).weak());
     }

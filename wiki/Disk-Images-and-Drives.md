@@ -51,7 +51,7 @@ The driver is used for:
 
 | What | When |
 |---|---|
-| **Bare HFS volumes on SCSI** | A bare volume attached as a hard disk (on the 68k Macs, the 7100/8100 and the 8500) is wrapped in memory with a partition map and the driver every time the machine starts, so the Mac can start from it. What the Mac writes goes back into your bare file. Without the driver file the machine refuses the disk: "a bare HFS volume needs a SCSI driver to wrap it". |
+| **Bare HFS volumes on SCSI** | A bare volume attached as a hard disk (on the 68k Macs, the 6100/7100/8100 and the 8500) is wrapped in memory with a partition map and the driver every time the machine starts, so the Mac can start from it. What the Mac writes goes back into your bare file. Without the driver file the machine refuses the disk: "a bare HFS volume needs a SCSI driver to wrap it". |
 | **Bare HFS volumes on CD** | A bare HFS CD image is wrapped the same way so the ROM can mount it. Hybrid and ISO 9660 images are used as they are. |
 | **New disks made in the app** | The **Blank** and **Sparse** choices of **Create** (below), and **Pack Folder to a Disk Image...** on the 68k Macs. Without the file they fail with "The Apple SCSI driver is needed: ...". |
 | **New hard disks made in the Disk Manager** | Taken from the driver file or from a partitioned image. Without one the disk has no driver: the Disk Manager reads it, but a 68k Mac neither starts from nor mounts it until a driver is installed (HD SC Setup, Drive Setup). |
@@ -116,7 +116,7 @@ Known issue, now fixed: an older Anubus wrote blank HFS volumes that the System 
 | Plus, SE, SE FDHD, Classic, SE/30, IIx, IIcx, IIci, IIsi, Classic II, LC II, LC III | SCSI (NCR 5380), IDs 0 to 6 | Up to 7 (one ID is taken by the CD drive unless a disk is there) | SCSI ID 3 |
 | Quadra 700, 900, 950; 610, 650, 800; Centris 610, 650 | SCSI (53C96), IDs 0 to 6 | as above | SCSI ID 3 |
 | LC 580 / Performa 580CD | SCSI IDs 0 to 6, and the internal ATA disk | 7 + 1 | SCSI ID 3 |
-| Power Macintosh 7100 | SCSI IDs 0 to 6, on its one bus | 7 | SCSI ID 3 |
+| Power Macintosh 6100, 7100 | SCSI IDs 0 to 6, on its one bus | 7 | SCSI ID 3 |
 | Power Macintosh 8100 | SCSI IDs 0 to 6 on the **internal** bus; tick **External** to put an ID on the external bus | 7 per bus | SCSI ID 3 (internal bus) |
 | Power Macintosh 8500 | SCSI IDs 0 to 6 on the **internal** bus (MESH); tick **External** to put an ID on the external bus (53C94) | 7 per bus | SCSI ID 3 (internal bus) |
 | Power Macintosh G3 (Beige) | ATA: **Hard disk** (master) and **Hard disk 2** (slave); SCSI IDs 2 to 6 on the built-in SCSI bus | 2 + 5 | ATAPI, its own bus |
@@ -125,7 +125,7 @@ Known issue, now fixed: an older Anubus wrote blank HFS volumes that the System 
 
 Details:
 
-- **The External checkbox** (8100 and 8500 only) sits on each SCSI row of **F12 > Drives** and takes effect at the next start. The 7100 has one bus; the setting only gives a warning there. An ID ticked External with nothing at it does nothing (the F12 window warns). On the 8100 and 8500, System 7.5.3 has started from ID 0 of either bus; disks at other IDs and CD-ROM drives on these buses have not yet been tested.
+- **The External checkbox** (8100 and 8500 only) sits on each SCSI row of **F12 > Drives** and takes effect at the next start. The 6100 and 7100 have one bus; the setting only gives a warning there. An ID ticked External with nothing at it does nothing (the F12 window warns). On the 8100 and 8500, System 7.5.3 has started from ID 0 of either bus; disks at other IDs and CD-ROM drives on these buses have not yet been tested.
 - **The Beige G3's second hard disk** is only looked for by the Mac OS with the later G3 ROM (`78F57389`). With the first ROM (`79D68D63`) it stays unseen, and the F12 window says so.
 - **The Beige G3's SCSI bus**: the rows **SCSI 2** to **SCSI 6** on **F12 > Drives** are disks on the G3's built-in SCSI controller (`[scsi_extra]` in a profile). They are handled like the 68k Macs' SCSI disks: a volume without a partition map is wrapped with the Apple SCSI driver, a flat image is written back when the Mac changed it, a sparse image is used in place. Mac OS 9.2.2 has started to the Finder from a disk at SCSI ID 2 with no ATA disk present. The row whose ID the profile keeps the CD-ROM drive's disc under (ID 3 unless you chose another) is not available for a disk. Not yet tested: several SCSI disks at once, a SCSI disk beside an ATA start-up disk, and the later ROM (`78F57389`) with a SCSI disk.
 - One thing to know about the Beige G3's SCSI disks: with a System on an ATA disk and on a SCSI disk, a G3 whose PRAM names no start-up disk starts from the SCSI one (the Mac's own ROM chooses; **Start-up disk** on the Drives page does not change it on this model): choose with the Startup Disk control panel in the Mac. A disk made with **Create** by an older Anubus mounts on this bus, and on the Power Macintosh 8500, only as the start-up disk: its partition map lacks a mark Apple's driver looks for. Disks created now have it.
@@ -150,7 +150,7 @@ The app also refuses a start-up disk whose System is outside what the model can 
 
 ## The start-up disk
 
-**68k Macs, the 7100, 8100 and 8500:** **F12 > Drives > Start-up Disk** lists "The Mac's own choice" and each SCSI ID that has a disk.
+**68k Macs, the 6100, 7100, 8100 and 8500:** **F12 > Drives > Start-up Disk** lists "The Mac's own choice" and each SCSI ID that has a disk.
 
 - **The Mac's own choice** uses the parameter RAM's choice (what the Startup Disk control panel set). With none, the ROM starts from the disk with the **highest** SCSI ID that has a System. So with two system disks, the one at the higher ID wins.
 - **SCSI ID n** is written into parameter RAM at each power-on, as the Startup Disk control panel would. A different choice made in the Mac lasts until the next power-on.

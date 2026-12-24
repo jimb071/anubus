@@ -492,7 +492,8 @@ impl Cpu {
     /// so a run must end before it.
     fn until_decrementer(&self) -> u64 {
         let div = u64::from(self.tb_div.max(1));
-        div.saturating_sub(u64::from(self.tb_phase)) + u64::from(self.dec) * div
+        let ticks = u64::from(self.dec / self.dec_step());
+        div.saturating_sub(u64::from(self.tb_phase)) + ticks * div
     }
 
     /// Account for `n` instructions run by compiled code: the count, the
@@ -505,10 +506,11 @@ impl Cpu {
         self.tb_phase = (phase % div) as u32;
         if ticks > 0 {
             self.tb = self.tb.wrapping_add(ticks);
-            if ticks > u64::from(self.dec) {
+            let step = self.dec_step();
+            if ticks > u64::from(self.dec / step) {
                 self.dec_pending = true;
             }
-            self.dec = self.dec.wrapping_sub(ticks as u32);
+            self.dec = self.dec.wrapping_sub((ticks as u32).wrapping_mul(step));
         }
     }
 

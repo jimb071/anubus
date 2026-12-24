@@ -16,7 +16,7 @@ Anubus plays the Mac's sound through your computer's default audio output: the s
 | 128K, 512K, Plus, SE, SE FDHD, Classic | The compact Macs' sound buffer (PWM) | 22,254 Hz mono |
 | SE/30, IIx, IIcx, IIci, IIsi, Classic II, LC II, LC III | Apple Sound Chip (ASC) | 22,254 Hz mono |
 | Quadra 700, 900, 950, 610, 650, 800, Centris 610, 650, LC 580 | The enhanced ASC (EASC) | 22,254 Hz mono |
-| Power Mac 7100, 8100 | AWACS codec behind AMIC | 44,100 Hz stereo |
+| Power Mac 6100, 7100, 8100 | AWACS codec behind AMIC | 44,100 Hz stereo |
 | Power Mac 8500 | AWACS codec | 44,100 Hz stereo |
 | G3 (Beige) | Screamer | 44,100 Hz stereo |
 | G3 (Blue & White), G4 (PCI Graphics) | Burgundy | 44,100 Hz stereo |
@@ -24,7 +24,7 @@ Anubus plays the Mac's sound through your computer's default audio output: the s
 
 The output is resampled to your device's rate.
 
-On the 7100, 8100 and 8500 the start-up chime and the Finder's alert sounds play. How much of the Mac OS's sound has been tried varies by machine; the machine pages under [Supported Machines](Supported-Machines) say what has been heard.
+On the 6100, 7100, 8100 and 8500 the start-up chime and the Finder's alert sounds play. How much of the Mac OS's sound has been tried varies by machine; the machine pages under [Supported Machines](Supported-Machines) say what has been heard.
 
 ## The start-up chime, Fast boot and Skip chime
 

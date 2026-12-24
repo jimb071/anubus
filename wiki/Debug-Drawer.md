@@ -78,7 +78,7 @@ A hex and text view of the Mac's memory, 16 bytes a row, one megabyte at a time.
 
 3. **▲ 1 MB** and **▼ 1 MB** move to the previous or next megabyte.
 
-On the Power Macs (7100, 8100, 8500, the G3s and G4s) **Physical** and **Virtual** choose how the address is read: as a physical address, or as the running program sees it through the memory manager. The quick jumps to the Mac OS's globals and the screen use virtual addresses there, since that is how the Mac OS addresses them.
+On the Power Macs (6100, 7100, 8100, 8500, the G3s and G4s) **Physical** and **Virtual** choose how the address is read: as a physical address, or as the running program sees it through the memory manager. The quick jumps to the Mac OS's globals and the screen use virtual addresses there, since that is how the Mac OS addresses them.
 
 `--` in the view means there is no memory at that address, or a device whose registers are not read here. Reading is free of side effects: looking at memory never changes the Mac's state, and device registers are not touched.
 

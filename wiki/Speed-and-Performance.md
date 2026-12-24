@@ -50,9 +50,9 @@ The Quadra 700 has one extra setting, **Processor clock**, on **F12 > CPU, ROM &
 
 The page says of it: *A faster clock makes everything the Mac computes and draws faster; timers, the 60 Hz tick, sound and the clock keep real time. It needs a host that can keep up (the status bar shows the speed).* It applies at the next cold reboot. The other models do not offer it.
 
-### The Power Macintosh 7100, 8100 and 8500
+### The Power Macintosh 6100, 7100, 8100 and 8500
 
-These three are not adjusted to the host either. The 8500 runs on the interpreter at a fixed 120 million instructions a second, without the JIT (see [Supported Machines](Supported-Machines)).
+These four are not adjusted to the host either. The 8500 runs on the interpreter at a fixed 120 million instructions a second, without the JIT (see [Supported Machines](Supported-Machines)).
 
 ### The G3 and G4: the rate follows the host
 

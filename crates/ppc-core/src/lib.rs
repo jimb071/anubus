@@ -187,8 +187,14 @@ pub mod spr {
 
 /// The 601's real-time clock input: 7.8125 MHz, so RTCL counts in steps
 /// of 128 ns. Its time-base ticks (`Cpu::tb`) are this clock's, and its
-/// decrementer counts them.
+/// decrementer counts them in the same unit as RTCL: nanoseconds, 128 a
+/// tick ([`DEC_STEP_601`]).
 pub const RTC_601_HZ: u64 = 7_812_500;
+/// What a tick takes from the 601's decrementer: like RTCL it counts
+/// nanoseconds, and its low seven bits are not there. The Power Macintosh
+/// 6100's ROM times a loop with it to find the processor's clock, with a
+/// constant that is a thousand million (docs/power-mac-pdm.md).
+pub const DEC_STEP_601: u32 = 128;
 
 /// A 601 BAT pair (`[upper, lower]`, the 601's layout: upper BEPI, WIM,
 /// Ks, Ku and PP; lower BRPN, V and the block size mask) in the 604's
@@ -1392,15 +1398,27 @@ impl Cpu {
         }
     }
 
+    /// What one time-base tick takes from the decrementer: 1, or 128 on
+    /// the 601.
+    #[inline]
+    pub(crate) fn dec_step(&self) -> u32 {
+        if self.model == CpuModel::Ppc601 {
+            DEC_STEP_601
+        } else {
+            1
+        }
+    }
+
     #[inline]
     fn tick_time(&mut self) {
         self.tb_phase += 1;
         if self.tb_phase >= self.tb_div {
             self.tb_phase = 0;
             self.tb = self.tb.wrapping_add(1);
+            let step = self.dec_step();
             let before = self.dec;
-            self.dec = self.dec.wrapping_sub(1);
-            if before == 0 {
+            self.dec = self.dec.wrapping_sub(step);
+            if before < step {
                 self.dec_pending = true;
             }
         }
@@ -1547,10 +1565,11 @@ impl Cpu {
                 // zero, and also by software writing such a value (a
                 // kernel whose timer deadline has already passed writes a
                 // negative count and expects the interrupt at once).
+                // (The 601's has no low seven bits.)
                 if self.dec & 0x8000_0000 == 0 && v & 0x8000_0000 != 0 {
                     self.dec_pending = true;
                 }
-                self.dec = v;
+                self.dec = v & !(self.dec_step() - 1);
             }
             spr::SDR1 => {
                 let old = std::mem::replace(&mut self.sdr1, v);

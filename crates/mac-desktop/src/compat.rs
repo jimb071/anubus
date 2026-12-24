@@ -54,7 +54,7 @@ pub fn os_range(model: &str) -> Option<OsRange> {
         // The LC 580 shipped with System 7.5.1; Mac OS 8.1 is its last.
         "lc580" => (v(7, 5, 1), v(8, 1, 0)),
         // NuBus PowerPC: System 7.1.2 to Mac OS 9.1.
-        "pm7100" | "pm8100" => (v(7, 1, 2), v(9, 1, 0)),
+        "pm6100" | "pm7100" | "pm8100" => (v(7, 1, 2), v(9, 1, 0)),
         "pm8500" => (v(7, 5, 2), v(9, 1, 0)),
         // The Beige G3 shipped with Mac OS 8.0; 9.2.2 is the last.
         "g3beige" => (v(8, 0, 0), v(9, 2, 2)),
@@ -232,6 +232,8 @@ mod tests {
             .unwrap_err()
             .contains("Mac OS 8.6"));
         assert!(check("pm7100", sys(9, 1, 0)).is_ok());
+        assert!(check("pm6100", sys(7, 1, 2)).is_ok());
+        assert!(check("pm6100", sys(9, 2, 2)).is_err());
         assert!(check("pm7100", sys(9, 2, 2)).is_err());
         assert!(
             check("unknown", sys(1, 0, 0)).is_ok(),

@@ -761,8 +761,9 @@ fn the_power_macintosh_8500_settings_are_checked() {
         ..Profile::default()
     };
     assert!(has(&other, Severity::Warn, "this model has one bus"));
-    // The 8100 has an external bus (Curio's); the 7100 has one bus.
-    for (model, two) in [("pm8100", true), ("pm7100", false)] {
+    // The 8100 has an external bus (Curio's); the 6100 and 7100 have one
+    // bus.
+    for (model, two) in [("pm8100", true), ("pm7100", false), ("pm6100", false)] {
         let mut p = crate::defaults::default_profile(model, &Default::default()).unwrap();
         p.set_scsi_disk(2, Some("disks/b.hda".into()));
         p.scsi_external = [2].into();
@@ -883,6 +884,24 @@ fn models_that_are_not_emulated_are_blocked() {
             "{id}: 64 MB is not offered"
         );
         p.ram_kb = 40960;
+        // The 6100 takes one pair of SIMMs: its 8 MB alone and 72 MB are
+        // offered, 32 MB (a 24 MB pair) and 128 MB are not.
+        if id == "pm7100" {
+            let mut p = crate::defaults::default_profile("pm6100", &Default::default()).unwrap();
+            assert!(config_blockers(&p).is_empty(), "{:?}", config_blockers(&p));
+            for (kb, offered) in [
+                (8192, true),
+                (16384, true),
+                (24576, true),
+                (32768, false),
+                (40960, true),
+                (73728, true),
+                (131072, false),
+            ] {
+                p.ram_kb = kb;
+                assert_eq!(config_blockers(&p).is_empty(), offered, "6100: {kb} KB");
+            }
+        }
         p.floppy1 = Some("disks/Mine.dsk".into());
         assert!(
             has(&p, Severity::Warn, "floppy drive (SWIM3) is not emulated"),

@@ -1,6 +1,6 @@
 # Supported Machines
 
-Anubus emulates thirty Macintosh models, from the 1984 Macintosh 128K to the Power Macintosh G4. This page lists every model the app offers: the model id used in profiles, the processor, the ROM it needs, the memory sizes offered, the screen, the drives, sound and networking, which systems are known to start, and the known limitations. The machines are grouped by family, as the **CPU** list on the Quickstart page groups them.
+Anubus emulates thirty-one Macintosh models, from the 1984 Macintosh 128K to the Power Macintosh G4. This page lists every model the app offers: the model id used in profiles, the processor, the ROM it needs, the memory sizes offered, the screen, the drives, sound and networking, which systems are known to start, and the known limitations. The machines are grouped by family, as the **CPU** list on the Quickstart page groups them.
 
 "Known to start" lists the systems that have actually been booted on the model. The "accepted" range is what the app lets you boot (it reads the System version on the start-up disk and refuses one outside the range); systems inside the range that are not listed as known have not yet been tested.
 
@@ -31,6 +31,7 @@ Anubus emulates thirty Macintosh models, from the 1984 Macintosh 128K to the Pow
 | Macintosh Centris 610 (`centris610`) | 68LC040 | `F1ACAD13` (or `F1A6F343`) | 4 to 68 MB | System 7.5.3, Mac OS 8.1 |
 | Macintosh Quadra 610 (`quadra610`) | 68040 | `F1ACAD13` | 4 to 68 MB | System 7.5.3, Mac OS 8.1 |
 | Macintosh LC 580 / Performa 580CD (`lc580`) | 68LC040 | `06684214` | 4, 8, 16, 32 MB | System 7.5.1 (Performa CD), 7.5.3 |
+| Power Macintosh 6100/60 (`pm6100`) | PowerPC 601 | `9FEB69B3` | 8 to 72 MB | System 7.5.3 |
 | Power Macintosh 7100/66 (`pm7100`) | PowerPC 601 | `9FEB69B3` | 16 to 128 MB | System 7.5.3 |
 | Power Macintosh 8100/80 (`pm8100`) | PowerPC 601 | `9FEB69B3` | 16 to 128 MB | System 7.5.3 |
 | Power Macintosh 8500/120 (`pm8500`) | PowerPC 604 | `96CD923D` (or `9630C68B`) | 16 MB to 1 GB | System 7.5.3 |
@@ -318,20 +319,22 @@ The memory offered on the 650/800 class is 8, 12, 16, 20, 24, 32, 40, 48, 56, 72
 
 ## NuBus Power Macs
 
-### Power Macintosh 7100/66 and 8100/80
+### Power Macintosh 6100/60, 7100/66 and 8100/80
 
-| | 7100/66 (`pm7100`) | 8100/80 (`pm8100`) |
-|---|---|---|
-| Processor | PowerPC 601, 66 MHz | PowerPC 601, 80 MHz |
-| ROM | 4 MB, `9FEB69B3` (the 6100/7100/8100 ROM). The later 7100's `9B7A3AAD` has not been tried | same |
-| RAM | 16, 24, 32, 40, 72 or 128 MB (default 40 MB) | same |
-| Screen | On-board video on the 13-inch display, 640x480, up to thousands of colours | same |
-| SCSI | One bus (the 53C94), IDs 0 to 6, CD-ROM drive at ID 3 | Two buses: the internal Fast SCSI bus (the default) and the external one. Tick **External** beside an ID on the **Drives** page to put that disk on the external bus |
-| Sound | AWACS: the start-up chime and alert sounds | same |
-| Accepted systems | System 7.1.2 to Mac OS 9.1 | same |
-| Known to start | System 7.5.3 (16 to 128 MB) | System 7.5.3 from either bus |
+| | 6100/60 (`pm6100`) | 7100/66 (`pm7100`) | 8100/80 (`pm8100`) |
+|---|---|---|---|
+| Processor | PowerPC 601, 60 MHz | PowerPC 601, 66 MHz | PowerPC 601, 80 MHz |
+| ROM | 4 MB, `9FEB69B3` (the 6100/7100/8100 ROM) | same. The later 7100's `9B7A3AAD` has not been tried | same as the 6100 |
+| RAM | 8, 16, 24, 40 or 72 MB: the board's 8 MB alone, or with one pair of SIMMs in its two sockets (default 40 MB) | 16, 24, 32, 40, 72 or 128 MB (default 40 MB) | same as the 7100 |
+| Screen | On-board video on the 13-inch display, 640x480 | On-board video on the 13-inch display, 640x480, up to thousands of colours | same as the 7100 |
+| SCSI | One bus (the 53C94), IDs 0 to 6, CD-ROM drive at ID 3 | same | Two buses: the internal Fast SCSI bus (the default) and the external one. Tick **External** beside an ID on the **Drives** page to put that disk on the external bus |
+| Sound | AWACS: the start-up chime and alert sounds | same | same |
+| Accepted systems | System 7.1.2 to Mac OS 9.1 | same | same |
+| Known to start | System 7.5.3 (8, 24, 40 and 72 MB) | System 7.5.3 (16 to 128 MB) | System 7.5.3 from either bus |
 
-Not emulated yet: the floppy drive (SWIM3), Ethernet, NuBus cards and the HPV video card. A floppy in a profile is ignored with a warning. Their default configurations start `disks/Startup_7.5.3.hfv`, a bare System 7.5.3 volume that the app wraps with Apple's SCSI driver when the machine is built.
+Not emulated yet: the floppy drive (SWIM3), Ethernet, NuBus cards and the HPV video card. The 6100's one processor-direct slot takes no card. A floppy in a profile is ignored with a warning. Their default configurations start `disks/Startup_7.5.3.hfv`, a bare System 7.5.3 volume that the app wraps with Apple's SCSI driver when the machine is built.
+
+The Mac OS identifies each of the three as itself (Gestalt machine type 75 on the 6100/60, 112 on the 7100/66, 65 on the 8100/80). Earlier versions of Anubus reported a wrong machine type on the 7100 and 8100.
 
 ---
 
@@ -444,6 +447,7 @@ Besides one default configuration per model, the app seeds presets describing sp
 | `centris-610-20.toml` | Macintosh Centris 610 (20 MHz, 8 MB) |
 | `quadra-610-25.toml` | Macintosh Quadra 610 (25 MHz, 8 MB) |
 | `centris-650-25.toml` | Macintosh Centris 650 (25 MHz, 8 MB) |
+| `pmac-6100-60.toml` | Power Macintosh 6100/60 (60 MHz, 40 MB, 13-inch display) |
 | `pmac-7100-66.toml` | Power Macintosh 7100/66 (66 MHz, 40 MB, 13-inch display) |
 | `pmac-8100-80.toml` | Power Macintosh 8100/80 (80 MHz, 40 MB, 13-inch display) |
 | `pmac-8500-120.toml` | Power Macintosh 8500/120 (120 MHz, 64 MB, 13-inch display) |
@@ -459,4 +463,4 @@ The presets with a model's original memory size and no disk are a starting point
 
 ## Not emulated
 
-ROMs of a few other machines are recognised by the ROM scan (for example the Macintosh LC, Quadra 605, LC 475/575, Performa 450/550, Power Macintosh 6100 and 7300), but those machines cannot be chosen. The Power Macintosh 6100 shares the 7100's ROM and board, but is not offered as a model.
+ROMs of a few other machines are recognised by the ROM scan (for example the Macintosh LC, Quadra 605, LC 475/575, Performa 450/550 and Power Macintosh 7300), but those machines cannot be chosen.

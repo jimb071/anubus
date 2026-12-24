@@ -47,6 +47,16 @@ const RAM_PDM: [(usize, &str); 6] = [
     (131072, "128 MB"),
 ];
 
+/// The Power Macintosh 6100 (`validate::PM6100_RAM_KB`): the board's
+/// 8 MB alone or with a pair of SIMMs.
+const RAM_PM6100: [(usize, &str); 5] = [
+    (8192, "8 MB"),
+    (16384, "16 MB"),
+    (24576, "24 MB"),
+    (40960, "40 MB"),
+    (73728, "72 MB"),
+];
+
 const RAM_G3BW: [(usize, &str); 3] = [(65536, "64 MB"), (131072, "128 MB"), (262144, "256 MB")];
 
 const RAM_G4: [(usize, &str); 8] = [
@@ -400,6 +410,8 @@ pub(super) fn cpu_page(
                 &RAM_WOMBAT
             } else if d.is_pm8500() {
                 &RAM_PM8500
+            } else if d.model == "pm6100" {
+                &RAM_PM6100
             } else if d.is_pdm() {
                 &RAM_PDM
             } else if d.is_g3bw() {

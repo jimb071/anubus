@@ -167,7 +167,7 @@ pub(super) fn display_page(
     } else if d.is_pm8500() {
         pm8500_display(ui, d);
     } else if d.is_pdm() {
-        ui.label("The on-board video of the 7100 and 8100 keeps its frame buffer in main memory and drives the 13-inch RGB display here (640x480); the depth is set in the Monitors control panel (256 colours is what has been seen). The HPV video card and NuBus cards are not emulated.");
+        ui.label("The on-board video of the 6100, 7100 and 8100 keeps its frame buffer in main memory and drives the 13-inch RGB display here (640x480); the depth is set in the Monitors control panel (256 colours is what has been seen). The HPV video card and NuBus cards are not emulated.");
     } else if d.model == "lc580" {
         ui.label("The LC 580's built-in 14-inch display is 640x480, driven by the Valkyrie video chip with 1 MB of video RAM: up to thousands of colours, set in the Monitors control panel. It has no slot for a video card here.");
     } else if d.model == "classicii" {

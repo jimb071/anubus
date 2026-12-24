@@ -25,7 +25,7 @@ What you can choose depends on the model. The page starts with a short descripti
 | LC II | **Monitor**: the 12-inch RGB (512 x 384) or the 13-inch RGB (640 x 480). |
 | LC III | **Monitor**: the 12-inch RGB (512 x 384), the 13-inch RGB (640 x 480), the 15-inch Portrait (640 x 870, black and white) or the 16-inch RGB (832 x 624). |
 | LC 580 | The built-in 14-inch display, 640 x 480, up to thousands of colours. No video card slot. |
-| Power Mac 7100, 8100 | On-board video on a 13-inch display, 640 x 480. Video cards are not emulated. |
+| Power Mac 6100, 7100, 8100 | On-board video on a 13-inch display, 640 x 480. Video cards are not emulated. |
 | Power Mac 8500 | **Monitor**: 12-inch (512 x 384), 13-inch (640 x 480) or 17-inch (832 x 624); **Video RAM**: 2 or 4 MB. |
 | Power Mac G3 (Beige) | A DDC monitor that reports modes up to 1600 x 1200; **Resolution**; **Colour depth** 8, 16 or 24 bits; **Video RAM** 2, 4 or 6 MB. |
 | G3 (Blue & White), G4 (PCI Graphics) | No video on the board: the display card in a PCI slot (a Rage 128 as shipped). The Mac's Monitors control panel offers the monitor's modes. |

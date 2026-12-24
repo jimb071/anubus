@@ -185,6 +185,7 @@ impl PdmBus {
         let mut ram = RamMap {
             ram: &mut self.ram,
             sockets: &self.sockets,
+            layout: self.model.sockets(),
         };
         let s = &mut self.scsi;
         s.dma.run(
@@ -230,11 +231,14 @@ impl PdmBus {
 pub(crate) struct RamMap<'a> {
     pub ram: &'a mut [u8],
     pub sockets: &'a [usize],
+    pub layout: crate::SocketLayout,
 }
 
 impl RamMap<'_> {
     fn index(&self, pa: u32) -> Option<usize> {
-        crate::ram_index(self.sockets, pa).filter(|&i| i < self.ram.len())
+        self.layout
+            .ram_index(self.sockets, pa)
+            .filter(|&i| i < self.ram.len())
     }
 
     pub fn get(&self, pa: u32) -> Option<u8> {

@@ -11,7 +11,7 @@ Printing uses the Mac's serial ports, so it works only where those are connected
 | Machines | Virtual ImageWriter | Virtual LaserWriter |
 |---|---|---|
 | The 68k Macs (Macintosh 128K to the Quadras and the LC 580) | Yes | Yes |
-| Power Macintosh 7100, 8100, 8500, G3 and G4 | No | No |
+| Power Macintosh 6100, 7100, 8100, 8500, G3 and G4 | No | No |
 
 On the Power Macs the serial ports are not connected in the app. There is no virtual printer over Ethernet or USB.
 

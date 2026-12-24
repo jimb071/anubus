@@ -99,7 +99,7 @@ The 68k Macs need Apple's CD-ROM software in the System Folder (System 7.5 inclu
 ### A floppy is refused or ejected at once
 
 - The Macintosh SE and the Plus read 800K disks only (and the 128K/512K 400K only); a 1.44 MB image is refused. Use a Classic, SE FDHD or a later Mac for 1.44 MB disks.
-- The Power Macintosh 7100, 8100, 8500, the LC 580, the Blue & White G3 and both G4 models have no emulated floppy drive.
+- The Power Macintosh 6100, 7100, 8100, 8500, the LC 580, the Blue & White G3 and both G4 models have no emulated floppy drive.
 
 ### A Classic started from the System 6.0.8 floppy asks for "System Startup" when I insert a second floppy
 

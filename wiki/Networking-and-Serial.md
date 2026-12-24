@@ -12,7 +12,7 @@ Anubus can connect an emulated Mac to the outside world in three ways: **Etherne
 | Quadra 900, 950 | No | Yes (through the SCC IOP; not yet tested) | Yes (not yet tested) |
 | Centris 610, 650; Quadra 610, 650, 800 | **Yes** (built-in Sonic) | Yes | Yes (not yet tested on these models) |
 | LC 580 / Performa 580CD | No | Yes | Yes |
-| Power Macintosh 7100, 8100, 8500 | No | No | No |
+| Power Macintosh 6100, 7100, 8100, 8500 | No | No | No |
 | Power Macintosh G3 (Beige) | **Yes** (built-in BMAC) | No | No |
 | Power Macintosh G3 (Blue & White), G4 (PCI Graphics) | Accepted by the setting; not yet tested | No | No |
 | Power Macintosh G4 (AGP Graphics, "Sawtooth") | **Yes** (built-in GMAC) | No | No |

@@ -370,6 +370,20 @@ The machines that had only been started from disks installed elsewhere, each ins
   6. It does so again with the PRAM or NVRAM the first start left, after a clean shut-down.
 - **Tests kept:** `cargo test --release -p ppc-tnt --test install` (the 8500, about three minutes); `cargo test --release -p ppc-g3 --test install_yosemite` (both machines, about five minutes). The 7100's and 8100's installs take 10 to 20 minutes each and are recorded as procedures in docs/power-mac-pdm.md.
 
+## M28: Power Macintosh 6100/60, System 7.5.3 (2026-12-23)
+
+- **Target and OS:** model `pm6100`, ROM `roms/PowerPC/PowerMac6100-7100-8100_9FEB69B3.rom` (9FEB69B3, the 7100's and 8100's too). PowerPC 601 at 60 MHz. 8 to 72 MB (the board's 8 MB and one pair of SIMMs). Profile: the seeded default `configs/pm6100.toml`; no `matrix-NN` profile.
+- **Storage:** SCSI `Startup 7.5.3.hfv` (wrapped with Apple's driver) at ID 0 on its one bus; the System 7.5.3 CD (`System753.iso`) at ID 3.
+- **Cards, display, sound, network:** the on-board video on the 13-inch display, 640x480 in 256 colours; the AWACS; Cuda (keyboard, mouse, PRAM). No floppy (SWIM3), no Ethernet, no card.
+- **Checklist:**
+  1. The chime plays and, with no disk, the "?" disk shows.
+  2. System 7.5.3 starts from the disk to the Finder in the board's 8 MB, and again with the PRAM and the disk the first start left.
+  3. With 16 and 64 MB of SIMMs (24 and 72 MB) the Finder comes up with all of the RAM; a state saved on the way loads.
+  4. The Mac OS takes the machine for a 6100/60 (`BoxFlag` 69), the 7100 for a 7100/66 (106) and the 8100 for an 8100/80 (59).
+  5. Two starts with the PRAM carried over, from the disk and from the CD, with 16 MB of SIMMs.
+  6. Through the app: the default profile starts 7.5.3 to the Finder, F5 and F9.
+- **Boot tests:** `cargo test --release -p ppc-pdm --test rom_start`; through the app: `cargo test --release -p mac-desktop pdm`.
+
 ## Not covered (no fixture on hand)
 
 - System 7.5.3 on a compact Mac.
@@ -418,3 +432,4 @@ The machines that had only been started from disks installed elsewhere, each ins
 | M27: Mac OS 9.2.2 installed on the Blue and White G3 | 2026-12-23 | **Pass, after one fix** | `ppc-g3` `install_yosemite`. Step 3 failed at first: Mac OS Install stayed at "Updating Apple hard disk drivers" for good, because the board's 10 MHz time base made Mac OS 9's time run 5.4 times slow; the time base is 14 MHz now (docs/ppc-g3.md). Then all six steps: Drive Setup writes 17,838 blocks, Mac OS Install 670,630 and "The installation process has finished"; the first start shows the Mac OS Setup Assistant (quit, not filled in), the second the Finder; 600 frames are 570 to 630 ticks at each start. |
 | M27: Mac OS 9.2.2 installed on the Power Mac G4 (PCI Graphics) | 2026-12-23 | **Pass** | `ppc-g3` `install_yosemite`, with the same fix: all six steps, 670,613 blocks installed. |
 | M27: other systems on the Blue and White G3 and the G4 (PCI Graphics) | 2026-12-23 | **Fail / partial / not run** | **Mac OS 9.0.4 CD, Blue and White:** fail: Open Firmware loads its `Mac OS ROM`, the volume mounts, then the machine idles in the nanokernel for good; cause not found. **Mac OS 9.0.4 CD, G4 (PCI Graphics):** refused by Open Firmware (the CD's `Mac OS ROM` does not list `PowerMac1,2`), as a real one would be. **Mac OS X 10.2 install CD, Blue and White:** partial: the Installer's "Select Language" window is drawn; the install was not attempted. **Mac OS X 10.2 from the installed disk, Blue and White:** partial: the Setup Assistant runs to Registration Information; the account and the Finder were not reached (the script loses the pointer over text fields). **Mac OS X on the G4 (PCI Graphics):** not run. **Mac OS 8.6:** not run, no bootable CD in the collection. |
+| M28: Power Macintosh 6100/60 | 2026-12-23 | **Pass (boot tests), after three fixes** | Strict fixture run of 2026-12-23 (headless, release). `rom_start` and the default profile through the app: all six steps. Fixes: (1) the board's ID read `3010`, which the ROM does not know (it stopped after the chime); (2) its SIMM bank is at `0x08000000`, not in the 7100's windows (it had 8 MB whatever was fitted); (3) the 601's decrementer counts nanoseconds and the real-time clock's divider is rounded up, so the ROM's clock measurement gives each board its own `BoxFlag` (55, 55 and 60 before on the 6100, 7100 and 8100). The 8, 10, 16, 24, 40, 72, 136 and 264 MB sizes each reached the Finder in the runner. Installing from the CD, and the app's own window, were not run. |

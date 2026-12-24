@@ -8,7 +8,7 @@ system software, and how those tests find their files and are run.
 - A fresh clone has no ROMs, disks or CD images (the repository cannot
   ship Apple's files; `.gitignore` keeps `roms/`, `disks/` and the image
   extensions out). On it, `cargo test --workspace` passes in a debug build
-  (1,788 tests on 2026-12-23, 0 failures) and with `--release` / `--profile fast`. Every
+  (1,793 tests on 2026-12-23, 0 failures) and with `--release` / `--profile fast`. Every
   test that needs a missing file passes without checking anything and prints
   one `skipped: missing <file>` line on standard error.
 - With the files present, `sh scripts/fixture-tests.sh` runs the whole
@@ -297,7 +297,7 @@ and skipped without their files (strict mode fails instead):
 - `ppc-tnt` `install` (1, 2026-12-23): `system_7_5_3_installs_from_its_cd_and_the_disk_starts_the_8500` takes the 8500's ROM, `disks/apple_scsi_driver.bin` and the System 7.5.3 CD (`disks/Macintosh/System Software/Apple Mac OS 7.5.3/System753.iso`), all read into memory; the blank disk is made in the test. About two and a half minutes in release (docs/power-mac-8500.md);
 - `mac-desktop` `g3_tests::the_g3_profile_starts_mac_os_9_2_2_from_a_scsi_disk` (2026-12-23): the Beige G3 ROM and a scratch copy of `disks/SCSI_TEST_8GB.hda` at SCSI ID 2 of the default profile, through the app's builder to the Finder. Its companions need no file: `g3_tests::the_beige_g3_puts_scsi_ids_2_to_6_on_mesh`, `ppc-g3` `tests_scsi` (2 tests) and `mac-devices` `mesh::tests::the_dbdma_channel_writes_a_disk_and_sees_a_phase_end_early`;
 - `ppc-g3` `mac_os`'s two MESH tests (2026-12-18): `the_rom_reads_a_scsi_disk_on_mesh_past_its_first_command` reads `disks/20MB_Test.hda` (its golden copy, into memory) and `mac_os_9_2_2_starts_from_a_scsi_disk_on_mesh` boots a scratch copy of `disks/SCSI_TEST_8GB.hda` (a sparse image, 1.5 GB on the host: Mac OS 9.2.2 installed, Apple's SCSI driver), both with the Beige G3 ROM;
-- `ppc-pdm` `rom_start` (5 since 2026-12-20: `the_8100_starts_from_its_internal_bus` and `system_7_5_3_starts_with_32_mb`, which take the same ROM, driver and volume, and `system_7_5_3_starts_again_with_the_pram_it_left`, which also needs the System 7.5.3 CD, `disks/Macintosh/System Software/Apple Mac OS 7.5.3/System753.iso`; the NuBus Power Macintoshes' ROM `9FEB69B3`
+- `ppc-pdm` `rom_start` (7 since 2026-12-23, with `the_6100_starts_twice_in_its_8_mb` and `the_6100_finds_its_simms` on the same ROM, driver and volume; 5 since 2026-12-20: `the_8100_starts_from_its_internal_bus` and `system_7_5_3_starts_with_32_mb`, which take the same ROM, driver and volume, and `system_7_5_3_starts_again_with_the_pram_it_left`, which also needs the System 7.5.3 CD, `disks/Macintosh/System Software/Apple Mac OS 7.5.3/System753.iso`; the NuBus Power Macintoshes' ROM `9FEB69B3`
   in `roms/PowerPC/PowerMac6100-7100-8100_9FEB69B3.rom`, copied from the
   collection's `Macintosh/ROM/`: the chime through AMIC and the AWACS, the
   grey desktop and the "?" disk with RAM sizing and no stray accesses,

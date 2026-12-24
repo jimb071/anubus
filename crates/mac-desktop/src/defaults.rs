@@ -106,7 +106,7 @@ pub fn storage(model: &str) -> &'static str {
         "pm8500" => {
             "SCSI on two buses: internal (MESH) and external (53C94), IDs 0-6, a CD-ROM drive at ID 3; no floppy (its SWIM3 is not emulated)"
         }
-        "pm7100" => "SCSI (Curio's 53C94), IDs 0-6, a CD-ROM drive at ID 3; no floppy (its SWIM3 is not emulated)",
+        "pm6100" | "pm7100" => "SCSI (Curio's 53C94), IDs 0-6, a CD-ROM drive at ID 3; no floppy (its SWIM3 is not emulated)",
         "pm8100" => {
             "SCSI on two buses: internal (the second 53C94) and external (Curio's 53C94, IDs ticked External), IDs 0-6, a CD-ROM drive at ID 3; no floppy (its SWIM3 is not emulated)"
         }
@@ -352,7 +352,7 @@ mod tests {
             &'static str,
             Option<&'static str>,
         );
-        let rows: [Row; 30] = [
+        let rows: [Row; 31] = [
             ("mac128k", 128, (512, 342, 1), "pram-mac128k.bin", None),
             ("mac512k", 512, (512, 342, 1), "pram-mac512k.bin", None),
             (
@@ -483,6 +483,13 @@ mod tests {
                 (640, 480, 8),
                 "pram-lc580.bin",
                 Some("disks/Quadra_2047MB_ID1.hda"),
+            ),
+            (
+                "pm6100",
+                40960,
+                (640, 480, 8),
+                "pram-pm6100.bin",
+                Some("disks/Startup_7.5.3.hfv"),
             ),
             (
                 "pm7100",
@@ -675,6 +682,7 @@ mod tests {
             ("quadra610", 0xF1AC_AD13),
             ("centris650", 0xF1AC_AD13),
             ("lc580", 0x0668_4214),
+            ("pm6100", 0x9FEB_69B3),
             ("pm7100", 0x9FEB_69B3),
             ("pm8100", 0x9FEB_69B3),
             ("pm8500", 0x96CD_923D),

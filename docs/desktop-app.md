@@ -1170,3 +1170,15 @@ The temporary copies were removed afterwards. **Not verified:** the last step of
 
 - `ui::tests::the_beige_g3s_drives_page_has_ata_and_scsi_rows` draws the Drives page for a Beige G3 profile at the window's width: **Hard disk**, **Hard disk 2** and SCSI 2, 4, 5 and 6 each have Mount and Eject, a click gives that ID's command (`hd.2.mount`, `hd.6.mount`, `hd.5.eject`, `hd.0.eject`), the ID the CD's disc is kept under (3) has no buttons, and the G4's page has no `hd.2` row.
 - `g3_tests::the_beige_g3_mounts_scsi_disks_beside_its_ata_start_up_disk` (release, the ROM and three disks): a profile with the Mac OS 9.2.2 disk on ATA, the "SCSI Test" disk at SCSI 2 and a new formatted 20 MB disk (`blank_hda`, what Create > 20 MB... makes) at SCSI 5 is saved, loaded and built. What it found is in docs/ppc-g3.md ("SCSI beside ATA"): the Mac starts from the SCSI disk, not the ATA one; and the 20 MB volume did not mount from an ATA start until `mac_core::hda` wrote Apple's mark in the driver partition's map entry (fixed the same day).
+
+## 2026-12-23: the Power Macintosh 6100
+
+**Model `pm6100`, "Power Macintosh 6100/60"** (`ppc_pdm::Model::Pm6100`, which starts since this day: power-mac-pdm.md, last section), a PDM machine like the 7100 (`Profile::is_pdm`, `pdm::model_for`).
+
+- RAM: 8, 16, 24, 40 or 72 MB (`pdm::RAM_MB_6100`, `validate::PM6100_RAM_KB`, the CPU page's `RAM_PM6100`): the board's 8 MB alone, or with one pair of SIMMs. `pdm::ram_mb(model)` gives the builder each model's list (`check_pdm`); the 7100 and 8100 keep theirs.
+- The default profile `pm6100.toml` (40 MB, 640x480, `disks/Startup_7.5.3.hfv` at SCSI ID 0, `pram/pram-pm6100.bin`) and the preset `pmac-6100-60` (60 MHz, no L2 cache); 58 seeded profiles, 26 presets.
+- The rest is the 7100's: one bus (External only warns), the CD-ROM drive at ID 3, the 13-inch display, no floppy; System 7.1.2 to Mac OS 9.1 in `compat`.
+- **Save states** of the three PDM machines are `PDM601C` (the RAM is kept without its empty pages); `PDM601B` states are refused by their header.
+- Tests: `pdm::tests::only_a_4_mb_rom_makes_a_machine_with_the_ram_asked_for` (the 6100 with 8 and 72 MB; every offered size of every model fits its sockets), `pdm_tests` (the build and the default profile to the Finder, now three models), `ui::tests::the_7100_and_8100_are_chosen_under_powerpc` (the 6100 too), and the lists in `config/tests.rs`, `validate/tests.rs`, `presets.rs`, `defaults.rs` and `compat.rs`.
+
+**Not verified:** the 6100 in the app's own window (its pages by eye, the keyboard, mouse and sound by hand).

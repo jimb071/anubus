@@ -418,7 +418,7 @@ mod tests {
     }
 
     /// The models that run, as the model list names them.
-    const RUNNABLE: [&str; 29] = [
+    const RUNNABLE: [&str; 30] = [
         "mac128k",
         "mac512k",
         "macplus",
@@ -441,6 +441,7 @@ mod tests {
         "quadra610",
         "centris650",
         "lc580",
+        "pm6100",
         "pm7100",
         "pm8100",
         "pm8500",
@@ -851,7 +852,7 @@ mod tests {
         assert!(crate::config::MODELS.iter().all(|m| m.available));
         let select = crate::panel::Panel::select_quickstart_tab;
         let profile = own_se();
-        for id in ["pm7100", "pm8100"] {
+        for id in ["pm6100", "pm7100", "pm8100"] {
             assert_eq!(crate::config::model_cpu_group(id), "PowerPC");
             assert!(crate::config::not_emulated_why(id).is_none());
             let profile = in_family_of(&profile, id);

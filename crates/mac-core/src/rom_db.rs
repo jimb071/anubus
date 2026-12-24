@@ -883,6 +883,7 @@ mod tests {
             "lciii",
             "quadra700",
             "quadra800",
+            "pm6100",
             "pm7100",
             "pm8100",
             "pm8500",
@@ -904,6 +905,7 @@ mod tests {
             ("quadra610", 0xF1AC_AD13),
             // The PDM ROM of the dumps (not 63ABFD3C, which no dump carries;
             // 63ABFD3F is the 5200/6200's).
+            ("pm6100", 0x9FEB_69B3),
             ("pm7100", 0x9FEB_69B3),
             ("pm8100", 0x9FEB_69B3),
             ("pm8500", 0x96CD_923D),

@@ -162,7 +162,7 @@ Each machine family has a small program in its crate's `examples/` folder that r
 | Macintosh IIci | `cargo run --release -p mac-classic --example iici -- [ROM] [frames]` | `RAM_MB`, `HDA`, `IOLOG`, `DUMP` |
 | Quadra 700 (and the Quadra 650/800 board) | `cargo run --release -p mac-classic --example quadra700 -- [ROM] [frames]` | `RAM_MB`, `WOMBAT` (`650`, `800`, `c650`, `c610`, `610`), `HDA`, `PPM`, `IOLOG`, `TRACE` |
 | LC 580 | `cargo run --release -p mac-classic --example q630 -- [ROM] [frames]` | `RAM_MB`, `HDA` (ATA), `SCSI`, `CD`, `CD2`, `PPM`, `STATE`, `SCRIPT` |
-| Power Macintosh 7100/8100 | `cargo run --release -p ppc-pdm --example pdm -- ROM [Minstr]` | `MODEL` (6100, 7100, 8100), `SIMM_MB`, `DISK=0=a.hda,...`, `INTDISK`, `SCREEN`, `AUDIO`, `NOJIT` |
+| Power Macintosh 6100/7100/8100 | `cargo run --release -p ppc-pdm --example pdm -- ROM [Minstr]` | `MODEL` (6100, 7100, 8100), `SIMM_MB`, `DISK=0=a.hda,...`, `INTDISK`, `SCREEN`, `AUDIO`, `NOJIT` |
 | Power Macintosh 8500 | `cargo run --release -p ppc-tnt --example pm8500 -- ROM [Minstr]` | `RAM_MB`, `VRAM_MB`, `MONITOR`, `DISK`, `EXTDISK`, `CDROM`, `SETENV`, `OF`, `SCREEN`, `AUDIO` |
 | Beige G3 | `cargo run --release -p ppc-g3 --example g3 -- ROM [Minstr]` | `CD`, `HD`, `MIPS` (default 266), `KEYS=of` (stop in Open Firmware), `SEND`, `PPM`, `WAV` |
 | G4 (Open Firmware prompt) | `cargo run --release -p ppc-g4 --example of_prompt -- [ROM] ["cmd" ...]` | `MIPS`, `RAM_MB`, `HD` (a sparse image is written in place), `HD2`, `CD`, `NVRAMFILE`, `PRESET`, `CRT=WxH`, `ACT`, `STATE` |

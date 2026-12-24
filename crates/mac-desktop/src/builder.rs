@@ -757,11 +757,10 @@ pub(crate) fn check_pdm(p: &Profile, rom: &[u8]) -> Result<(), String> {
         ));
     }
     let mb = p.ram_kb / 1024;
-    if !p.ram_kb.is_multiple_of(1024) || !crate::pdm::RAM_MB.contains(&(mb as u32)) {
-        return Err(format!(
-            "{name} RAM must be one of {} MB",
-            crate::pdm::RAM_MB.map(|m| m.to_string()).join(", ")
-        ));
+    let sizes = crate::pdm::model_for(&p.model).map_or(&[][..], crate::pdm::ram_mb);
+    if !p.ram_kb.is_multiple_of(1024) || !sizes.contains(&(mb as u32)) {
+        let list: Vec<String> = sizes.iter().map(|m| m.to_string()).collect();
+        return Err(format!("{name} RAM must be one of {} MB", list.join(", ")));
     }
     if !matches!((p.video.width, p.video.height), (0, 0) | (640, 480)) {
         return Err(format!(

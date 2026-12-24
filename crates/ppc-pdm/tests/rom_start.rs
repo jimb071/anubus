@@ -79,8 +79,14 @@ fn question_disk_shown(m: &mut Pdm) -> bool {
 #[test]
 fn the_rom_chimes_and_shows_the_question_disk() {
     let Some(rom) = rom() else { return };
-    let mut m = Pdm::new(Model::Pm7100, 8);
-    assert!(m.load_rom(&rom));
+    for model in [Model::Pm6100, Model::Pm7100] {
+        chime_and_question_disk(model, &rom);
+    }
+}
+
+fn chime_and_question_disk(model: Model, rom: &[u8]) {
+    let mut m = Pdm::new(model, 8);
+    assert!(m.load_rom(rom));
     // The chime: within the first 300 million instructions, a sound of
     // about two seconds from AMIC's buffers through the AWACS.
     let mut pcm = Vec::new();
@@ -134,7 +140,7 @@ fn the_rom_chimes_and_shows_the_question_disk() {
 fn system_7_5_3_starts_to_the_finder() {
     let Some(rom) = rom() else { return };
     let Some(disk) = disk() else { return };
-    for model in [Model::Pm7100, Model::Pm8100] {
+    for model in [Model::Pm6100, Model::Pm7100, Model::Pm8100] {
         let mut m = Pdm::new(model, 8);
         assert!(m.load_rom(&rom));
         m.attach_disk(0, disk.clone());
@@ -167,6 +173,21 @@ fn system_7_5_3_starts_to_the_finder() {
         assert_eq!(m.bus.video.bits(), 8);
         assert!(m.bus.targets.blocks_read > 1000);
         assert_eq!(m.bus.targets2.blocks_read, 0);
+        // The machine the Mac OS takes this for: the ROM picks the kind
+        // (`BoxFlag`, `$CB3`; Gestalt 'mach' is 6 more: 75, 112, 65) from
+        // the board's ID and the processor clock it measured with the
+        // decrementer, which the nanokernel keeps at `+4` of the block
+        // `$5FFFEFD8` points to. Until the 601's decrementer counted
+        // nanoseconds the measurement overflowed and the 6100 and 7100
+        // were both kind 55, the 8100 kind 60.
+        let (kind, clock) = match model {
+            Model::Pm6100 => (69, 0..=60_000_000),
+            Model::Pm7100 => (106, 60_000_001..=73_000_000),
+            Model::Pm8100 => (59, 73_000_001..=100_000_000),
+        };
+        assert_eq!(m.peek_logical(0xCB3), Some(kind), "{model:?}: BoxFlag");
+        let measured = low_long(&m, low_long(&m, 0x5FFF_EFD8) + 4);
+        assert!(clock.contains(&measured), "{model:?}: {measured} Hz");
         if model == Model::Pm7100 {
             the_finder_beeps(&mut m);
         }
@@ -298,15 +319,99 @@ fn system_7_5_3_starts_with_32_mb() {
     );
 }
 
+/// The long at logical address `at` (as the Mac OS maps it).
+fn low_long(m: &Pdm, at: u32) -> u32 {
+    u32::from_be_bytes([0, 1, 2, 3].map(|k| m.peek_logical(at + k).unwrap_or(0)))
+}
+
+/// The 6100 with nothing in its SIMM sockets: System 7.5.3 starts to the
+/// Finder in the board's 8 MB, and again with the PRAM and the disk the
+/// first start left. Until its ID register read `A55A 3011` (it read
+/// `3010`, which this ROM's product table does not have) the ROM stopped
+/// after the chime.
+#[test]
+fn the_6100_starts_twice_in_its_8_mb() {
+    let Some(rom) = rom() else { return };
+    let Some(disk) = disk() else { return };
+    let mut media = disk;
+    let mut pram: Option<Vec<u8>> = None;
+    for start in 1..=2 {
+        let mut m = Pdm::new(Model::Pm6100, 0);
+        assert!(m.load_rom(&rom));
+        assert_eq!(m.bus.ram.len(), 8 << 20);
+        if let Some(image) = &pram {
+            m.bus.cuda.pram[..256].copy_from_slice(image);
+        }
+        m.attach_disk(0, media);
+        let mut ran = 0u64;
+        while !m.finder_running() && ran < 8_000_000_000 {
+            m.run(250_000_000);
+            ran += 250_000_000;
+        }
+        m.run(500_000_000);
+        assert!(m.finder_running(), "start {start}: no Finder");
+        assert_eq!(low_word(&m, 0xAF0), 0, "start {start}: a system error");
+        // All of the 8 MB and no more: BufPtr just under it.
+        let buf_ptr = low_long(&m, 0x10C);
+        assert!(
+            (7 << 20..8 << 20).contains(&buf_ptr),
+            "start {start}: BufPtr {buf_ptr:08x}"
+        );
+        assert_eq!(m.peek_logical(0xCB3), Some(69), "BoxFlag");
+        pram = Some(m.bus.cuda.pram[..256].to_vec());
+        media = m.bus.targets.disk_at(0).expect("the disk").to_vec();
+    }
+}
+
+/// The 6100's pair of SIMMs, which its ROM entry sizes in one window from
+/// `0x08000000`: with 16 and with 64 MB of them (24 and 72 MB in all, the
+/// most Apple sold) System 7.5.3 starts to the Finder and has all of it
+/// (BufPtr, `$10C`, within 2 MB of the top), with a state saved and loaded
+/// on the way.
+#[test]
+fn the_6100_finds_its_simms() {
+    let Some(rom) = rom() else { return };
+    let Some(disk) = disk() else { return };
+    for simm_mb in [16usize, 64] {
+        let mut m = Pdm::new(Model::Pm6100, simm_mb);
+        assert!(m.load_rom(&rom));
+        assert_eq!(m.bus.sockets, [simm_mb << 20]);
+        m.attach_disk(0, disk.clone());
+        m.run(1_000_000_000);
+        let state = m.save_state();
+        assert!(state.len() < (simm_mb + 9) << 20, "{} bytes", state.len());
+        let mut n = Pdm::new(Model::Pm6100, simm_mb);
+        assert!(n.load_rom(&rom));
+        n.attach_disk(0, disk.clone());
+        n.load_state(&state).expect("the state loads");
+        assert_eq!(n.cpu.pc, m.cpu.pc);
+        assert!(n.bus.ram == m.bus.ram, "the RAM came back");
+        m = n;
+        let mut ran = 0u64;
+        while !m.finder_running() && ran < 5_000_000_000 {
+            m.run(250_000_000);
+            ran += 250_000_000;
+        }
+        assert!(m.finder_running(), "{simm_mb} MB: no Finder after {ran}");
+        let top = (8 + simm_mb as u32) << 20;
+        let buf_ptr = low_long(&m, 0x10C);
+        assert!(
+            (top - (2 << 20)..top).contains(&buf_ptr),
+            "{simm_mb} MB: BufPtr {buf_ptr:08x}"
+        );
+        assert_eq!(low_word(&m, 0xAF0), 0, "{simm_mb} MB: a system error");
+    }
+}
+
 /// The 68k's low-memory word at `at` (as the Mac OS maps it).
 fn low_word(m: &Pdm, at: u32) -> u16 {
     u16::from_be_bytes([0, 1].map(|k| m.peek_logical(at + k).unwrap_or(0)))
 }
 
 /// Two start-ups in a row with the PRAM the first left, kept in a file as
-/// the desktop app keeps it, and the disk as the first left it: the 7100
-/// and the 8100, each from the start-up disk and from the System 7.5.3 CD
-/// (each of the four with a PRAM file of its own). On the
+/// the desktop app keeps it, and the disk as the first left it: the 6100,
+/// the 7100 and the 8100, each from the start-up disk and from the System
+/// 7.5.3 CD (each of the six with a PRAM file of its own). On the
 /// 8500 the second start ended in a bus error: Cuda answered I2C probes of
 /// absent chips as if they were there, and under the ROM's DR emulator a
 /// video digitizer read the 68k ROM's address `0x40800012`, which nothing
@@ -326,6 +431,8 @@ fn system_7_5_3_starts_again_with_the_pram_it_left() {
     };
     let dir = fixtures::ScratchDir::new("pdm-pram");
     for (model, from_cd) in [
+        (Model::Pm6100, false),
+        (Model::Pm6100, true),
         (Model::Pm7100, false),
         (Model::Pm7100, true),
         (Model::Pm8100, false),

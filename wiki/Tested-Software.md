@@ -101,12 +101,14 @@ Notes:
 
 | Model | System | How it was started | Result | Checked by |
 |---|---|---|---|---|
+| Power Macintosh 6100/60 | System 7.5.3 | SCSI hard disk at ID 0 | Finder with 8, 24, 40 and 72 MB, and twice in a row with the parameter RAM kept. | Automated test |
+| Power Macintosh 6100/60 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder. | Automated test |
 | Power Macintosh 7100/66 | System 7.5.3 | SCSI hard disk at ID 0 | Finder with 16, 24, 32, 40, 72 and 128 MB. The mouse works and the Finder's alert sound plays. A saved state carries on. Starts again with the parameter RAM the first start left. | Automated test (also the default configuration, through the app, with a quick save) |
 | Power Macintosh 8100/80 | System 7.5.3 | SCSI hard disk at ID 0 of the internal bus, or of the external bus | Finder from either bus. | Automated test (also the default configuration, through the app) |
 | Power Macintosh 8100/80 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder, twice in a row with the parameter RAM kept. | Automated test |
 | Power Macintosh 7100/66 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder, twice in a row. | A single run, not a repeated test |
 
-System 7.5.3 has been installed from its CD onto a blank disk on both (Easy Install), and the new disk then started each machine twice: a run without a window, not a repeated test. Not yet tested: Mac OS 8.1 and later, disks at other SCSI IDs, changing a disc while the Mac runs, and the later 7100 ROM. There is no floppy drive and no Ethernet on these machines in Anubus.
+System 7.5.3 has been installed from its CD onto a blank disk on the 7100 and 8100 (Easy Install), and the new disk then started each machine twice: a run without a window, not a repeated test. The install was not run on the 6100. Not yet tested: Mac OS 8.1 and later, disks at other SCSI IDs, changing a disc while the Mac runs, and the later 7100 ROM. There is no floppy drive and no Ethernet on these machines in Anubus.
 
 ## Power Macintosh 8500
 
@@ -218,15 +220,15 @@ Details: [Networking and Serial](Networking-and-Serial) and [Printing](Printing)
 
 Not emulated, so it cannot work:
 
-- The floppy drive of the LC 580, the 7100, 8100 and 8500 (their controllers are not emulated), and 800K floppies on the Beige G3.
-- Ethernet on the Quadra 700, 900 and 950, the LC 580, the 7100, 8100 and 8500, and a NuBus Ethernet card on any model.
-- NuBus cards on the 7100 and 8100, PCI cards on the 8500, and video input on the 8500.
+- The floppy drive of the LC 580, the 6100, 7100, 8100 and 8500 (their controllers are not emulated), and 800K floppies on the Beige G3.
+- Ethernet on the Quadra 700, 900 and 950, the LC 580, the 6100, 7100, 8100 and 8500, and a NuBus Ethernet card on any model.
+- A card in the 6100's processor-direct slot, NuBus cards on the 7100 and 8100, PCI cards on the 8500, and video input on the 8500.
 - FireWire devices, and USB devices plugged into a USB card.
 - Sound input.
 - The start-up chime of the Quadras (a recording can be played instead; see [Sound](Sound)) and of the LC 580.
 - The serial ports, LocalTalk and the virtual printers on every Power Mac.
 - Connections from outside into the Mac (the NAT has no port forwarding), and AppleTalk between machines over Ethernet.
-- The Macintosh LC, the Quadra 605 and LC 475/575, the Performa 450/550 and the Power Macintosh 6100 and 7300: their ROMs are recognised, but the machines cannot be chosen.
+- The Macintosh LC, the Quadra 605 and LC 475/575, the Performa 450/550 and the Power Macintosh 7300: their ROMs are recognised, but the machines cannot be chosen.
 
 Refused, as on the real machines:
 

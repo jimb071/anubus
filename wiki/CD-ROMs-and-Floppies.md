@@ -21,7 +21,7 @@ Everything here is on **F12 > Removable Media**. Its **Insert...** and **Eject**
 | Quadra 900, 950 | Two drives, through the SWIM IOP | 400K, 800K, 1.44 MB (400K and 800K not yet tested on these) |
 | Quadra 610, 650, 800; Centris 610, 650 | SuperDrive | 400K, 800K, 1.44 MB |
 | LC 580 / Performa 580CD | **None**: its SWIM2 is not emulated | Software comes on CD or a hard disk |
-| Power Macintosh 7100, 8100, 8500 | **None**: the SWIM3 is not emulated | Software comes on CD or a hard disk |
+| Power Macintosh 6100, 7100, 8100, 8500 | **None**: the SWIM3 is not emulated | Software comes on CD or a hard disk |
 | Power Macintosh G3 (Beige) | One drive (PC-style controller) | 1.44 MB only (800K disks need the SWIM3, not emulated) |
 | Power Macintosh G3 (Blue & White), G4 (PCI Graphics) | None | |
 | Power Macintosh G4 (AGP Graphics) | None | |
@@ -76,7 +76,7 @@ StuffIt X (`.sitx`), encrypted archives and a few rare compression methods are r
 |---|---|
 | Macintosh 128K, 512K | None (no SCSI) |
 | Every other 68k Mac | A SCSI drive at **ID 3**, always present (empty unless a disc is in it), unless a hard disk is at ID 3. A disc can also go in at any free ID. |
-| Power Macintosh 7100 | SCSI ID 3 on its bus |
+| Power Macintosh 6100, 7100 | SCSI ID 3 on its bus |
 | Power Macintosh 8100, 8500 | SCSI ID 3 on the internal bus |
 | Power Macintosh G3, G4 | One ATAPI drive (shown as ID 3 in the profile) |
 
@@ -86,7 +86,7 @@ The drive answers as an Apple CD-ROM drive (`APPLE CD-ROM CD 300`) on the SCSI M
 
 On **F12 > Removable Media > CD-ROM**:
 
-- **68k Macs, 7100, 8100, 8500:** a row per drive (**SCSI 3:** by default) with **Mount...** and **Eject**. **Mount a disc at another ID** adds a drive at a free ID.
+- **68k Macs, 6100, 7100, 8100, 8500:** a row per drive (**SCSI 3:** by default) with **Mount...** and **Eject**. **Mount a disc at another ID** adds a drive at a free ID.
 - **G3 and G4:** **CD-ROM drive** with **Mount CD-ROM...**, **Eject** and the disc's name. A disc put in replaces the one there. Disks on PCI SCSI cards are listed below it for reference (they are changed on **F12 > Expansion Slots**).
 
 **Mount...** takes `.iso`, `.toast`, `.cdr`, `.img` and `.cue` files. You can also drop a CD image on the window: it goes into the drive in use (ID 3, or the ATAPI drive on the G3 and G4).
@@ -104,7 +104,7 @@ To eject from the Mac, drag the disc to the Trash or use Put Away; the app sees 
 
 **The Mac needs Apple's CD-ROM software** (the "Apple CD-ROM" extension and its companions) to notice disc changes and to mount most discs. System 7.5.3 includes it; the System 7.0.1 disk used in testing did not have it. While a disc's volume is mounted, that software locks the tray, so the app's Eject asks the Mac to unmount it first.
 
-Disc changes on the 7100, 8100 and 8500 have not yet been tested.
+Disc changes on the 6100, 7100, 8100 and 8500 have not yet been tested.
 
 ### Which discs mount
 
@@ -134,7 +134,7 @@ What has been tried, by machine:
 | LC 580 / Performa 580CD | Its Performa CD | Starts to its Finder; a disc put in at the question mark starts the machine. |
 | Power Macintosh G3 (Beige) | Mac OS 8.5, 9.0.4 and 9.2.2 CDs | Start to the Finder. |
 | Power Macintosh G4 (AGP Graphics) | Mac OS 9.2.2 CD; Mac OS X 10.2 install CD | 9.2.2 starts to the Finder; the 10.2 CD starts its Installer. |
-| Power Macintosh 7100, 8100, 8500 | The System 7.5.3 CD starts all three to the Finder (see [Tested Software](Tested-Software)). | Other discs are not yet tested. |
+| Power Macintosh 6100, 7100, 8100, 8500 | The System 7.5.3 CD starts all four to the Finder (see [Tested Software](Tested-Software)). | Other discs are not yet tested. |
 
 How the Mac chooses the CD:
 

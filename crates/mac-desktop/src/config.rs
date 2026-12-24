@@ -954,6 +954,14 @@ pub const MODELS: &[ModelInfo] = &[
     // 53C94, the on-board video, the AWACS; System 7.5.3 to the Finder
     // from a SCSI disk (see docs/power-mac-pdm.md).
     ModelInfo {
+        id: "pm6100",
+        name: "Power Macintosh 6100/60",
+        cpu: "601",
+        rom_file: "PowerPC/PowerMac6100-7100-8100_9FEB69B3.rom",
+        ram_kb: 40960,
+        available: true,
+    },
+    ModelInfo {
         id: "pm7100",
         name: "Power Macintosh 7100/66",
         cpu: "601",
@@ -1472,9 +1480,10 @@ impl Profile {
         self.model == "pm8500"
     }
 
-    /// The NuBus Power Macintoshes (`ppc-pdm`): the 7100 and the 8100.
+    /// The NuBus Power Macintoshes (`ppc-pdm`): the 6100, the 7100 and
+    /// the 8100.
     pub fn is_pdm(&self) -> bool {
-        matches!(self.model.as_str(), "pm7100" | "pm8100")
+        matches!(self.model.as_str(), "pm6100" | "pm7100" | "pm8100")
     }
 
     /// Whether the model has a floppy drive the emulator drives: not the
@@ -1942,7 +1951,7 @@ pub fn model_profile(m: &ModelInfo) -> Profile {
                 ) {
                     // The start-up disk the tests and the base profiles use.
                     "disks/System_7.0.1.hda".to_string()
-                } else if matches!(m.id, "pm8500" | "pm7100" | "pm8100") {
+                } else if matches!(m.id, "pm8500" | "pm6100" | "pm7100" | "pm8100") {
                     // A bare System 7.5.3 start-up volume (the
                     // collection's `Startup 7.5.3.hfv`), wrapped with the
                     // SCSI driver when the machine is built.
@@ -1997,6 +2006,7 @@ pub fn model_profile(m: &ModelInfo) -> Profile {
                         | "quadra950"
                         | "g4sawtooth"
                         | "pm8500"
+                        | "pm6100"
                         | "pm7100"
                         | "pm8100"
                         | "se30"

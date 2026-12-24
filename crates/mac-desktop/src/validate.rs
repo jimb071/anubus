@@ -56,6 +56,8 @@ pub const PM8500_RAM_KB: [usize; 7] = [16384, 32768, 65536, 131072, 262144, 5242
 /// The memory sizes offered for the Power Macintosh 7100 and 8100 (KB):
 /// see `pdm::RAM_MB`.
 pub const PDM_RAM_KB: [usize; 6] = [16384, 24576, 32768, 40960, 73728, 131072];
+/// The Power Macintosh 6100's (KB): see `pdm::RAM_MB_6100`.
+pub const PM6100_RAM_KB: [usize; 5] = [8192, 16384, 24576, 40960, 73728];
 
 pub fn limits(model: &str) -> Limits {
     match model {
@@ -273,6 +275,18 @@ pub fn limits(model: &str) -> Limits {
         // The NuBus Power Macintoshes: the board's 8 MB and SIMMs in bank A
         // (to 128 MB here); the on-board video on the 13-inch display
         // (`check_pdm_display`). Their NuBus slots take no card here.
+        // The 6100: the board's 8 MB and one pair of SIMMs (to 72 MB); the
+        // same on-board video; its one PDS slot takes no card here.
+        "pm6100" => Limits {
+            ram_kb: &PM6100_RAM_KB,
+            max_ram_kb: 72 * 1024,
+            fpu: true,
+            max_depth: 16,
+            max_res: (640, 480),
+            nubus: &[],
+            pci: false,
+            pci_slots: &[],
+        },
         "pm7100" | "pm8100" => Limits {
             ram_kb: &PDM_RAM_KB,
             max_ram_kb: 128 * 1024,
@@ -785,7 +799,7 @@ fn check_pdm_display(p: &Profile, v: &mut Vec<Issue>) {
     if !matches!((w, h), (0, 0) | (640, 480)) {
         push_block(
             v,
-            format!("The on-board video of the Power Macintosh 7100 and 8100 drives the 13-inch display (640x480) here, not {w}x{h}."),
+            format!("The on-board video of the Power Macintosh 6100, 7100 and 8100 drives the 13-inch display (640x480) here, not {w}x{h}."),
         );
     }
 }

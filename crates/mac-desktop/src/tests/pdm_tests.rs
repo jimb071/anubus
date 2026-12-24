@@ -1,6 +1,6 @@
 use crate::*;
 
-/// The 7100 and 8100 from their default profiles, on a blank 4 MB ROM
+/// The 6100, 7100 and 8100 from their default profiles, on a blank 4 MB ROM
 /// (no Apple files): the disks on Curio's bus by ID, the empty CD-ROM
 /// drive at ID 3, the start-up disk in Cuda's PRAM, the RAM in SIMMs
 /// on top of the board's 8 MB, and the ROM, RAM and monitor checked.
@@ -17,6 +17,7 @@ fn the_7100_and_8100_build_with_their_disks_on_their_buses() {
         path.to_string_lossy().into_owned()
     };
     for (id, model) in [
+        ("pm6100", ppc_pdm::Model::Pm6100),
         ("pm7100", ppc_pdm::Model::Pm7100),
         ("pm8100", ppc_pdm::Model::Pm8100),
     ] {
@@ -74,13 +75,31 @@ fn the_7100_and_8100_build_with_their_disks_on_their_buses() {
             p.ram_kb = kb;
             assert!(build_machine(&p).err().unwrap().contains("RAM"), "{id}");
         }
-        // 32 MB: the SIMMs' 24 MB in two banks.
-        p.ram_kb = 32768;
-        let (mac, _, _) = build_machine(&p).expect("32 MB builds");
-        let Mac::Pdm(m) = &mac else { unreachable!() };
-        assert_eq!(m.pm.bus.sockets, [16 << 20, 8 << 20]);
-        p.ram_kb = 131072;
-        build_machine(&p).expect("128 MB builds");
+        if model == ppc_pdm::Model::Pm6100 {
+            // One pair of SIMMs: 32 and 128 MB do not exist; the board's
+            // 8 MB alone and 72 MB (a 64 MB bank at 128 MB) do.
+            for kb in [32768, 131072] {
+                p.ram_kb = kb;
+                assert!(build_machine(&p).err().unwrap().contains("RAM"), "{id}");
+            }
+            p.ram_kb = 8192;
+            let (mac, _, _) = build_machine(&p).expect("8 MB builds");
+            let Mac::Pdm(m) = &mac else { unreachable!() };
+            assert!(m.pm.bus.sockets.is_empty());
+            p.ram_kb = 73728;
+            let (mac, _, _) = build_machine(&p).expect("72 MB builds");
+            let Mac::Pdm(m) = &mac else { unreachable!() };
+            assert_eq!(m.pm.bus.sockets, [64 << 20]);
+            assert!(m.pm.bus.ram_index(ppc_pdm::SOCKET_BASE_6100).is_some());
+        } else {
+            // 32 MB: the SIMMs' 24 MB in two banks.
+            p.ram_kb = 32768;
+            let (mac, _, _) = build_machine(&p).expect("32 MB builds");
+            let Mac::Pdm(m) = &mac else { unreachable!() };
+            assert_eq!(m.pm.bus.sockets, [16 << 20, 8 << 20]);
+            p.ram_kb = 131072;
+            build_machine(&p).expect("128 MB builds");
+        }
         p.video.width = 832;
         p.video.height = 624;
         assert!(build_machine(&p).err().unwrap().contains("not 832x624"));
@@ -104,6 +123,7 @@ fn the_7100_and_8100_default_profiles_boot_7_5_3_to_the_finder_and_quick_save() 
         return;
     }
     for (id, title) in [
+        ("pm6100", "Power Macintosh 6100/60"),
         ("pm7100", "Power Macintosh 7100/66"),
         ("pm8100", "Power Macintosh 8100/80"),
     ] {

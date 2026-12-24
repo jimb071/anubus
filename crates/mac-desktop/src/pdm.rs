@@ -1,4 +1,5 @@
-//! The NuBus Power Macintoshes, the 7100/66 and the 8100/80 (`ppc-pdm`),
+//! The NuBus Power Macintoshes, the 6100/60, the 7100/66 and the 8100/80
+//! (`ppc-pdm`),
 //! behind the calls the desktop makes of every machine, and behind
 //! `mac_core::Machine`.
 //!
@@ -8,8 +9,8 @@
 //! the one the ROM and the Mac OS have been seen to drive. Sound is the
 //! AWACS behind AMIC's buffers, resampled to 44,100 Hz, 16-bit, stereo.
 //! The keyboard and mouse are ADB devices behind Cuda. The disks and the
-//! CD-ROM drive are on the main bus, IDs 0-6: Curio's 53C94 on the 7100
-//! (its only bus), the internal one (the second 53C94) on the 8100, whose
+//! CD-ROM drive are on the main bus, IDs 0-6: Curio's 53C94 on the 6100
+//! and the 7100 (their only bus), the internal one (the second 53C94) on the 8100, whose
 //! IDs ticked External go on Curio's (docs/power-mac-pdm.md). PRAM is Cuda's 256 bytes, kept in the
 //! PRAM file like the 68k Macs'. There is no floppy drive model (SWIM3) or
 //! Ethernet (MACE) yet.
@@ -28,10 +29,24 @@ const STARTUP_RECORD: usize = 0x78;
 /// their sockets (`ppc_pdm::socket_sizes`); each starts System 7.5.3 to
 /// the Finder.
 pub const RAM_MB: [u32; 6] = [16, 24, 32, 40, 72, 128];
+/// The 6100's: the board's 8 MB alone, or with a pair of 4, 8, 16 or
+/// 32 MB SIMMs in its two sockets (72 MB is the most Apple sold; the ROM
+/// sizes the pair as one bank).
+pub const RAM_MB_6100: [u32; 5] = [8, 16, 24, 40, 72];
 
-/// The board's model for a profile's model id (`pm7100` or `pm8100`).
+/// The RAM sizes offered for `model` (MB).
+pub fn ram_mb(model: Model) -> &'static [u32] {
+    match model {
+        Model::Pm6100 => &RAM_MB_6100,
+        Model::Pm7100 | Model::Pm8100 => &RAM_MB,
+    }
+}
+
+/// The board's model for a profile's model id (`pm6100`, `pm7100` or
+/// `pm8100`).
 pub fn model_for(id: &str) -> Option<Model> {
     match id {
+        "pm6100" => Some(Model::Pm6100),
         "pm7100" => Some(Model::Pm7100),
         "pm8100" => Some(Model::Pm8100),
         _ => None,
@@ -295,7 +310,23 @@ mod tests {
         assert_eq!(m.pm.bus.simm_bytes(), 32 << 20);
         assert_eq!(m.pm.bus.sockets, [32 << 20]);
         assert_eq!(m.pm.bus.model, Model::Pm8100);
+        assert_eq!(model_for("pm6100"), Some(Model::Pm6100));
         assert_eq!(model_for("pm7100"), Some(Model::Pm7100));
+        // The 6100 with its 8 MB alone, and with a pair of SIMMs.
+        let m = PdmMachine::new(&vec![0; ppc_pdm::ROM_SIZE], Model::Pm6100, 8).unwrap();
+        assert_eq!((m.pm.bus.simm_bytes(), m.pm.bus.ram.len()), (0, 8 << 20));
+        let m = PdmMachine::new(&vec![0; ppc_pdm::ROM_SIZE], Model::Pm6100, 72).unwrap();
+        assert_eq!(m.pm.bus.sockets, [64 << 20]);
+        for model in [Model::Pm6100, Model::Pm7100, Model::Pm8100] {
+            for &mb in ram_mb(model) {
+                let simms = ppc_pdm::socket_sizes(model, mb as usize - 8);
+                assert_eq!(
+                    simms.iter().sum::<usize>(),
+                    (mb as usize - 8) << 20,
+                    "{model:?}: {mb} MB fits the sockets"
+                );
+            }
+        }
         assert_eq!(model_for("pm8100"), Some(Model::Pm8100));
         assert_eq!(model_for("pm8500"), None);
     }
@@ -382,7 +413,7 @@ mod tests {
             m.step_frame();
         }
         let state = m.save_state();
-        assert!(state.starts_with(b"PDM601B"));
+        assert!(state.starts_with(b"PDM601C"));
         m.load_state(&state).expect("its own state loads");
         assert!(m.save_state() == state);
         assert!(m.load_state(b"PM8500D.........").is_err());

@@ -73,7 +73,7 @@ While the mouse is captured, Anubus keeps Windows from acting on keys meant for 
 |---|---|
 | Macintosh 128K, 512K | The original keyboard (no arrow keys, no Control, no keypad) and the original mouse. |
 | Macintosh Plus | The Plus keyboard: the arrow keys work. Its keypad cannot be reached, because the host keypad is not mapped. |
-| SE, Classic, Mac II family, LC models, Quadras, Power Mac 7100, 8100, 8500, G3 (Beige) | An ADB keyboard and mouse. |
+| SE, Classic, Mac II family, LC models, Quadras, Power Mac 6100, 7100, 8100, 8500, G3 (Beige) | An ADB keyboard and mouse. |
 | G3 (Blue & White), G4 (PCI Graphics) | An ADB keyboard and mouse. |
 | G4 (AGP Graphics) | A USB keyboard and a USB mouse with three buttons and a scroll wheel. |
 
