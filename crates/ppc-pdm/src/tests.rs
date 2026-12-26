@@ -706,3 +706,27 @@ fn a_frame_ends_at_the_vertical_blank() {
         }
     }
 }
+
+/// Code runs compiled from the ROM at either address: the processor starts
+/// at the upper one, and the Mac OS runs from the lower.
+#[test]
+fn the_rom_runs_compiled_from_both_its_addresses() {
+    for base in [ROM_BASE, ROM_MIRROR] {
+        for reset in [false, true] {
+            let mut p = Pdm::new(Model::Pm6100, 0);
+            // A branch to itself.
+            let mut rom = vec![0; ROM_SIZE];
+            rom[0x100..0x104].copy_from_slice(&0x4800_0000u32.to_be_bytes());
+            assert!(p.load_rom(&rom));
+            if reset {
+                p.reset();
+            }
+            p.cpu.pc = base + 0x100;
+            p.run(100_000);
+            // (No counters where there is no JIT.)
+            if let Some(s) = p.cpu.jit_stats() {
+                assert!(s[2] > 90_000, "{base:08X}, reset {reset}: {s:?}");
+            }
+        }
+    }
+}

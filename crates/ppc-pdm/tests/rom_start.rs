@@ -195,6 +195,11 @@ fn system_7_5_3_starts_to_the_finder() {
             [mhz * 1_000_000, mhz * 500_000],
             "{model:?}: the processor's and the bus's clock"
         );
+        // Nearly all of it compiled: the 68k emulator, in the ROM, once
+        // ran interpreted here, 14 times slower.
+        if let Some([_, _, in_blocks, stepped, ..]) = m.cpu.jit_stats() {
+            assert!(in_blocks > 50 * stepped, "{model:?}: {in_blocks} {stepped}");
+        }
         a_moving_pointer_is_whole_in_every_frame(&mut m);
         if model == Model::Pm7100 {
             the_finder_beeps(&mut m);

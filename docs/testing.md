@@ -8,7 +8,7 @@ system software, and how those tests find their files and are run.
 - A fresh clone has no ROMs, disks or CD images (the repository cannot
   ship Apple's files; `.gitignore` keeps `roms/`, `disks/` and the image
   extensions out). On it, `cargo test --workspace` passes in a debug build
-  (1,813 tests on 2026-12-26, 0 failures) and with `--release` / `--profile fast`. Every
+  (1,814 tests on 2026-12-26, 0 failures) and with `--release` / `--profile fast`. Every
   test that needs a missing file passes without checking anything and prints
   one `skipped: missing <file>` line on standard error.
 - With the files present, `sh scripts/fixture-tests.sh` runs the whole

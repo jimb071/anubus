@@ -247,7 +247,7 @@ The two figures for the end are checkpoints 3,000 frames apart; the moment betwe
 
 No Control Strip and no Energy Saver message here (the 8500 gets both). A second start of the 7100 made without shutting the first down showed "This computer may not have been shut down properly the last time it was used" over the desktop, with the Finder current and `DSErrCode` 0, as it should.
 
-**No test kept.** The install alone is 20 to 24 billion instructions after 4 to 5 billion to get there, and this board runs at about 25 million instructions a second in the runner and about 40 in a release test (`the_rom_chimes_and_shows_the_question_disk`: 38 s), against about 220 on the 8500: 10 to 20 minutes a machine, where the 8500's whole install test takes two and a half. Why the 601's board is five to nine times slower than the 604's was not looked into (the two machines' `run` loops have the same shape, 256 instructions and then the devices); it is the one thing the installs showed that is worth a session. The procedure above is the record; `ppc-tnt`'s `tests/install.rs` is the script to copy once the speed allows it.
+**No test kept.** The install alone is 20 to 24 billion instructions after 4 to 5 billion to get there, and this board runs at about 25 million instructions a second in the runner and about 40 in a release test (`the_rom_chimes_and_shows_the_question_disk`: 38 s), against about 220 on the 8500: 10 to 20 minutes a machine, where the 8500's whole install test takes two and a half. Why the 601's board is five to nine times slower than the 604's was not looked into (the two machines' `run` loops have the same shape, 256 instructions and then the devices); it is the one thing the installs showed that is worth a session. *(2026-12-26: found and fixed, last section: the JIT never saw the ROM's lower address.)* The procedure above is the record; `ppc-tnt`'s `tests/install.rs` is the script to copy once the speed allows it.
 
 **Nothing was changed in the emulator** for these installs: no hang, no system error, no device the Installer missed.
 
@@ -309,7 +309,7 @@ The bus clock (`+8` of the same block) is still 0: the routine after (`$40303764
 - The ROM rounds what it finds to a list of clocks when within 1/1024 of one, so the last digits are the list's. The first ratio tried, 9 to 8, measured 0.3% high: past the 60 MHz limit of the `BoxFlag` table, which made the 6100 a kind 94.
 - The VIA, Cuda and the video count from the same rate, so the real-time clock no longer runs 4 to 7% slow against them.
 
-The price: 12% more instructions make up an emulated second, so the boards run that much slower on the host.
+The price: 12% more instructions make up an emulated second, so the boards run that much slower on the host. *(2026-12-26: they run compiled now and keep full speed, last section.)*
 
 **The bus clock** (`$40303764`). The ROM times 4,096 reads of address 0 through a memory-forced I/O segment (`0x87F00000`), which the cache does not serve, twice: with the HMC's bit 8 clear and with it set. The difference, against a loop of `add`s, is one bus clock a read: the ratio of the processor's clock to the bus's comes out, 2 here, and the clock divided by it goes to `+8`. The model took no time for either, found no difference, and the ROM left 0. Now an uncached read of RAM costs one bus clock (two processor cycles, `BUS_RATIO`) more while bit 8 (`HMC_FAST_READ`) is clear; `PdmBus` counts such reads and `Cpu::stall` moves the clocks on without instructions. Nothing else about the bus is timed.
 
@@ -341,4 +341,25 @@ A display does not show this: its beam is in the blank then.
 
 **Tests.** `a_frame_ends_at_the_vertical_blank` (no files); `rom_start`'s `system_7_5_3_starts_to_the_finder` moves the pointer on all three models, beginning inside the redraw, and wants it whole in 60 frames. Both fail with the old `step_frame`.
 
-**Not verified:** the app's window by hand; other systems than 7.5.3; whether another machine's step can end in its Mac's redraw (not looked at).
+**Not verified:** other systems than 7.5.3 (the user saw the pointer move whole on the 6100 in the app's window, 2026-12-26); whether another machine's step can end in its Mac's redraw (not looked at).
+
+## 2026-12-26: half speed in the app; the ROM's second address
+
+**Seen** on the 6100 in the app: 26 to 31 frames a second (43% of full speed) with a host processor at 97%, at an idle Finder.
+
+**Why.** The JIT's counters at the Finder: 99.86% of the instructions were `step: not-cached`. The ROM answers at `0x40000000` and at `0xFFC00000`, and only the second, where the processor starts, was declared as code memory (`Cpu::set_code_memory`). The nanokernel maps the first: the 68k emulator runs at logical `0x680xxxxx`, physical `0x403xxxxx`, all but a thousandth of the time. The instruction cache did not know that memory, so each fetch went over the bus and nothing was compiled. This was so since the first PDM session, and is why these boards ran at 25 to 40 million instructions a second against the 8500's 220 ("Installing System 7.5.3 from the CD"); the exact clocks made it 12% worse.
+
+**The fix.** `Cpu::set_code_mirror` gives the declared read-only memory a second physical address, whose pages share the cache; `declare_code` in `ppc-pdm` declares both.
+
+| At the idle Finder, 40 MB, release, headless | before | after |
+|---|---|---|
+| 6100 | 28 frames a second, 32 million instructions | 393 to 407, 440 to 455 |
+| 7100 | not measured | 356, 438 |
+| 8100 | not measured | 291, 434 |
+| 6100, reset to the Finder | 52 s | 4 s |
+
+**Is it the same machine?** The compiled and the interpreted machine were run side by side on all three models, 2,600 frames from the reset and 900 more at the Finder with the mouse moving and clicking: processor, clocks, RAM and devices the same in every comparison (the whole saved state every 20 frames, the registers and clocks every frame; over 13 billion instructions in all). The one field that may differ in a state is the interpreter's own `next_pc`, which it sets before use.
+
+**Tests.** `the_rom_runs_compiled_from_both_its_addresses`; `rom_start`'s `system_7_5_3_starts_to_the_finder` wants under a fiftieth of the instructions interpreted on each model.
+
+**Not verified:** the frame rate in the app's window; heavier software than the Finder.

@@ -877,6 +877,14 @@ impl Bus for PdmBus {
 /// The state's magic: the machine and its format.
 const STATE_MAGIC: &[u8; 8] = b"PDM601C\0";
 
+/// Tell the processor where code is: RAM, and the ROM at both its
+/// addresses. It starts at the upper one; the nanokernel maps the lower,
+/// where the Mac OS runs (its 68k emulator nearly all the time).
+fn declare_code(cpu: &mut Cpu, bus: &PdmBus) {
+    cpu.set_code_memory(bus.identity_len() as u32, ROM_BASE, ROM_SIZE as u32);
+    cpu.set_code_mirror(ROM_MIRROR);
+}
+
 /// A PDM Power Macintosh: the 601 and the board.
 pub struct Pdm {
     pub cpu: Cpu,
@@ -891,7 +899,7 @@ impl Pdm {
         let mut cpu = Cpu::with_model(CpuModel::Ppc601);
         (cpu.tb_step, cpu.tb_div) = model.time_base();
         let bus = PdmBus::new(model, simm_mb);
-        cpu.set_code_memory(bus.identity_len() as u32, ROM_MIRROR, ROM_SIZE as u32);
+        declare_code(&mut cpu, &bus);
         Pdm {
             cpu,
             bus,
@@ -1054,7 +1062,7 @@ impl Pdm {
         let mut cpu = Cpu::with_model(CpuModel::Ppc601);
         (cpu.tb_step, cpu.tb_div) = (self.cpu.tb_step, self.cpu.tb_div);
         cpu.use_jit = self.cpu.use_jit;
-        cpu.set_code_memory(bus.identity_len() as u32, ROM_MIRROR, ROM_SIZE as u32);
+        declare_code(&mut cpu, &bus);
         self.cpu = cpu;
         self.bus = bus;
         self.resets += 1;
@@ -1097,8 +1105,7 @@ impl Pdm {
         bus.targets2 = std::mem::take(&mut self.bus.targets2);
         self.cpu = cpu;
         self.bus = bus;
-        self.cpu
-            .set_code_memory(self.bus.identity_len() as u32, ROM_MIRROR, ROM_SIZE as u32);
+        declare_code(&mut self.cpu, &self.bus);
         Ok(())
     }
 

@@ -698,6 +698,9 @@ pub(crate) struct ICache {
     pub(crate) ram_top: u32,
     /// Read-only memory: `rom.0 .. rom.0 + rom.1`.
     pub(crate) rom: (u32, u32),
+    /// A second physical address the same read-only memory answers at
+    /// ([`Cpu::set_code_mirror`]); both share the cached pages.
+    mirror: Option<u32>,
     /// Fetches answered by the cache and fetches that missed it.
     pub(crate) hits: u64,
     pub(crate) misses: u64,
@@ -734,6 +737,7 @@ impl ICache {
     /// Declare the memory and start empty.
     fn declare(&mut self, ram_top: u32, rom_base: u32, rom_len: u32, limit: usize) {
         self.ram_top = ram_top & !0xFFF;
+        self.mirror = None;
         // (Read-only memory that does not start on a page is not cached.)
         self.rom = if rom_base & 0xFFF == 0 {
             (rom_base, rom_len & !0xFFF)
@@ -783,8 +787,12 @@ impl ICache {
         if pa < self.ram_top {
             Some((pa >> 12) as usize)
         } else {
-            let off = pa.wrapping_sub(self.rom.0);
-            (off < self.rom.1).then(|| ((self.ram_top >> 12) + (off >> 12)) as usize)
+            [Some(self.rom.0), self.mirror]
+                .into_iter()
+                .flatten()
+                .map(|base| pa.wrapping_sub(base))
+                .find(|&off| off < self.rom.1)
+                .map(|off| ((self.ram_top >> 12) + (off >> 12)) as usize)
         }
     }
 
@@ -1217,6 +1225,16 @@ impl Cpu {
         pages: usize,
     ) {
         self.icache.declare(ram_top, rom_base, rom_len, pages);
+        self.forget_code_pages();
+    }
+
+    /// The declared read-only memory answers at physical `base` too (a
+    /// multiple of the page size): its code is cached and compiled from
+    /// there as well. Call it after [`Cpu::set_code_memory`], which forgets
+    /// it.
+    pub fn set_code_mirror(&mut self, base: u32) {
+        debug_assert_eq!(base & 0xFFF, 0);
+        self.icache.mirror = Some(base);
         self.forget_code_pages();
     }
 
