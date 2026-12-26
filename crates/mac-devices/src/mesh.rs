@@ -58,6 +58,10 @@ pub const BS0_ATN: u8 = 0x08;
 /// Bus status 1: BSY and SEL.
 pub const BS1_BSY: u8 = 0x40;
 pub const BS1_SEL: u8 = 0x20;
+/// The cell's bits of its DBDMA channel's status, all active low.
+const DMA_NO_ERROR: u8 = 0x80;
+const DMA_NO_EXCEPTION: u8 = 0x40;
+const DMA_NO_INTERRUPT: u8 = 0x20;
 /// The chip revision the ID register reports (Heathrow's cell).
 pub const MESH_ID: u8 = 0xE4;
 /// Device cycles (7.8 MHz) a selection waits before it times out. The real
@@ -625,11 +629,108 @@ impl DmaDevice for MeshDma<'_> {
     fn dma_start(&mut self) {
         self.mesh.dma_ended = false;
     }
+
+    /// Mac OS X's driver leaves a whole SCSI command to the channel, which
+    /// waits while bit 5 is set and leaves for the program's error exit
+    /// unless bits 7 and 6 are both set. What the driver expects at each
+    /// step gives their meaning: no error, no exception, no interrupt.
+    fn dma_status(&self) -> u8 {
+        let clear = |bit: u8, held: bool| if held { 0 } else { bit };
+        clear(DMA_NO_ERROR, self.mesh.interrupt & INT_ERROR != 0)
+            | clear(DMA_NO_EXCEPTION, self.mesh.interrupt & INT_EXCEPTION != 0)
+            | clear(DMA_NO_INTERRUPT, self.mesh.interrupt != 0)
+    }
+
+    /// The channel can store to the cell's own registers, by their bus
+    /// addresses (at 0x10000 of Heathrow and Paddington, 0x18000 of Grand
+    /// Central).
+    fn quad_write(&mut self, address: u32, len: usize, value: u32) -> bool {
+        let ours = len == 1 && address & 0x1_7F0F == 0x1_0000;
+        if ours {
+            self.mesh
+                .write((address >> 4) as u8, value as u8, self.targets);
+        }
+        ours
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The way Mac OS X's AppleMesh runs a command: the channel's program
+    /// selects the target, waits for each step's interrupt, sends the
+    /// message and the command and leaves for its error exit (which opens
+    /// the interrupt mask) on an exception.
+    fn channel_command(id: u8) -> (Mesh, crate::dbdma::Channel, Vec<u8>) {
+        use crate::dbdma::{reg, status, Channel};
+        let (mut t, _) = disk();
+        let (mut m, mut ch, mut mem) = (Mesh::new(), Channel::new(), vec![0u8; 0x2000]);
+        const CELL: u32 = 0x8081_0000;
+        const STORE: u16 = 0x4600;
+        const WAIT: u16 = 1;
+        const TO_ERROR: u16 = 2 << 2;
+        let mut at = 0;
+        let mut desc = |op: u16, n: u16, address: u32, dep: u32| {
+            mem[at..at + 2].copy_from_slice(&n.to_le_bytes());
+            mem[at + 2..at + 4].copy_from_slice(&op.to_le_bytes());
+            mem[at + 4..at + 8].copy_from_slice(&address.to_le_bytes());
+            mem[at + 8..at + 12].copy_from_slice(&dep.to_le_bytes());
+            at += 16;
+        };
+        let register = |r: u32| CELL + r * 16;
+        // The error exit at 0: open the mask and stop.
+        desc(STORE, 1, register(9), 7);
+        desc(0x7000, 0, 0, 0);
+        // At 0x20: SELECT with ATN, and wait.
+        desc(STORE, 1, register(3), 0x22);
+        desc(0x6000 | WAIT | TO_ERROR, 0, 0, 0);
+        desc(STORE, 1, register(10), 1);
+        // MESSAGE OUT of one byte, COMMAND of six, by DMA.
+        for (phase, n, from) in [(0x87, 1u16, 0x1000), (0x83, 6, 0x1010)] {
+            desc(STORE, 1, register(0), u32::from(n));
+            desc(STORE, 1, register(3), phase);
+            desc(0x1000 | WAIT | TO_ERROR, n, from, 0);
+            desc(STORE, 1, register(10), 1);
+        }
+        desc(0x7000, 0, 0, 0);
+        mem[0x1000] = 0x80;
+        // READ(6) of block 1.
+        mem[0x1010..0x1016].copy_from_slice(&[8, 0, 0, 1, 1, 0]);
+        m.write(12, id, &mut t);
+        for (r, v) in [
+            (reg::WAIT_SELECT, 0x0020_0020),
+            (reg::BRANCH_SELECT, 0x00C0_00C0),
+            (reg::COMMAND_PTR_LO, 0x20),
+            (reg::CONTROL, status::RUN << 16 | status::RUN),
+        ] {
+            ch.write(r, v, &mut mem, &mut m.dma(&mut t));
+        }
+        ch.run(&mut mem, &mut m.dma(&mut t));
+        assert!(ch.running(), "waits for the selection");
+        assert_eq!(m.commands, 1, "SELECT is given once");
+        for _ in 0..1000 {
+            m.advance(100, &mut t);
+            ch.run(&mut mem, &mut m.dma(&mut t));
+        }
+        (m, ch, mem)
+    }
+
+    #[test]
+    fn a_channel_program_runs_a_command_through_the_registers() {
+        let (m, ch, _) = channel_command(3);
+        assert!(!ch.running() && !m.irq());
+        assert_eq!(m.scsi_commands[3], 1);
+        assert_eq!(m.conn.as_ref().map(|c| c.phase), Some(Phase::DataIn));
+    }
+
+    #[test]
+    fn a_channel_program_leaves_for_its_error_exit_when_nobody_answers() {
+        let (m, ch, _) = channel_command(5);
+        assert!(!ch.running());
+        assert_eq!((m.timeouts[5], m.commands), (1, 1));
+        assert!(m.irq(), "the exit opened the mask");
+    }
 
     fn empty() -> Ncr5380 {
         Ncr5380::default()

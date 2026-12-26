@@ -96,7 +96,8 @@ pub fn start_logs(m: &mut BeigeG3) {
 
 /// ACT="c:x,y;m:x,y;d;u;w:frames;k:code;s:file.ppm": after the run,
 /// click at / point at a screen position, press / release the button,
-/// wait, tap a key (ADB code, hex), save a screenshot.
+/// wait, tap a key (ADB code, hex), save a screenshot (the display card's
+/// on a board without a video chip); also `y:text`, `r:n` and `p` below.
 pub fn act(m: &mut BeigeG3) {
     if let Ok(script) = std::env::var("ACT") {
         for step in script.split(';') {
@@ -161,9 +162,99 @@ pub fn act(m: &mut BeigeG3) {
                         m.cpu.pc, m.cpu.lr, m.cpu.ctr, m.cpu.gpr
                     );
                 }
+                // tr:M,pc,pc,...: step M million instructions; at every
+                // arrival at one of the addresses (hex) print the object r3
+                // points to, and the text its words point to.
+                "tr" => {
+                    let (n, pcs) = arg.split_once(',').expect("M,pc,...");
+                    let pcs: Vec<u32> = pcs
+                        .split(',')
+                        .map(|x| u32::from_str_radix(x, 16).unwrap())
+                        .collect();
+                    for _ in 0..n.parse::<u64>().unwrap() * 1_000_000 {
+                        m.run(1);
+                        if pcs.contains(&m.cpu.pc) {
+                            let (pc, lr, r3) = (m.cpu.pc, m.cpu.lr, m.cpu.gpr[3]);
+                            println!("tr {pc:08x} from {lr:08x}: r3 {r3:08x}");
+                            for k in 0..24 {
+                                let w = peek(m, r3.wrapping_add(4 * k), 4);
+                                let Ok(w) = <[u8; 4]>::try_from(w) else { break };
+                                let w = u32::from_be_bytes(w);
+                                let text: String = peek(m, w, 48)
+                                    .into_iter()
+                                    .map(|b| if b.is_ascii_graphic() { b as char } else { '.' })
+                                    .collect();
+                                println!("   +{:02x} {w:08x} {text}", 4 * k);
+                            }
+                        }
+                    }
+                }
                 // kd:code / ku:code hold and release a key (for chords).
                 "kd" => m.key_event(u8::from_str_radix(arg, 16).unwrap(), true),
                 "ku" => m.key_event(u8::from_str_radix(arg, 16).unwrap(), false),
+                // y:text types it; r:n runs n million instructions; p:
+                // prints the pointer and the disks' traffic.
+                "y" => {
+                    for c in arg.chars() {
+                        m.type_text(&c.to_string());
+                        for _ in 0..10 {
+                            m.step_frame();
+                        }
+                    }
+                }
+                "r" => m.run(arg.parse::<u64>().unwrap() * 1_000_000),
+                // pcs:n samples the program counter n times, 50,000
+                // instructions apart: the busiest addresses with the MSR.
+                "pcs" => {
+                    let mut seen = std::collections::HashMap::new();
+                    for _ in 0..arg.parse::<u32>().unwrap() {
+                        m.run(50_000);
+                        *seen.entry((m.cpu.pc, m.cpu.msr)).or_insert(0u32) += 1;
+                    }
+                    let mut seen: Vec<_> = seen.into_iter().collect();
+                    seen.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
+                    for ((pc, msr), n) in seen.iter().take(24) {
+                        println!("pc {pc:08x} msr {msr:08x} x{n}");
+                    }
+                }
+                // pk: the ATAPI packets taken so far (the last 2048 to 4096).
+                "pk" => {
+                    // (And with ATALOG=n the last n register accesses, and
+                    // the cells' DBDMA programs as they stand.)
+                    let n = std::env::var("ATALOG").map_or(0, |n| n.parse().expect("number"));
+                    let log = &m.bus.ata_log;
+                    for (rw, off, v) in &log[log.len().saturating_sub(n)..] {
+                        println!("ata {rw} {off:05x} = {v:x}");
+                    }
+                    for (i, ch) in m.bus.ata_dma.iter().enumerate() {
+                        let at = ch.command_ptr as usize;
+                        println!("ata{i} dma: status {:08x} at {at:08x}", ch.raw_status());
+                        for d in at.saturating_sub(16 * 60) / 16..at / 16 + 2 {
+                            if let Some(d) = m.bus.ram.get(d * 16..d * 16 + 16) {
+                                println!("ata{i} dma: {d:02x?}");
+                            }
+                        }
+                    }
+                    if let Some(c) = m.bus.ultra_ata() {
+                        println!(
+                            "cmd646: {:02x?}, {} transfers, {} bytes",
+                            &c.cfg.cfg[0x50..0x80],
+                            c.dma_starts,
+                            c.dma_bytes
+                        );
+                    }
+                    for (i, ch) in (0..4).filter_map(|i| Some((i, m.bus.ata_bus(i)?))) {
+                        println!("ata{i}: {}", ch.describe());
+                        println!("ata{i} commands {:02x?}", ch.log);
+                        for p in &ch.packets {
+                            println!("ata{i} packet {p:02x?}");
+                        }
+                    }
+                }
+                "p" => {
+                    println!("pointer {:?}", m.pointer());
+                    crate::devices::ata(m);
+                }
                 "d" => m.mouse_button(true),
                 "u" => m.mouse_button(false),
                 "w" => {
@@ -213,6 +304,13 @@ pub fn act(m: &mut BeigeG3) {
                         was = now;
                     }
                 }
+                "cd" => {
+                    let image = std::fs::read(arg).expect("read the disc");
+                    let drive = m.bus.ata[0].drives[0]
+                        .as_mut()
+                        .expect("a drive on CDCELL=0");
+                    println!("disc changed: {}", drive.change_disc(Some(image)));
+                }
                 "k" => {
                     let code = u8::from_str_radix(arg, 16).unwrap();
                     m.key_event(code, true);
@@ -224,6 +322,8 @@ pub fn act(m: &mut BeigeG3) {
                 "s" => {
                     if let Some(f) = m.bus.ati.as_ref().and_then(|a| a.frame()) {
                         std::fs::write(arg, f.to_ppm()).expect("write PPM");
+                    } else {
+                        crate::devices::slot_ppm(m, arg);
                     }
                 }
                 _ => println!("ACT: unknown step {step:?}"),
@@ -234,4 +334,17 @@ pub fn act(m: &mut BeigeG3) {
         }
         println!("ACT done: pointer {:?}", m.pointer());
     }
+}
+
+/// `n` bytes at the logical address `a` (fewer where nothing is mapped).
+fn peek(m: &mut BeigeG3, a: u32, n: u32) -> Vec<u8> {
+    use ppc_core::Bus;
+    (0..n)
+        .map_while(|k| {
+            let pa = m
+                .cpu
+                .translate(&mut m.bus, a.wrapping_add(k), ppc_core::Access::Read)?;
+            (pa < 0x4000_0000).then(|| m.bus.read8(pa))
+        })
+        .collect()
 }

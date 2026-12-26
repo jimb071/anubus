@@ -32,10 +32,9 @@ impl BeigeG3 {
     /// [`BeigeG3::sync_rasterisers`] first to bring that into the card's
     /// memory.
     pub fn save_state(&self) -> Vec<u8> {
-        let disks: Vec<Option<&Vec<u8>>> = self
-            .bus
-            .ata
-            .iter()
+        // (Four drives, or eight with the Ultra ATA controller's.)
+        let disks: Vec<Option<&Vec<u8>>> = (0..4)
+            .filter_map(|cell| self.bus.ata_bus(cell))
             .flat_map(|c| c.drives.iter())
             .map(|d| {
                 d.as_ref()
@@ -86,7 +85,7 @@ impl BeigeG3 {
         // A Voodoo2 keeps the rasteriser it drew with (not in the state).
         bus.slots.adopt_rasterisers(&self.bus.slots);
         let mut disks = disks.into_iter();
-        for (c, old) in bus.ata.iter_mut().zip(self.bus.ata.iter_mut()) {
+        for (c, old) in bus.ata_buses().into_iter().zip(self.bus.ata_buses()) {
             for (d, old) in c.drives.iter_mut().zip(old.drives.iter_mut()) {
                 let saved = disks.next().flatten();
                 let Some(d) = d else { continue };
@@ -96,7 +95,9 @@ impl BeigeG3 {
                     d.sparse = std::mem::take(&mut o.sparse);
                 }
                 d.image = match d.kind {
-                    ata::Kind::Disk => saved,
+                    // (A state from before the Ultra ATA controller's
+                    // disks were saved: the one attached stays.)
+                    ata::Kind::Disk => saved.or_else(|| old.as_mut().and_then(|o| o.image.take())),
                     ata::Kind::CdRom => old
                         .as_mut()
                         .filter(|o| o.kind == ata::Kind::CdRom)

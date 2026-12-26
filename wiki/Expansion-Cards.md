@@ -150,7 +150,7 @@ The disks are used in place, not read into memory. Profile: `[slots.pci_scsi."<s
 
 Disks made with Apple HD SC Setup, with Anubus's **Pack Folder**, or with the Disk Manager's **New Image** carry the older Apple SCSI driver: they load on this card but mount nothing. The card's disks answer as `QUANTUM FIREBALL1080S`, a drive Drive Setup agrees to initialise.
 
-**Starting from it:** on the G4, **Start from it** (or the Drives page's **Start-up disk** list) writes the disk's Open Firmware path into the NVRAM. On the Beige G3 the Mac OS in the ROM picks the start-up disk itself: the card's disk is used when it is the only one with a system, or when the Startup Disk control panel chooses it.
+**Starting from it:** on the G4, **Start from it** (or the Drives page's **Start-up disk** list) writes the disk's Open Firmware path into the NVRAM. On the Beige G3 the Mac OS in the ROM picks the start-up disk itself: the card's disk is used when it is the only one with a system, or when the Startup Disk control panel chooses it; the **Start-up disk** list does not offer it there.
 
 **Tested:** Mac OS 9.2.2 on the G4 and the Beige G3: Drive Setup initialises a disk, which then mounts at start-up; Mac OS 9.2.2 installs onto it and starts from it.
 
@@ -214,9 +214,9 @@ Changes take effect when the Mac is next started.
 
 **What the Mac needs:** for the display, nothing. For the built-in 3D, the same 3dfx Voodoo2 extensions as a `voodoo2` card (Glide, the 3dfx OpenGL renderer, 3dfx Rave); games then draw through it full screen, shown in the main window at the window's scale, with no display to choose. 3dfx's drivers go up to 800x600 (1024x768 with the pair), 16 bits.
 
-**Tested** with Mac OS 9.2.2: on the Beige G3 and the G4 (AGP Graphics), as a second monitor and as the only screen (the Finder at 1920x1080 in millions on the G4, at 1024x768 on the G3); Monitors lists its sizes and depths and switches between them; Quake II through the built-in 3D on a G4 whose only card is this one (untextured with the renderer as shipped), and at 1024x768 with the pair. On the Blue & White G3 and the G4 (PCI Graphics) Open Firmware gives the card its place in every slot, but it has not been tried under a Mac OS there.
+**Tested** with Mac OS 9.2.2: on the Beige G3 and the G4 (AGP Graphics), as a second monitor and as the only screen (the Finder at 1920x1080 in millions on the G4, at 1024x768 on the G3); Monitors lists its sizes and depths and switches between them; Quake II through the built-in 3D on a G4 whose only card is this one (untextured with the renderer as shipped), and at 1024x768 with the pair. On the Blue & White G3 and the G4 (PCI Graphics) Open Firmware gives the card its place in every slot, and the Blue & White shows Mac OS 9.0.4's Finder on it; nothing else has been tried on it there.
 
-**Not done:** Mac OS X (its driver is a Mac OS 9 driver), the hardware cursor through the Mac OS, gamma correction, 2D acceleration through the Mac OS driver, a picture in Open Firmware. Mac OS 8.5 to 9.1 are not yet tested. The Monitors control panel calls it "VGA Display".
+**Not done:** Mac OS X (its driver is a Mac OS 9 driver), the hardware cursor through the Mac OS, gamma correction, 2D acceleration through the Mac OS driver, a picture in Open Firmware. Of Mac OS 8.5 to 9.1 only 9.0.4 has been tried. The Monitors control panel calls it "VGA Display".
 
 ## The 3D rasteriser: CPU or GPU
 

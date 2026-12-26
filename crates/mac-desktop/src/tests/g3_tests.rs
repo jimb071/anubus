@@ -477,9 +477,9 @@ fn g3_volumes(mac: &mut Mac) -> Vec<String> {
 /// new formatted 20 MB disk at SCSI 5, the profile saved and loaded again.
 /// All three volumes mount, and the flat SCSI disk is tracked for writing
 /// back. With a System on both, a G3 with fresh
-/// parameter RAM starts from the SCSI disk: the Mac OS ROM picks the disk
-/// on this machine (the Drives page's Start-up disk is not written to it,
-/// `config::boot_device_path`), and it tries SCSI before ATA. Ejecting
+/// parameter RAM and the Start-up disk on Automatic starts from the SCSI
+/// disk: the ROM tries SCSI before ATA (the setting itself is in
+/// `the_beige_g3_starts_from_the_disk_the_profile_names`). Ejecting
 /// SCSI 2 leaves the ATA rows as they were, and the G3 then starts from
 /// its ATA disk with the new volume beside it (scratch copies; skipped
 /// without the files).
@@ -587,4 +587,56 @@ fn the_beige_g3_mounts_scsi_disks_beside_its_ata_start_up_disk() {
     assert_eq!(volumes, ["untitled", "Untitled"]);
     assert!(ata_reads > 1000, "started from ATA: {ata_reads}");
     assert_eq!(id2, 0);
+}
+
+/// With a System on an ATA and on a SCSI disk and blank parameter RAM, the
+/// Beige G3 starts from the one the profile's Start-up disk names; the ROM
+/// alone takes the SCSI one (the test above). Told by which disk the
+/// system is read from (scratch copies; skipped without the files).
+#[test]
+fn the_beige_g3_starts_from_the_disk_the_profile_names() {
+    if cfg!(debug_assertions) {
+        mac_core::fixtures::skip("debug build (run with --release)");
+        return;
+    }
+    let mut p = g3_profile();
+    if !p.rom_path().is_file() {
+        mac_core::fixtures::skip("missing Power Macintosh G3 ROM");
+        return;
+    }
+    let ata = config::resolve("disks/G3_9.2.2_Sparse_2047MB_ID0.hda");
+    let scsi = config::resolve("disks/SCSI_TEST_8GB.hda");
+    if !mac_core::fixtures::exists(&ata) || !mac_core::fixtures::exists(&scsi) {
+        return;
+    }
+    let scratch = mac_core::fixtures::ScratchDir::new("g3-app-startup");
+    let copy = |src: &std::path::Path, name: &str| {
+        let to = scratch.join(name);
+        mac_core::fixtures::copy(mac_core::fixtures::locate(src), &to).expect("copy a disk");
+        to.to_string_lossy().into_owned()
+    };
+    p.scsi_hd = Some(copy(&ata, "ata.hda"));
+    p.set_scsi_disk(2, Some(copy(&scsi, "scsi2.hda")));
+    for (choice, from_ata) in [("hd", true), ("scsi:2", false)] {
+        p.boot_device = choice.into();
+        let (mut mac, _, warn) = build_machine(&p).expect("builds");
+        assert!(warn.is_empty(), "{warn:?}");
+        // Blocks read from ATA and commands to SCSI 2, until one of them
+        // is far past what looking at the disk takes.
+        let counts = |mac: &Mac| {
+            let Mac::G3(g) = mac else {
+                panic!("not the G3");
+            };
+            let ata = g.g3.bus.ata[0].drives[0].as_ref().expect("the ATA disk");
+            (ata.blocks_read, g.g3.bus.mesh.scsi_commands[2])
+        };
+        let mut frames = 0;
+        while counts(&mac).0 < 20_000 && counts(&mac).1 < 1_000 {
+            mac.step_frame();
+            frames += 1;
+            assert!(frames < 6_000, "{choice}: no start-up disk was read");
+        }
+        let (blocks, commands) = counts(&mac);
+        assert_eq!(blocks >= 20_000, from_ata, "{choice}: {blocks}, {commands}");
+    }
 }

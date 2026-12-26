@@ -28,6 +28,31 @@ pub const OF_BLOCK: usize = 0x1800;
 /// Its length.
 pub const OF_BLOCK_SIZE: usize = 0x800;
 const MAGIC: u16 = 0x1275;
+/// The firmware's default `boot-device`: the Mac OS in the ROM.
+pub const BOOT_ROM: &str = "/AAPL,ROM";
+
+/// The Mac OS's extended PRAM (256 bytes) in this machine's NVRAM: Cuda's
+/// own PRAM is not used.
+pub const XPRAM: usize = 0x1300;
+/// Where the ROM keeps the extended PRAM's signature, `NuMc`; it sets all
+/// 256 bytes to its defaults when it is missing.
+pub const XPRAM_SIGNATURE: std::ops::Range<usize> = XPRAM + 0x0C..XPRAM + 0x10;
+/// The start-up disk's record in the extended PRAM (four bytes).
+pub const STARTUP_RECORD: usize = XPRAM + 0x78;
+
+/// The record that starts from the master on ATA cell `cell` (0: the hard
+/// disk, 1: the CD-ROM drive), as Mac OS 9.2.2's Startup Disk control panel
+/// writes it but for the second byte, the partition's number there, which
+/// the ROM starts without.
+pub const fn startup_record_for_ata(cell: u8) -> [u8; 4] {
+    [cell, 0, 0x20, 0]
+}
+
+/// The record that starts from the disk at SCSI `id` on MESH, as the
+/// control panel writes it.
+pub const fn startup_record_for_scsi(id: u8) -> [u8; 4] {
+    [id << 3, 1, 0, 0]
+}
 const FIXED_END: usize = 0x5C;
 
 /// The flag variables, most significant bit first.

@@ -17,14 +17,27 @@ pub(crate) fn clears_run(o: u32, v: u32) -> bool {
     o == 0 && v & 0x8000_0000 != 0 && v & 0x8000 == 0
 }
 
-/// Start the interrupt pulse of `ch` if a descriptor asked for one; true
-/// while the pulse (`line`: the device cycles it has left) is high.
+/// A channel's interrupt line as [`pulse`] leaves it.
+pub(crate) struct Pulse {
+    /// The line is up.
+    high: bool,
+    /// A descriptor asked again while the line was still up.
+    again: bool,
+}
+
+/// Start the interrupt pulse of `ch` if a descriptor asked for one (`line`:
+/// the device cycles it has left).
 #[inline]
-pub(crate) fn pulse(ch: &mut dbdma::Channel, line: &mut u32) -> bool {
-    if std::mem::take(&mut ch.irq) {
+pub(crate) fn pulse(ch: &mut dbdma::Channel, line: &mut u32) -> Pulse {
+    let up = *line > 0;
+    let asked = std::mem::take(&mut ch.irq);
+    if asked {
         *line = DMA_PULSE_CYCLES;
     }
-    *line > 0
+    Pulse {
+        high: *line > 0,
+        again: asked && up,
+    }
 }
 
 /// `cycles` of a pulse go by; true when the pulse ends with them (a line
@@ -87,6 +100,19 @@ impl dbdma::DmaDevice for SerialLine {
 }
 
 impl G3Bus {
+    /// Bring a channel's interrupt input up to date. Every descriptor that
+    /// asks gives the interrupt controller an edge, also while the last
+    /// pulse is up: Mac OS X's ATA driver moves a long transfer in several
+    /// programs, starts the next from the interrupt of the one before
+    /// without clearing RUN, and waits for each one's interrupt (its
+    /// Installer read packages for ever when the second was lost).
+    pub(crate) fn set_pulse(&mut self, n: u32, line: Pulse) {
+        if line.again {
+            self.set_irq(n, false);
+        }
+        self.set_irq(n, line.high);
+    }
+
     /// Let a cell's DBDMA channel move what its drive has or wants, and
     /// bring the cell's two interrupt inputs up to date.
     pub(crate) fn pump_ata(&mut self, cell: usize) {
@@ -126,7 +152,7 @@ impl G3Bus {
         // seen there (the manager then reports error -9336 because it
         // neither got the interrupt nor finds the line high).
         let line = pulse(&mut self.ata_dma[cell], &mut self.ata_dma_line[cell]);
-        self.set_irq(dma_irq, line);
+        self.set_pulse(dma_irq, line);
     }
 
     /// Run the MESH cell's DBDMA channel and bring its two interrupt
@@ -137,7 +163,7 @@ impl G3Bus {
         self.mesh_dma
             .run(&mut self.ram, &mut self.mesh.dma(&mut self.scsi));
         let line = pulse(&mut self.mesh_dma, &mut self.mesh_dma_line);
-        self.set_irq(irq::MESH_DMA, line);
+        self.set_pulse(irq::MESH_DMA, line);
         let line = self.mesh.irq();
         self.set_irq(irq::MESH, line);
     }
@@ -149,7 +175,7 @@ impl G3Bus {
         self.dma_maybe = true;
         self.fdc_dma.run(&mut self.ram, &mut self.fdc);
         let line = pulse(&mut self.fdc_dma, &mut self.fdc_dma_line);
-        self.set_irq(irq::FDC_DMA, line);
+        self.set_pulse(irq::FDC_DMA, line);
         let line = self.fdc.irq();
         self.set_irq(irq::FDC, line);
     }
@@ -165,7 +191,7 @@ impl G3Bus {
                 self.bmac_irqs[ch] += 1;
             }
             let line = pulse(&mut self.bmac_dma[ch], &mut self.bmac_dma_line[ch]);
-            self.set_irq([irq::BMAC_TX_DMA, irq::BMAC_RX_DMA][ch], line);
+            self.set_pulse([irq::BMAC_TX_DMA, irq::BMAC_RX_DMA][ch], line);
         }
         let line = self.bmac.irq();
         self.set_irq(irq::BMAC, line);
@@ -183,7 +209,7 @@ impl G3Bus {
         self.sound_dma[1].run(&mut self.ram, &mut self.screamer.input());
         for ch in 0..2 {
             let line = pulse(&mut self.sound_dma[ch], &mut self.sound_dma_line[ch]);
-            self.set_irq([irq::SOUND_OUT_DMA, irq::SOUND_IN_DMA][ch], line);
+            self.set_pulse([irq::SOUND_OUT_DMA, irq::SOUND_IN_DMA][ch], line);
         }
     }
 }

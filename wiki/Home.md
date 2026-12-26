@@ -23,8 +23,8 @@ Thirty-one models can be chosen in the app. The full list, with each model's ROM
 | 68040 Macs | Quadra 700, 900, 950, 650, 800, 610; Centris 610, 650; LC 580 / Performa 580CD | System 7.0.1 to Mac OS 8.1, depending on the model |
 | NuBus Power Macs | Power Macintosh 6100/60, 7100/66, 8100/80 | System 7.5.3 |
 | PCI Power Macs | Power Macintosh 8500/120 | System 7.5.3 |
-| G3 | Power Macintosh G3 (Beige), G3 (Blue & White) | Mac OS 8.5 to 9.2.2; Mac OS X 10.2 on the Blue & White (not yet tested in the app) |
-| G4 | Power Macintosh G4 (PCI Graphics), G4 (AGP Graphics, "Sawtooth") | Mac OS 9.2.2; Mac OS X 10.2 on the Sawtooth |
+| G3 | Power Macintosh G3 (Beige), G3 (Blue & White) | Mac OS 8.5 to 9.2.2; Mac OS X 10.2 on the Blue & White (not yet tried by hand in the app) |
+| G4 | Power Macintosh G4 (PCI Graphics), G4 (AGP Graphics, "Sawtooth") | Mac OS 9.2.2; Mac OS X 10.2 (on the PCI Graphics model not yet tried by hand in the app) |
 
 ## Start here
 

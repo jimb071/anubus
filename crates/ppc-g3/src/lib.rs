@@ -471,6 +471,11 @@ pub struct G3Bus {
     #[serde(skip)]
     pub ata_log: Vec<(char, u32, u32)>,
     pub nvram: Vec<u8>,
+    /// The start-up disk chosen from outside ([`nvram::startup_record_for_ata`],
+    /// [`nvram::startup_record_for_scsi`]), put into the extended PRAM when
+    /// the ROM reads its record there ([`G3Bus::read_nvram`]).
+    #[serde(skip)]
+    pub startup_record: Option<[u8; 4]>,
     /// Bytes the guest wrote to SCC channel A (the Open Firmware console).
     pub console: Vec<u8>,
     scc_accum: u64,
@@ -602,6 +607,7 @@ impl G3Bus {
             scsi: mac_devices::Ncr5380::default(),
             ata_log: Vec::new(),
             nvram: vec![0; 8192],
+            startup_record: None,
             console: Vec::new(),
             scc_accum: 0,
             mips: 266,

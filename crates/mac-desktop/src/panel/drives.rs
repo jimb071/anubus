@@ -251,9 +251,6 @@ fn lc580_ata_disk(ui: &mut egui::Ui, d: &mut Profile, out: &mut Vec<String>, fie
     );
 }
 
-/// The Power Macs' start-up disk on the Drives page (`Profile::boot_device`):
-/// Automatic, the internal disk, the CD, a disk on a PCI SCSI card, or an
-/// Open Firmware path, with what it does on this model.
 /// The 68k Macs' start-up disk by SCSI ID (`Profile::startup_scsi_id`).
 fn startup_scsi_id(ui: &mut egui::Ui, d: &mut Profile) {
     let label = |id: Option<u8>| match id {
@@ -287,6 +284,10 @@ fn startup_scsi_id(ui: &mut egui::Ui, d: &mut Profile) {
     ui.label(egui::RichText::new(note).weak());
 }
 
+/// The Power Macs' start-up disk on the Drives page (`Profile::boot_device`):
+/// Automatic, the internal disk, the CD, a disk on the Beige G3's SCSI bus
+/// or (on the others) on a PCI SCSI card, or an Open Firmware path, with
+/// what it does on this model.
 fn startup_disk(ui: &mut egui::Ui, d: &mut Profile) {
     use crate::config::BootChoice;
     let cur = BootChoice::parse(&d.boot_device);
@@ -295,8 +296,14 @@ fn startup_disk(ui: &mut egui::Ui, d: &mut Profile) {
         BootChoice::HardDisk,
         BootChoice::CdRom,
     ];
+    let beige = d.is_g3_beige();
+    if beige {
+        let ids = (2..=6u8).filter(|id| d.scsi_disk(*id).is_some());
+        choices.extend(ids.map(BootChoice::Scsi));
+    }
     for (slot, disks) in &d.slots.pci_scsi {
-        if d.slots.pci.get(slot).map(String::as_str) == Some("scsi-53c875") {
+        // (How the Beige G3's ROM names a disk on a card is not known.)
+        if !beige && d.slots.pci.get(slot).map(String::as_str) == Some("scsi-53c875") {
             for id in disks.keys().filter_map(|k| k.parse().ok()) {
                 choices.push(BootChoice::PciScsi {
                     slot: slot.clone(),
@@ -305,7 +312,7 @@ fn startup_disk(ui: &mut egui::Ui, d: &mut Profile) {
             }
         }
     }
-    if matches!(cur, BootChoice::PciScsi { .. }) && !choices.contains(&cur) {
+    if matches!(cur, BootChoice::Scsi(_) | BootChoice::PciScsi { .. }) && !choices.contains(&cur) {
         choices.push(cur.clone());
     }
     choices.push(match &cur {
@@ -336,6 +343,7 @@ fn startup_disk(ui: &mut egui::Ui, d: &mut Profile) {
     if chosen != cur {
         d.boot_device = match &chosen {
             // An empty path would read as Automatic: start from the default.
+            BootChoice::Path(p) if p.is_empty() && beige => ppc_g3::nvram::BOOT_ROM.to_string(),
             BootChoice::Path(p) if p.is_empty() => ppc_g4::BOOT_HD.to_string(),
             c => c.setting(),
         };
@@ -346,12 +354,15 @@ fn startup_disk(ui: &mut egui::Ui, d: &mut Profile) {
             ui.add(egui::TextEdit::singleline(&mut d.boot_device).desired_width(320.0));
         });
     }
-    let note = match (crate::config::boot_device_path(d), d.is_g4()) {
-        (Some(path), _) => {
-            format!("Written into Open Firmware's boot-device at the start: {path}")
-        }
-        (None, true) => "Open Firmware's boot-device stays as the NVRAM has it (the Startup Disk control panel sets it).".to_string(),
-        (None, false) => "On the Beige G3 the Mac OS in the ROM picks the start-up disk (the Startup Disk control panel's choice, else the first disk with a system on it, a disk on a PCI SCSI card included); only an Open Firmware path is written into the NVRAM.".to_string(),
+    let path = crate::config::boot_device_path(d);
+    let note = if let Some(path) = path {
+        format!("Written into Open Firmware's boot-device at the start: {path}")
+    } else if !beige {
+        "Open Firmware's boot-device stays as the NVRAM has it (the Startup Disk control panel sets it).".to_string()
+    } else if crate::config::startup_record(d).is_some() {
+        "Put into the PRAM at each power-on, as the Startup Disk control panel would; a choice made in the Mac lasts until the next power-on.".to_string()
+    } else {
+        "The PRAM's choice (the Startup Disk control panel's); with none, the ROM starts from the SCSI disk with the highest ID that has a System, then from the internal hard disk.".to_string()
     };
     ui.label(egui::RichText::new(note).weak());
 }

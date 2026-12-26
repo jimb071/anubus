@@ -2128,5 +2128,41 @@ impl Default for Rage128 {
     }
 }
 
+/// Where Mac OS X's arrow pointer is drawn in an `XRGB` frame `w` pixels
+/// wide: its tip, the hot spot. The arrow is black with a white outline;
+/// its first eight rows are 1 to 8 black pixels from the tip's column,
+/// each run followed by a white one (and, off the screen's left edge, a
+/// white one before it). Of several matches, the one nearest `near`.
+pub fn find_arrow(w: u32, h: u32, px: &[u32], near: Option<(i32, i32)>) -> Option<(i32, i32)> {
+    let (w, h) = (w as usize, h as usize);
+    let channels = |p: u32| [p >> 16 & 0xFF, p >> 8 & 0xFF, p & 0xFF];
+    let black = |p: u32| channels(p).iter().all(|&c| c < 0x30);
+    let white = |p: u32| channels(p).iter().all(|&c| c > 0xE0);
+    let at = |x: usize, y: usize| px[y * w + x];
+    let mut best: Option<((i32, i32), i64)> = None;
+    for y in 0..h.saturating_sub(8) {
+        for x in 0..w.saturating_sub(9) {
+            if !black(at(x, y)) {
+                continue;
+            }
+            let arrow = (0..8).all(|k| {
+                (0..=k).all(|j| black(at(x + j, y + k)))
+                    && white(at(x + k + 1, y + k))
+                    && (x == 0 || white(at(x - 1, y + k)))
+            });
+            if arrow {
+                let p = (x as i32, y as i32);
+                let d = near.map_or(0, |(nx, ny)| {
+                    i64::from(nx - p.0).pow(2) + i64::from(ny - p.1).pow(2)
+                });
+                if best.is_none_or(|(_, bd)| d < bd) {
+                    best = Some((p, d));
+                }
+            }
+        }
+    }
+    best.map(|(p, _)| p)
+}
+
 #[cfg(test)]
 mod tests;

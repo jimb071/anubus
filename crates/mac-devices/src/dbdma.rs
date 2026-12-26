@@ -375,7 +375,9 @@ impl Channel {
                         dev.dma_terminal_count();
                     }
                     dev.dma_descriptor_done();
-                    self.finish(mem, dev, at, command, cmd_dep, Some(res));
+                    if !self.finish(mem, dev, at, command, cmd_dep, Some(res)) {
+                        return;
+                    }
                 }
                 cmd::STORE_QUAD | cmd::LOAD_QUAD => {
                     // Key 6 is system memory (the only place modelled); the
@@ -388,39 +390,50 @@ impl Channel {
                     let a = address as usize;
                     // RAM, or else one of the device's own registers (the
                     // Mac OS sound program loads the codec's frame count).
-                    let ok = key == 6
-                        && if op == cmd::STORE_QUAD {
-                            match mem.get_mut(a..a + len) {
-                                Some(d) => {
-                                    d.copy_from_slice(&cmd_dep.to_le_bytes()[..len]);
-                                    self.note(a, len);
-                                    true
+                    // A descriptor held by its wait condition has made its
+                    // access already (`done`): a second store to a device's
+                    // command register would give the command again.
+                    let ok = self.done != 0
+                        || key == 6
+                            && if op == cmd::STORE_QUAD {
+                                match mem.get_mut(a..a + len) {
+                                    Some(d) => {
+                                        d.copy_from_slice(&cmd_dep.to_le_bytes()[..len]);
+                                        self.note(a, len);
+                                        true
+                                    }
+                                    None => dev.quad_write(address, len, cmd_dep),
                                 }
-                                None => dev.quad_write(address, len, cmd_dep),
-                            }
-                        } else {
-                            let v = match mem.get(a..a + len) {
-                                Some(d) => {
-                                    let mut v = [0u8; 4];
-                                    v[..len].copy_from_slice(d);
-                                    Some(v)
+                            } else {
+                                let v = match mem.get(a..a + len) {
+                                    Some(d) => {
+                                        let mut v = [0u8; 4];
+                                        v[..len].copy_from_slice(d);
+                                        Some(v)
+                                    }
+                                    None => dev.quad_read(address, len).map(u32::to_le_bytes),
+                                };
+                                if let (Some(v), Some(d)) = (v, mem.get_mut(at + 8..at + 12)) {
+                                    d.copy_from_slice(&v);
+                                    self.note(at + 8, 4);
                                 }
-                                None => dev.quad_read(address, len).map(u32::to_le_bytes),
+                                v.is_some()
                             };
-                            if let (Some(v), Some(d)) = (v, mem.get_mut(at + 8..at + 12)) {
-                                d.copy_from_slice(&v);
-                                self.note(at + 8, 4);
-                            }
-                            v.is_some()
-                        };
                     if !ok {
                         self.status = (self.status | status::DEAD) & !status::ACTIVE;
                         return;
                     }
+                    self.done = 1;
                     // Quad commands do not branch: the cmdDep field is data.
-                    self.finish(mem, dev, at, command & !0x000C, 0, Some(0));
+                    if !self.finish(mem, dev, at, command & !0x000C, 0, Some(0)) {
+                        return;
+                    }
                 }
-                cmd::NOP => self.finish(mem, dev, at, command, cmd_dep, None),
+                cmd::NOP => {
+                    if !self.finish(mem, dev, at, command, cmd_dep, None) {
+                        return;
+                    }
+                }
                 _ => {
                     // STOP (and the reserved commands): the program is idle
                     // until WAKE or a new RUN.
@@ -433,6 +446,7 @@ impl Channel {
 
     /// Complete the descriptor at `at`: write back the residual count and
     /// status, then wait, interrupt and branch as its condition fields say.
+    /// False while its wait condition holds the channel on it.
     fn finish(
         &mut self,
         mem: &mut [u8],
@@ -441,12 +455,12 @@ impl Channel {
         command: u16,
         branch_to: u32,
         res: Option<u16>,
-    ) {
+    ) -> bool {
         let (i, b, w) = (command >> 4, command >> 2, command);
         if self.condition(w, self.wait_select, dev) {
             // The wait condition holds the channel on this descriptor; it is
             // looked at again when the device status changes.
-            return;
+            return false;
         }
         let branch = self.condition(b, self.branch_select, dev);
         if branch {
@@ -480,6 +494,7 @@ impl Channel {
         } else {
             self.command_ptr.wrapping_add(16)
         };
+        true
     }
 }
 

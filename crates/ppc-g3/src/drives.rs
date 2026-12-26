@@ -52,6 +52,17 @@ impl G3Bus {
             .get(cell - 2)
     }
 
+    /// Every ATA bus of the board, in [`G3Bus::ata_bus`]'s order.
+    pub(crate) fn ata_buses(&mut self) -> Vec<&mut ata::AtaChannel> {
+        let mut buses: Vec<_> = self.ata.iter_mut().collect();
+        if self.board == Board::Yosemite {
+            if let Some(c) = self.slots.card(yosemite::ULTRA_ATA.dev) {
+                buses.extend(c.ata().into_iter().flat_map(|c| c.channels.iter_mut()));
+            }
+        }
+        buses
+    }
+
     /// Attach a hard disk image to an ATA bus (`unit` 0 = master).
     pub fn attach_disk(&mut self, cell: usize, unit: usize, image: Vec<u8>) {
         self.attach_drive(cell, unit, ata::Drive::disk(image));

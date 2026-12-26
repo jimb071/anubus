@@ -313,7 +313,7 @@ These rows were written from the machines' boot suites, not from a run of the ap
 
 ## M24: Blue and White G3, Mac OS 9.2.2 and Mac OS X 10.2
 
-- **Target and OS:** model `g3bw` (preset `g3-blue-white`), boot ROM `roms/PowerPC/PowerMacG3_BlueWhite_1.1f4.rom` (Open Firmware 3.1.1, built from Apple's G3 Firmware Update 1.1). PowerPC 750. Mac OS 9.2.2; Mac OS X 10.2 to its window server.
+- **Target and OS:** model `g3bw` (preset `g3-blue-white`), boot ROM `roms/PowerPC/PowerMacG3_BlueWhite_1.1f4.rom` (Open Firmware 3.1.1, built from Apple's G3 Firmware Update 1.1). PowerPC 750. Mac OS 9.2.2; Mac OS X 10.2 (the kept test goes to its window server).
 - **Storage:** a copy of `disks/G4_9.2.2_Sparse_2047MB_ID0.hda` on the CMD646 Ultra ATA controller or on Paddington's cell; `disks/G4_OSX_10.2_Setup.hda`.
 - **Cards, display, sound, network:** a Rage 128 card in the 66 MHz slot, Burgundy sound, ADB through Cuda.
 - **Checklist:**
@@ -321,7 +321,7 @@ These rows were written from the machines' boot suites, not from a run of the ap
   2. Mac OS 9.2.2 starts to the Finder from either ATA controller; the Ultra ATA slave mounts.
   3. Monitors switches the Rage 128's modes and depths; 640x480 is kept on a monitor without DDC.
   4. Sounds play through the Burgundy; QuickDraw 3D draws on the Rage 128 (CPU and host GPU).
-  5. Mac OS X 10.2 starts to its window server (the Setup Assistant and a desktop: not run).
+  5. Mac OS X 10.2 starts to its window server (kept test); it installs from its two CDs and the Setup Assistant reaches the Finder (runs of 2026-12-24).
   6. Ethernet, FireWire and a USB keyboard under Mac OS: not run.
 - **Boot tests:** `cargo test --release -p ppc-g3 --test blue_white`; through the app: `cargo test --release -p mac-desktop the_blue_and_white_g3`.
 
@@ -334,7 +334,7 @@ These rows were written from the machines' boot suites, not from a run of the ap
   1. Open Firmware starts and names the machine `PowerMac1,2`.
   2. Mac OS 9.2.2 starts to the Finder; the Ultra ATA slave mounts.
   3. The Anubus card takes ring commands in J12, J10 and J9.
-  4. Mac OS X: not run.
+  4. Mac OS X 10.2: installs from its two CDs, and the Setup Assistant reaches the Finder (runs of 2026-12-24, no kept test).
 - **Boot tests:** `cargo test --release -p ppc-g3 --test blue_white power_mac_g4_pci`; through the app: `cargo test --release -p mac-desktop the_power_mac_g4_pci`.
 
 ## M26: Macintosh SE FDHD, System 6.0.8, two SuperDrives
@@ -431,5 +431,5 @@ The machines that had only been started from disks installed elsewhere, each ins
 | M27: System 7.5.3 installed on the Power Macintosh 8500 | 2026-12-23 | **Pass, after one fix** | `ppc-tnt` `install`. Step 2 failed at first: the blank disk never mounted beside the CD, nor did any second disk on this machine, because `mac_core::hda` left Apple's mark out of the driver partition's map entry; fixed in the image writer (docs/storage-and-hfs.md). Then all six steps: 89,125 blocks written in 17.4 billion instructions, Cuda's power-off, two starts from the disk under the DR emulator (`DSErrCode` 0). |
 | M27: Mac OS 9.2.2 installed on the Blue and White G3 | 2026-12-23 | **Pass, after one fix** | `ppc-g3` `install_yosemite`. Step 3 failed at first: Mac OS Install stayed at "Updating Apple hard disk drivers" for good, because the board's 10 MHz time base made Mac OS 9's time run 5.4 times slow; the time base is 14 MHz now (docs/ppc-g3.md). Then all six steps: Drive Setup writes 17,838 blocks, Mac OS Install 670,630 and "The installation process has finished"; the first start shows the Mac OS Setup Assistant (quit, not filled in), the second the Finder; 600 frames are 570 to 630 ticks at each start. |
 | M27: Mac OS 9.2.2 installed on the Power Mac G4 (PCI Graphics) | 2026-12-23 | **Pass** | `ppc-g3` `install_yosemite`, with the same fix: all six steps, 670,613 blocks installed. |
-| M27: other systems on the Blue and White G3 and the G4 (PCI Graphics) | 2026-12-23 | **Fail / partial / not run** | **Mac OS 9.0.4 CD, Blue and White:** fail: Open Firmware loads its `Mac OS ROM`, the volume mounts, then the machine idles in the nanokernel for good; cause not found. **Mac OS 9.0.4 CD, G4 (PCI Graphics):** refused by Open Firmware (the CD's `Mac OS ROM` does not list `PowerMac1,2`), as a real one would be. **Mac OS X 10.2 install CD, Blue and White:** partial: the Installer's "Select Language" window is drawn; the install was not attempted. **Mac OS X 10.2 from the installed disk, Blue and White:** partial: the Setup Assistant runs to Registration Information; the account and the Finder were not reached (the script loses the pointer over text fields). **Mac OS X on the G4 (PCI Graphics):** not run. **Mac OS 8.6:** not run, no bootable CD in the collection. |
+| M27: other systems on the Blue and White G3 and the G4 (PCI Graphics) | 2026-12-23, 2026-12-24 | **Pass / refused / not run** | **Mac OS 9.0.4 CD, Blue and White:** pass with the Anubus Virtual Display (`blue_white`, a kept test); with the Rage 128 there is no picture, because the card's ROM dump is cut short in the middle of its driver. **Mac OS 9.0.4 CD, G4 (PCI Graphics):** refused by Open Firmware (the CD's `Mac OS ROM` does not list `PowerMac1,2`), as a real one would be. **Mac OS X 10.2, both machines:** pass, after three fixes (docs/ppc-g3.md, the last section): Disk Utility, both CDs, the restart between them and the Setup Assistant's first page on the new disk; from a disk installed on the Sawtooth, the whole Setup Assistant to the Finder. Runs, not kept tests. **Mac OS 8.6:** not run, no bootable CD in the collection. |
 | M28: Power Macintosh 6100/60 | 2026-12-23 | **Pass (boot tests), after three fixes** | Strict fixture run of 2026-12-23 (headless, release). `rom_start` and the default profile through the app: all six steps. Fixes: (1) the board's ID read `3010`, which the ROM does not know (it stopped after the chime); (2) its SIMM bank is at `0x08000000`, not in the 7100's windows (it had 8 MB whatever was fitted); (3) the 601's decrementer counts nanoseconds and the real-time clock's divider is rounded up, so the ROM's clock measurement gives each board its own `BoxFlag` (55, 55 and 60 before on the 6100, 7100 and 8100). The 8, 10, 16, 24, 40, 72, 136 and 264 MB sizes each reached the Finder in the runner. System 7.5.3 installed from its CD onto a blank disk (Easy Install, 40 MB, a throwaway headless run, not a kept test), and the disk then started the machine twice. The app's own window was not tried. |

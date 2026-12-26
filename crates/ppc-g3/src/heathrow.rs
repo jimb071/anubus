@@ -5,11 +5,27 @@
 
 use crate::dma::{clears_run, pulse, BusyDrive, SerialLine};
 use crate::{
-    irq, screamer, G3Bus, ATA_COMMAND_CYCLES, ROM_BASE, SCC_DMA_BASE, SOUND_BASE,
+    irq, nvram, screamer, G3Bus, ATA_COMMAND_CYCLES, ROM_BASE, SCC_DMA_BASE, SOUND_BASE,
     SOUND_BOOST_CYCLES,
 };
 
 impl G3Bus {
+    /// Read a byte of NVRAM. The read of the start-up disk's record puts a
+    /// disk chosen from outside there first ([`G3Bus::startup_record`]),
+    /// until one is made with the extended PRAM signed: on a blank PRAM the
+    /// ROM first sets its defaults, which would wipe a record already there.
+    pub(crate) fn read_nvram(&mut self, at: usize) -> u8 {
+        if at == nvram::STARTUP_RECORD {
+            if let Some(r) = self.startup_record {
+                self.nvram[at..at + 4].copy_from_slice(&r);
+                if self.nvram[nvram::XPRAM_SIGNATURE] == *b"NuMc" {
+                    self.startup_record = None;
+                }
+            }
+        }
+        self.nvram[at]
+    }
+
     /// Which SCC register a Heathrow offset is: (channel, 1 = A; data?).
     fn scc_reg(off: u32) -> (usize, bool) {
         if off < 0x13000 {
@@ -122,7 +138,7 @@ impl G3Bus {
                 self.sample_via_irq();
                 v
             }
-            0x60000..=0x7FFFF => self.nvram[(((off - 0x60000) >> 4) & 0x1FFF) as usize],
+            0x60000..=0x7FFFF => self.read_nvram((((off - 0x60000) >> 4) & 0x1FFF) as usize),
             0x15000..=0x150FF => {
                 let v = self.fdc.read((off >> 4) & 7);
                 self.pump_fdc();
@@ -330,7 +346,7 @@ impl G3Bus {
             }
             self.scc_dma[ch].write(off & 0xFF, v, &mut self.ram, &mut SerialLine);
             let line = pulse(&mut self.scc_dma[ch], &mut self.scc_dma_line[ch]);
-            self.set_irq(irq::SCC_DMA + ch as u32, line);
+            self.set_pulse(irq::SCC_DMA + ch as u32, line);
             return;
         }
         match off {

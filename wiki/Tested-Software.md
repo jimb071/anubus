@@ -130,12 +130,13 @@ System 7.5.3 has been installed from its CD onto a blank disk (Easy Install), an
 | Power Macintosh G3 (Beige) | Mac OS 9.2.2 | ATA hard disk, installed from the CD ([Installing Mac OS](Installing-Mac-OS)) | Finder, with virtual memory on and off. Monitors changed resolution and depth. The chime. A web page loaded. Restart came back to the same desktop; Shut Down switched the machine off. | Automated test, through the app |
 | Power Macintosh G3 (Beige) | Mac OS 9.2.2 | SCSI hard disk at ID 2 of the built-in SCSI bus, no ATA disk | Finder. | Automated test (also through the app) |
 | Power Macintosh G3 (Blue & White) | Mac OS 9.2.2 | ATA hard disk on either ATA controller (a copy of a disk installed on the G4) | Finder. A second Ultra ATA disk mounts. Monitors switches the Rage 128's modes and depths. Sounds play. | Automated test (also the configuration, through the app) |
-| Power Macintosh G3 (Blue & White) | Mac OS X 10.2 | Installed ATA hard disk | Starts as far as its window server (the blue screen). The Setup Assistant and the desktop were not run. | Automated test |
+| Power Macintosh G3 (Blue & White), G4 (PCI Graphics) | Mac OS X 10.2 | Installed from its two CDs onto a blank 4 GB disk ([Installing Mac OS](Installing-Mac-OS)); also a disk installed on the G4 (AGP Graphics) | The install runs to the Setup Assistant; from the other disk the Setup Assistant runs through to the Finder. | Runs without a window; an automated test for the start on the Blue & White |
+| Power Macintosh G3 (Blue & White) | Mac OS 9.0.4 | Its CD, with the Anubus Virtual Display as the screen | Finder. | Automated test |
 | Power Macintosh G4 (PCI Graphics) | Mac OS 9.2.2 | ATA hard disk | Finder. A second Ultra ATA disk mounts. | Automated test (also the configuration, through the app) |
 
 Also checked by automated tests on the Beige G3 under Mac OS 9: the alert sound, a 1.44 MB floppy, a monitor that offers the large modes, and a disk on a PCI SCSI card.
 
-Mac OS 9.2.2 has been installed from its CD on the Blue & White G3 and on the G4 (PCI Graphics) (Drive Setup, then Mac OS Install), and the new disk starts each twice: an automated test. The Mac OS 9.0.4 CD does not start the Blue & White G3 (it stops after its volume mounts; the cause is not known), and Open Firmware refuses it on the G4 (PCI Graphics), which that CD does not support. Not yet tested: installing Mac OS 8.5 or 9.0.4 onto a disk; Mac OS 8.5.1 to 9.1 on those two apart from that; Ethernet, save states in the app, and Mac OS X through a configuration on the Blue & White G3; Mac OS X on the G4 (PCI Graphics).
+Mac OS 9.2.2 has been installed from its CD on the Blue & White G3 and on the G4 (PCI Graphics) (Drive Setup, then Mac OS Install), and the new disk starts each twice: an automated test. The Mac OS 9.0.4 CD shows no picture on the Blue & White G3 with the Rage 128 card (the card's ROM file that is in circulation is incomplete and lacks the driver; use the Anubus Virtual Display), and Open Firmware refuses it on the G4 (PCI Graphics), which that CD does not support. Not yet tested: installing Mac OS 8.5 or 9.0.4 onto a disk; Mac OS 8.5.1 to 9.1 on those two apart from that; Ethernet and save states in the app on the Blue & White G3; Mac OS X on these two by hand in the app.
 
 ## G4
 
@@ -170,9 +171,9 @@ Not yet tested: Mac OS 8.6 to 9.1, and a Mac OS X 10.4 DVD.
 | Drive Setup (Mac OS 8.0 CD) | LC 580 | Initialises an internal ATA disk that the machine mounts. | |
 | Drive Setup (Mac OS 9.2.2 CD) | Beige G3, G4 | Initialises blank ATA disks from 2 GB to 128 GB, and disks on a PCI SCSI card. | Filling a 128 GB disk, and starting from a volume that large, are not yet tested. |
 | Mac OS Install (Mac OS 9.2.2 CD) | Beige G3, G4 | Installs onto an ATA disk (Beige G3) and onto a disk on a PCI SCSI card (G4, Beige G3); the machine then starts from it. | A System Folder copied from the CD in the Finder does not start: the CD's system works only from the original disc. |
-| Mac OS X 10.2 Installer, Disk Utility, Setup Assistant | G4 | Disk Utility erases the disk, the Installer installs from both discs, the Setup Assistant runs to the Finder, including its network pages. | Once the Installer refused the disk ("Couldn't prepare volume for installation") until Disk Utility's Repair Disk had been run; the cause was not found. |
+| Mac OS X 10.2 Installer, Disk Utility, Setup Assistant | G4 (both models), G3 (Blue & White) | Disk Utility erases the disk, the Installer installs from both discs, the Setup Assistant runs to the Finder, including its network pages. | Once the Installer refused the disk ("Couldn't prepare volume for installation") until Disk Utility's Repair Disk had been run; the cause was not found. |
 
-Not yet tested: Apple's Installer for System 6 or 7.0.1 on a compact Mac; installs of System 6.0.8, 7.6 and Mac OS 8.x onto a blank disk; installing Mac OS 8.0 from its CD on the Quadra 700; Mac OS X installed on the Blue & White G3 or the G4 (PCI Graphics). See [Installing Mac OS](Installing-Mac-OS).
+Not yet tested: Apple's Installer for System 6 or 7.0.1 on a compact Mac; installs of System 6.0.8, 7.6 and Mac OS 8.x onto a blank disk; installing Mac OS 8.0 from its CD on the Quadra 700. See [Installing Mac OS](Installing-Mac-OS).
 
 ### Applications and system features
 

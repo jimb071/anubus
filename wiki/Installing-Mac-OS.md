@@ -141,7 +141,7 @@ The Beige G3 starts Mac OS 8.5, 9.0.4 and 9.2.2 from their CDs, and Mac OS 9.2.2
 1. Choose **Power Macintosh G3 (Beige)** in **F12 > Quickstart**. Its default configuration has 64 MB and no disk; 128 MB is what the test matrix uses (**F12 > CPU, ROM & RAM > RAM**).
 2. On **F12 > Drives**, on **Hard disk**, choose **Create > Large and blank > 8 GB...** (an empty sparse image). The install that was tried used a blank 2,047 MB sparse image of the same kind.
 3. On **F12 > Removable Media**, **Mount CD-ROM...** the Mac OS 9.2.2 CD image.
-4. Leave **F12 > Drives > Start-up Disk** on **Automatic**: on this machine the Mac OS in the ROM picks the start-up disk, and with a blank hard disk it starts from the CD.
+4. Leave **F12 > Drives > Start-up Disk** on **Automatic**: with a blank hard disk the Beige G3 starts from the CD. (If another disk already holds a System, choose **CD-ROM drive** for the install and go back afterwards.)
 5. Start. Mac OS 9.2.2 starts from the CD to the Finder (in thousands of colours).
 6. Open **Utilities > Drive Setup** on the CD. Select the disk listed as "<not initialized>" and click **Initialize**. The new volume "untitled" appears.
 7. Run **Mac OS Install** from the CD and install onto "untitled".
@@ -198,7 +198,8 @@ Notes:
 **Mac OS 9.2.2 installs from its CD on both**, with the steps of the G4 (AGP Graphics) above: the CD in the CD-ROM drive, a blank sparse disk as **Hard disk**, Drive Setup to initialise it, Mac OS Install, Shut Down, then a start from the new disk (the Mac OS Setup Assistant appears at the first). This was run without a window, at 640x480 with 128 MB, not yet by hand in the app. Also run:
 
 - Mac OS 9.2.2 starts to the Finder on both, from a copy of a disk on which Mac OS 9.2.2 was installed on the G4 (AGP Graphics), attached to either ATA controller. So one way to get a system there is to install it on the G4 (AGP Graphics) as above and give the Blue & White a copy of the disk.
-- Mac OS X 10.2 starts to its window server on the Blue & White G3 from an installed disk; the Setup Assistant and the desktop were not run there.
+- **Mac OS X 10.2 installs from its two CDs on both**, onto a blank 4 GB disk with 256 MB of memory, with the steps of "Power Macintosh G4 (AGP Graphics): Mac OS X 10.2" above: set **Start-up Disk** to **CD-ROM drive** for disc 1, erase the disk in Disk Utility, install, and set it back to **Automatic** when the Installer restarts the Mac. This was run without a window, not yet by hand in the app.
+- The Mac OS 9.0.4 CD starts the Blue & White G3 when the screen is the `anubus-gfx` card; with the `rage128-pci` card it shows no picture. The G4 (PCI Graphics) refuses that CD, which was made before the machine.
 
 Both machines need a display card: by default a `rage128-pci` card, which needs its Mac expansion ROM in `roms/PowerPC/expansion/`; the `anubus-gfx` card needs nothing. See [ROMs](ROMs#expansion-rom-files-for-pci-cards) and [Expansion Cards](Expansion-Cards).
 

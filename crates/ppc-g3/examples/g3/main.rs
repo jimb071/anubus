@@ -40,7 +40,12 @@
 //! `STOPAT=n,..`, `BREAKSKIP`/`BREAKREG` with `BREAK`, `WATCHSKIP`/
 //! `WATCHMAX` with `WATCHW`, `PEEK="ea:words"`. The drawing engine:
 //! `ENGLOG=n`. `ACT` also takes `kd:`/`ku:` (hold and release a key),
-//! `bp:pc,reg,value` and `t:frames`. `HD` takes a sparse image (used in
+//! `bp:pc,reg,value`, `t:frames`, `cd:image` (another disc in the drive at
+//! `CDCELL=0`), `pk` (the ATAPI packets with `ATALOG`,
+//! the DBDMA channels, their programs and the CMD646), `pcs:n` (where the
+//! processor is, sampled) and `tr:Minstr,pc,..` (what r3 points to at
+//! those addresses). `STARTUP=hex` sets the Beige G3's start-up disk
+//! record, `HDNEW=MB` makes `HD` as a blank sparse disk. `HD` takes a sparse image (used in
 //! place: work on a copy).
 
 mod act;

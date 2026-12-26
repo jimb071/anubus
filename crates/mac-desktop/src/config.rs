@@ -475,6 +475,8 @@ pub enum BootChoice {
     HardDisk,
     /// The CD-ROM drive (`cd`).
     CdRom,
+    /// The disk at a SCSI ID on the Beige G3's own bus (2 to 6).
+    Scsi(u8),
     /// The disk at a SCSI ID on the SCSI card in a PCI slot.
     PciScsi { slot: String, id: u8 },
     /// An Open Firmware device path, written as it is.
@@ -496,7 +498,12 @@ impl BootChoice {
                         id: id.parse().ok()?,
                     })
                 });
-                card.unwrap_or_else(|| BootChoice::Path(s.to_string()))
+                let bus = || {
+                    let id = s.strip_prefix("scsi:")?.parse().ok()?;
+                    Some(BootChoice::Scsi(id))
+                };
+                card.or_else(bus)
+                    .unwrap_or_else(|| BootChoice::Path(s.to_string()))
             }
         }
     }
@@ -507,6 +514,7 @@ impl BootChoice {
             BootChoice::Automatic => String::new(),
             BootChoice::HardDisk => "hd".into(),
             BootChoice::CdRom => "cd".into(),
+            BootChoice::Scsi(id) => format!("scsi:{id}"),
             BootChoice::PciScsi { slot, id } => format!("pci-scsi:{slot}:{id}"),
             BootChoice::Path(p) => p.clone(),
         }
@@ -518,6 +526,7 @@ impl BootChoice {
             BootChoice::Automatic => "Automatic (as the Mac left it)".into(),
             BootChoice::HardDisk => "Internal hard disk".into(),
             BootChoice::CdRom => "CD-ROM drive".into(),
+            BootChoice::Scsi(id) => format!("SCSI ID {id}"),
             BootChoice::PciScsi { slot, id } => format!("PCI SCSI card, slot {slot}, ID {id}"),
             BootChoice::Path(_) => "Open Firmware path".into(),
         }
@@ -527,8 +536,9 @@ impl BootChoice {
 /// The `boot-device` a profile writes into Open Firmware's NVRAM before the
 /// start, or `None` to leave the NVRAM's. On the G4 every choice but
 /// Automatic is written. The Beige G3's Open Firmware (Old World) hands
-/// the start to the Mac OS in its ROM, which picks the disk itself, so only
-/// an Open Firmware path chosen as such is written there.
+/// the start to the Mac OS in its ROM, which picks the disk by its own
+/// record ([`startup_record`]), so only an Open Firmware path chosen as
+/// such is written there.
 pub fn boot_device_path(p: &Profile) -> Option<String> {
     let choice = BootChoice::parse(&p.boot_device);
     if p.is_g4() {
@@ -536,6 +546,7 @@ pub fn boot_device_path(p: &Profile) -> Option<String> {
             BootChoice::Automatic => None,
             BootChoice::HardDisk => Some(ppc_g4::BOOT_HD.into()),
             BootChoice::CdRom => Some(ppc_g4::BOOT_CD.into()),
+            BootChoice::Scsi(_) => None,
             BootChoice::PciScsi { slot, id } => ppc_g4::scsi_card_boot_path(&slot, id),
             BootChoice::Path(path) => Some(path),
         }
@@ -549,7 +560,7 @@ pub fn boot_device_path(p: &Profile) -> Option<String> {
             BootChoice::Automatic if p.scsi_hd.is_none() => Some(BOOT_CD.into()),
             BootChoice::Automatic | BootChoice::HardDisk => Some(BOOT_ULTRA.into()),
             BootChoice::CdRom => Some(BOOT_CD.into()),
-            BootChoice::PciScsi { .. } => None,
+            BootChoice::Scsi(_) | BootChoice::PciScsi { .. } => None,
             BootChoice::Path(path) => Some(path),
         }
     } else if p.is_g3() {
@@ -559,6 +570,26 @@ pub fn boot_device_path(p: &Profile) -> Option<String> {
         }
     } else {
         None
+    }
+}
+
+/// The start-up disk's record a Beige G3 profile puts into the extended
+/// PRAM at each power-on, as the Startup Disk control panel would, or
+/// `None` to leave the Mac's own: on other models, for a choice the ROM is
+/// not told that way, and for a drive the profile leaves empty (the ROM
+/// would wait for it before it takes another disk).
+pub fn startup_record(p: &Profile) -> Option<[u8; 4]> {
+    use ppc_g3::nvram::{startup_record_for_ata, startup_record_for_scsi};
+    if !p.is_g3_beige() {
+        return None;
+    }
+    match BootChoice::parse(&p.boot_device) {
+        BootChoice::HardDisk if p.scsi_hd.is_some() => Some(startup_record_for_ata(0)),
+        BootChoice::CdRom if p.g3_cd().is_some() => Some(startup_record_for_ata(1)),
+        BootChoice::Scsi(id @ 2..=6) if p.scsi_disk(id).is_some() => {
+            Some(startup_record_for_scsi(id))
+        }
+        _ => None,
     }
 }
 
@@ -1300,8 +1331,9 @@ pub struct Profile {
     pub advanced: AdvancedCfg,
     /// The Power Macs' start-up disk ([`BootChoice`]): empty for the
     /// NVRAM's own `boot-device` (what Open Firmware or the Startup Disk
-    /// control panel left there), `hd`, `cd`, `pci-scsi:<slot>:<id>`, or an
-    /// Open Firmware path written as it is.
+    /// control panel left there), `hd`, `cd`, `scsi:<id>` (the Beige G3's
+    /// bus), `pci-scsi:<slot>:<id>`, or an Open Firmware path written as it
+    /// is.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub boot_device: String,
     /// The 68k Macs' start-up disk: the SCSI ID to start from, put into

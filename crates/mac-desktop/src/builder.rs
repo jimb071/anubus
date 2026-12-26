@@ -1762,8 +1762,10 @@ pub(crate) fn build_g3(p: &Profile, rom: &[u8]) -> Result<(Mac, Media, Vec<Strin
     if !m.g3.bus.slots.choose_rage128_3d_from_env() {
         m.g3.bus.slots.choose_rage128_3d(config::radeon_3d(p));
     }
-    // An Open Firmware path chosen as the start-up disk (the other choices
-    // are the Mac OS ROM's to make on this machine).
+    // The start-up disk: for the Beige G3's ROM its record in the extended
+    // PRAM, put there when the ROM reads it; an Open Firmware path (every
+    // choice, on the Blue and White G3's board) into `boot-device`.
+    m.g3.bus.startup_record = config::startup_record(p);
     if let Some(path) = config::boot_device_path(p) {
         if !m.g3.set_of_variables(&[("boot-device", &path)]) {
             warn.push(format!(

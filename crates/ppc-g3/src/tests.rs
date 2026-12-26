@@ -633,6 +633,61 @@ fn dma_transfers_run_through_the_cell_s_dbdma_channel() {
     assert_eq!(bus.read8(ata_reg(1, 7)), 0x50);
 }
 
+/// One READ DMA moved by two DBDMA programs, the second started from the
+/// first one's interrupt without RUN being cleared, as Mac OS X's driver
+/// moves a transfer too long for its table: the second program's interrupt
+/// is an edge of its own, though the first one's pulse is still up.
+#[test]
+fn a_second_dma_program_interrupts_again_within_the_first_ones_pulse() {
+    use crate::dbdma::{cmd, reg, status};
+    let mut bus = G3Bus::new(16);
+    let image = disk(64);
+    bus.attach_disk(1, 0, image.clone());
+    let int_always = 3 << 4;
+    let program = |bus: &mut G3Bus, at: u32, address: u32| {
+        let words = [
+            1024 | u32::from(cmd::INPUT_MORE) << 28,
+            address,
+            0,
+            0,
+            (u32::from(cmd::NOP << 12) | int_always) << 16,
+            0,
+            0,
+            0,
+            u32::from(cmd::STOP) << 28,
+        ];
+        for (i, w) in (0u32..).zip(words) {
+            bus.write32(at + 4 * i, w.swap_bytes());
+        }
+    };
+    program(&mut bus, 0x1000, 0x8000);
+    program(&mut bus, 0x1100, 0x8400);
+    let go = |bus: &mut G3Bus, at: u32| {
+        le_write(bus, dma_reg(1, reg::COMMAND_PTR_LO), at);
+        let run = status::RUN | status::WAKE;
+        le_write(bus, dma_reg(1, reg::CONTROL), run << 16 | run);
+    };
+    let dma = 1 << irq::ATA1_DMA;
+    let events = |bus: &mut G3Bus| le_read(bus, HEATHROW_BASE + 0x20);
+    // READ DMA: 4 sectors from LBA 40.
+    for (r, v) in [(6, 0xE0), (2, 4), (3, 40), (4, 0), (5, 0), (7, 0xC8)] {
+        bus.write8(ata_reg(1, r), v);
+    }
+    go(&mut bus, 0x1000);
+    drive_done(&mut bus);
+    assert_eq!(events(&mut bus) & dma, dma);
+    assert_eq!(bus.ram[0x8000..0x8400], image[40 * 512..42 * 512]);
+    assert_eq!(bus.ram[0x8400..0x8800], [0; 1024]);
+    // Acknowledged, and the rest sent for at once.
+    le_write(&mut bus, HEATHROW_BASE + 0x28, dma);
+    assert_eq!(events(&mut bus) & dma, 0);
+    assert!(bus.ata_dma_line[1] > 0, "the first pulse is still up");
+    go(&mut bus, 0x1100);
+    drive_done(&mut bus);
+    assert_eq!(bus.ram[0x8400..0x8800], image[42 * 512..44 * 512]);
+    assert_eq!(events(&mut bus) & dma, dma, "the second one's interrupt");
+}
+
 /// An ATAPI drive on cell 1: its signature, IDENTIFY PACKET DEVICE and a
 /// READ (10) packet through the bus.
 #[test]
@@ -681,6 +736,30 @@ fn an_atapi_drive_reads_a_disc_through_the_bus() {
 
 /// NVRAM and PRAM survive as one image, and a Cuda reset request restarts
 /// the processor without touching them.
+/// A start-up disk chosen from outside goes into the extended PRAM at the
+/// ROM's read of its record: again after the ROM set its defaults on a
+/// blank PRAM, and once only when the PRAM is signed.
+#[test]
+fn the_start_up_record_is_put_in_when_the_rom_reads_it() {
+    use crate::nvram::{startup_record_for_ata, startup_record_for_scsi};
+    use crate::nvram::{STARTUP_RECORD, XPRAM_SIGNATURE};
+    assert_eq!(startup_record_for_ata(1), [1, 0, 0x20, 0]);
+    assert_eq!(startup_record_for_scsi(2), [0x10, 1, 0, 0]);
+    let mut b = G3Bus::new(16);
+    let at = |i: usize| HEATHROW_BASE + 0x60000 + ((STARTUP_RECORD + i) as u32) * 16;
+    let read = |b: &mut G3Bus| [0, 1, 2, 3].map(|i| b.read8(at(i)));
+    assert_eq!(read(&mut b), [0; 4], "nothing chosen");
+    b.startup_record = Some(startup_record_for_scsi(5));
+    assert_eq!(read(&mut b), [0x28, 1, 0, 0]);
+    // The PRAM was not signed: the ROM writes its defaults and reads again.
+    b.nvram[XPRAM_SIGNATURE].copy_from_slice(b"NuMc");
+    b.nvram[STARTUP_RECORD..STARTUP_RECORD + 4].copy_from_slice(&[0, 0, 0x66, 0x66]);
+    assert_eq!(read(&mut b), [0x28, 1, 0, 0]);
+    // What the Mac chooses afterwards stays.
+    b.write8(at(0), 0x10);
+    assert_eq!(read(&mut b), [0x10, 1, 0, 0]);
+}
+
 #[test]
 fn nvram_and_pram_round_trip_and_survive_a_cuda_reset() {
     let mut m = BeigeG3::new(16);
@@ -1325,6 +1404,46 @@ fn a_card_holding_the_66_mhz_slots_line_interrupts_once() {
         "still asserted"
     );
     assert!(!b.irq_pending(), "no new edge while the line is held");
+}
+
+/// The disks on the Blue and White's Ultra ATA controller come back with a
+/// state: one held in memory as it was when the state was saved, and one
+/// in a sparse image file still joined to its file.
+#[test]
+fn a_blue_and_white_state_keeps_the_ultra_ata_disks() {
+    use mac_core::sparse::SparseImage;
+    let dir = mac_core::fixtures::ScratchDir::new("g3-ultra-ata-state");
+    let path = dir.join("hd.hda");
+    let mut file = SparseImage::create(&path, 4 << 20).expect("a sparse image");
+    file.write_at(5 * 512, &[0x5A; 512]).expect("written");
+    drop(file);
+    let build = || {
+        let mut m = BeigeG3::blue_and_white(64);
+        m.bus.attach_disk(2, 0, disk(32));
+        let file = SparseImage::open(&path).expect("the image opens");
+        m.bus.attach_sparse_disk(2, 1, file);
+        m
+    };
+    let mut m = build();
+    let image = |m: &mut BeigeG3| {
+        let c = m.bus.ultra_ata().expect("the controller");
+        let d = c.channels[0].drives[0].as_mut().expect("the master");
+        d.image.take().expect("its image")
+    };
+    let mut changed = image(&mut m);
+    changed[700] ^= 0xFF;
+    m.bus.attach_disk(2, 0, changed.clone());
+    let state = m.save_state();
+    drop(m);
+    let mut again = build();
+    again.load_state(&state).expect("the state loads");
+    assert!(image(&mut again) == changed, "the disk in memory");
+    let c = again.bus.ultra_ata().expect("the controller");
+    let slave = c.channels[0].drives[1].as_mut().expect("the slave");
+    let file = slave.sparse.0.as_mut().expect("its file");
+    let mut sector = [0u8; 512];
+    file.read_at(5 * 512, &mut sector).expect("read");
+    assert_eq!(sector, [0x5A; 512]);
 }
 
 /// A Blue and White's state brings the board back (the bridge, where

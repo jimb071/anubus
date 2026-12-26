@@ -3,6 +3,7 @@
 //! text on the screen.
 
 use crate::{ati, plain_text, screen, BeigeG3};
+use mac_devices::rage128;
 
 impl BeigeG3 {
     /// The text on the display, read back from the frame buffer with the
@@ -25,14 +26,25 @@ impl BeigeG3 {
     /// assumed at the image's top left, as for the arrow), or `None` while
     /// the cursor is off. On a board without a display chip (the Blue and
     /// White G3) it is the cursor of the first display card in the slots.
+    ///
+    /// Mac OS X's window server draws some pointers itself and parks the
+    /// hardware cursor at 2047 meanwhile: the Installer's arrow into the
+    /// frame, where [`rage128::find_arrow`] looks for it, and the I-beam over a text
+    /// field with the card's scaler (then it is the middle of the picture
+    /// last drawn that way).
     pub fn pointer(&self) -> Option<(i32, i32)> {
         let Some(a) = self.bus.ati.as_ref() else {
-            use mac_devices::rage128::reg;
+            use rage128::reg;
             let chip = &self.bus.slots.display_card()?.chip;
-            if chip.reg(reg::CRTC_GEN_CNTL) & 1 << 16 == 0 {
-                return None;
-            }
             let posn = chip.reg(reg::CUR_HORZ_VERT_POSN);
+            let parked = posn >> 16 & 0x7FF == 0x7FF && posn & 0x7FF == 0x7FF;
+            if parked || chip.reg(reg::CRTC_GEN_CNTL) & 1 << 16 == 0 {
+                let arrow = chip
+                    .frame_xrgb()
+                    .and_then(|(w, h, px)| rage128::find_arrow(w, h, &px, None));
+                let scaled = chip.sw_cursor.map(|(x, y, w, h)| (x + w / 2, y + h / 2));
+                return arrow.or(scaled);
+            }
             let off = chip.reg(reg::CUR_HORZ_VERT_OFF);
             return Some((
                 (posn >> 16 & 0x7FF) as i32 - (off >> 16 & 0x3F) as i32,
@@ -53,11 +65,20 @@ impl BeigeG3 {
     /// Move the pointer to (`x`, `y`) by feeding the mouse small steps and
     /// watching where the cursor goes (the guest accelerates the mouse).
     /// Returns false if it does not get there (or within a pixel of it)
-    /// in `frames` frames.
+    /// in `frames` frames. A pointer hidden for a second is nudged into
+    /// view (Mac OS X shows none until the mouse first moves).
     pub fn point_at(&mut self, x: i32, y: i32, frames: u32) -> bool {
         let mut near = 0;
+        let mut hidden = 0;
+        let mut last = None;
         for _ in 0..frames {
-            let Some((cx, cy)) = self.pointer() else {
+            // (Where it was last seen, while it has a shape not known here.)
+            last = self.pointer().or(last);
+            let Some((cx, cy)) = last else {
+                hidden += 1;
+                if hidden % 60 == 0 {
+                    self.mouse_move(2, 2);
+                }
                 self.step_frame();
                 continue;
             };

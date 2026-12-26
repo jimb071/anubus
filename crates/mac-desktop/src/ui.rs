@@ -1719,6 +1719,39 @@ mod tests {
         assert_eq!(draft.unwrap().boot_device, "pci-scsi:2:0");
     }
 
+    /// On the Beige G3 the Drives page offers the disks on its SCSI bus
+    /// (after Automatic, the hard disk and the CD), and the choice reaches
+    /// the record its ROM reads.
+    #[test]
+    fn the_beige_g3s_start_up_disk_is_chosen_on_the_drives_page() {
+        let mut profile = crate::config::model_profile(
+            crate::config::model_info("g3beige").expect("the G3 is a model"),
+        );
+        profile.scsi_hd = Some("disks/ata.hda".into());
+        profile.set_scsi_disk(2, Some("disks/two.hda".into()));
+        profile.set_scsi_disk(5, Some("disks/five.hda".into()));
+        let size = (900, 760);
+        let drives = crate::panel::Panel::select_drives_tab;
+        page_shot_draft(&profile, drives, None, Vec::new(), "g3-boot.ppm", size);
+        let combo = widget_at("boot-device");
+        for (entry, setting, record) in [
+            (1, "hd", [0, 0, 0x20, 0]),
+            (3, "scsi:2", [0x10, 1, 0, 0]),
+            (4, "scsi:5", [0x28, 1, 0, 0]),
+        ] {
+            let open = click_at(combo.0, combo.1);
+            page_shot_draft(&profile, drives, None, open.clone(), "g3-boot1.ppm", size);
+            let at = widget_at(&format!("boot-device.{entry}"));
+            let mut events = open;
+            events.extend(click_at(at.0, at.1));
+            let (_, _, draft) =
+                page_shot_draft(&profile, drives, None, events, "g3-boot2.ppm", size);
+            let draft = draft.unwrap();
+            assert_eq!(draft.boot_device, setting);
+            assert_eq!(crate::config::startup_record(&draft), Some(record));
+        }
+    }
+
     /// In a small window the panel shrinks to fit: it never extends past the
     /// viewport, so the footer with its buttons stays on screen.
     #[test]

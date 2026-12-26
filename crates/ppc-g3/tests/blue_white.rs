@@ -5,7 +5,8 @@
 //! Mac OS 9.2.2 starts from a disk on the Paddington ATA cell to the Finder
 //! on a Rage 128 card in the 66 MHz slot, plays its alert sounds through
 //! the Burgundy codec and switches the card's modes. Mac OS X 10.2 starts
-//! from the same cell to its WindowServer.
+//! from the same cell to its WindowServer. Mac OS 9.0.4 starts from its CD
+//! on the Anubus Virtual Display.
 //!
 //! Needs the ROM (`G3BW_ROM`, default
 //! `roms/PowerPC/PowerMacG3_BlueWhite_1.1f4.rom`, also looked for under
@@ -331,6 +332,34 @@ fn mac_os_9_2_2_starts(cell: usize, scratch: &str) {
 /// physical ones).
 const CLOCK_INFO: usize = 0x30_80F0;
 
+/// The Mac OS 9.0.4 CD starts to the Finder with the Anubus Virtual
+/// Display as the screen. (With the Rage 128 card the same start ends at a
+/// dummy 32 by 32 screen and the start-up icon stays up: the card's ROM
+/// dump stops in the middle of its Mac OS driver, and this CD has none of
+/// its own as 9.2.2's does.) Needs the CD (`G3BW_MACOS904_CD`).
+#[test]
+fn mac_os_9_0_4_starts_from_its_cd_on_the_anubus_display() {
+    let Some(image) = rom() else { return };
+    let cd = std::env::var_os("G3BW_MACOS904_CD")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            root()
+                .join("disks/Macintosh/System Software/Installation CD")
+                .join("Mac_OS_9.0.4_English-International.iso")
+        });
+    let Ok(cd) = mac_core::fixtures::read(cd) else {
+        return;
+    };
+    let mut m = machine(&image, 128);
+    let card = Card::by_name("anubus-gfx").expect("the card");
+    assert!(m.insert_pci_card_with_rom("J12", card, None));
+    m.bus.attach_cdrom(0, 0, Some(cd));
+    let reached = to_finder(&mut m);
+    shot(&mut m, "904");
+    eprintln!("Mac OS 9.0.4: the menu bar after {reached:?} x 250M instructions");
+    assert!(reached.is_some(), "no menu bar");
+}
+
 /// Mac OS X 10.2 starts from the ATA disk and its WindowServer draws.
 ///
 /// Two things stopped it, both in how the kernel sees the board. It times
@@ -414,6 +443,15 @@ fn mac_os_x_10_2_starts(cell: usize, scratch: &str) {
          the kernel's clocks: bus {bus} Hz, processor {cpu} Hz, time base {dec} Hz; \
          {waits} waits for the root device, {debugger} stops in the debugger, {} sound frames",
         m.bus.screamer.frames_played
+    );
+    // The kernel looks for a device at each ID of the empty SCSI bus with
+    // programs its DBDMA channel runs. A search that hangs keeps the disk
+    // arbitration, and with it the Installer's list of disks, waiting.
+    // (The installed system searches twice, the install CD's once.)
+    let timeouts = m.bus.mesh.timeouts;
+    assert!(
+        timeouts[0] > 0 && timeouts[..7].iter().all(|&n| n == timeouts[0]),
+        "selections that timed out on MESH: {timeouts:?}"
     );
     // The time base as the machine has it, and a processor some whole
     // multiple of half the bus clock faster than the bus.

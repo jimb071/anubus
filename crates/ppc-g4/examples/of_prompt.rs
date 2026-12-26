@@ -1144,6 +1144,15 @@ fn main() {
                 // ptr prints where the pointer is (Mac OS X: its picture).
                 "ptr" => println!("act: pointer {:?}", m.pointer()),
                 // ata: each ATA cell's state.
+                // packets: the ATAPI packets each cell has taken (the last
+                // 2048 to 4096).
+                "packets" => {
+                    for (c, cell) in m.bus.keylargo.ata.iter().enumerate() {
+                        for p in &cell.ata.packets {
+                            println!("ata{c} packet {p:02x?}");
+                        }
+                    }
+                }
                 "ata" => {
                     for (c, cell) in m.bus.keylargo.ata.iter_mut().enumerate() {
                         println!("act: ata {c}: {}", cell.describe());

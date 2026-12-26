@@ -33,6 +33,12 @@ pub fn machine(rom: &str) -> (BeigeG3, Option<String>) {
     if let Some(bytes) = nvram_file.as_ref().and_then(|f| std::fs::read(f).ok()) {
         println!("NVRAM image loaded: {}", m.load_nvram_image(&bytes));
     }
+    // STARTUP=hex: the start-up disk's record (`nvram::STARTUP_RECORD`),
+    // put into the extended PRAM when the ROM reads it.
+    if let Ok(h) = std::env::var("STARTUP") {
+        let r = u32::from_str_radix(&h, 16).expect("eight hex digits");
+        m.bus.startup_record = Some(r.to_be_bytes());
+    }
     ata(&mut m);
     m.bus.trace_io = std::env::var("IOCOUNT").is_ok()
         || std::env::var("PCILOG").is_ok()
@@ -86,7 +92,10 @@ fn video(m: &mut BeigeG3) {
         .ok()
         .and_then(|s| u16::from_str_radix(&s, 16).ok())
         .unwrap_or(0x4754);
-    m.bus.ati = Some(ppc_g3::ati::AtiRage::with_device(dev, vram));
+    // (The Blue and White G3's board has no video chip: only a card.)
+    if m.bus.ati.is_some() {
+        m.bus.ati = Some(ppc_g3::ati::AtiRage::with_device(dev, vram));
+    }
     // NODDC=1: a monitor without DDC (no EDID).
     if std::env::var("NODDC").is_ok() {
         if let Some(a) = m.bus.ati.as_mut() {
@@ -256,6 +265,12 @@ fn memory(m: &mut BeigeG3) {
 fn ata(m: &mut BeigeG3) {
     if let Ok(f) = std::env::var("HD") {
         // A sparse image is used in place (the run writes to the file).
+        // HDNEW=MB: a blank sparse image, made if the file is not there.
+        if let (Ok(mb), false) = (std::env::var("HDNEW"), std::path::Path::new(&f).exists()) {
+            let size = mb.parse::<u64>().expect("megabytes") << 20;
+            mac_core::sparse::SparseImage::create(std::path::Path::new(&f), size)
+                .expect("a blank disk image");
+        }
         // HDCELL=2: on the Blue and White G3's Ultra ATA controller.
         let cell = std::env::var("HDCELL")
             .ok()

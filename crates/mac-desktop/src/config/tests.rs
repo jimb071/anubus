@@ -31,6 +31,39 @@ fn a_state_s_name_leaves_out_what_windows_refuses() {
     );
 }
 
+/// The Beige G3's choices become its ROM's start-up record, only for a
+/// drive that has something in it, and on no other model.
+#[test]
+fn the_beige_g3s_start_up_disk_goes_into_its_pram_record() {
+    let mut p = model_profile(model_info("g3beige").unwrap());
+    let record = |p: &mut Profile, choice: &str| {
+        p.boot_device = choice.into();
+        startup_record(p)
+    };
+    for choice in ["", "hd", "cd", "scsi:2", "scsi:5"] {
+        assert_eq!(record(&mut p, choice), None, "{choice:?} with no drives");
+    }
+    p.scsi_hd = Some("ata.hda".into());
+    p.set_scsi_cd(3, Some("disc.iso".into()));
+    p.set_scsi_disk(5, Some("scsi.hda".into()));
+    assert_eq!(record(&mut p, "hd"), Some([0, 0, 0x20, 0]));
+    assert_eq!(record(&mut p, "cd"), Some([1, 0, 0x20, 0]));
+    assert_eq!(record(&mut p, "scsi:5"), Some([0x28, 1, 0, 0]));
+    assert_eq!(boot_device_path(&p), None, "Open Firmware's stays");
+    for choice in [
+        "",
+        "scsi:2",
+        "scsi:0",
+        "scsi:7",
+        "pci-scsi:A1:5",
+        "/AAPL,ROM",
+    ] {
+        assert_eq!(record(&mut p, choice), None, "{choice:?}");
+    }
+    p.model = "g3bw".into();
+    assert_eq!(record(&mut p, "hd"), None);
+}
+
 #[test]
 fn the_start_up_disk_choice_reads_back_and_resolves_per_model() {
     for text in [
@@ -38,6 +71,7 @@ fn the_start_up_disk_choice_reads_back_and_resolves_per_model() {
         "hd",
         "cd",
         "pci-scsi:3:2",
+        "scsi:5",
         r"/pci@f2000000/@13/@0:,\\:tbxi",
     ] {
         assert_eq!(BootChoice::parse(text).setting(), text);
@@ -60,7 +94,8 @@ fn the_start_up_disk_choice_reads_back_and_resolves_per_model() {
     assert_eq!(boot_device_path(&g4).as_deref(), Some(r"hd:,\\:tbxi"));
     g4.boot_device = "pci-scsi:9:0".into();
     assert_eq!(boot_device_path(&g4), None, "no such slot");
-    // The G3 writes only an Open Firmware path; the SE nothing.
+    // `boot-device` on the Beige G3 takes only an Open Firmware path; the
+    // SE has none.
     let mut g3 = model_profile(model_info("g3beige").unwrap());
     g3.boot_device = "pci-scsi:A1:0".into();
     assert_eq!(boot_device_path(&g3), None);

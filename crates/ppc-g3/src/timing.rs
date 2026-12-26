@@ -60,7 +60,12 @@ impl G3Bus {
             self.via.advance(cycles);
             self.cuda.advance(cycles, &mut self.via);
             self.cuda.tick_clock(cycles);
+            let selecting = self.mesh.selecting();
             self.mesh.advance(cycles, &mut self.scsi);
+            // Mac OS X's channel program waits for the selection.
+            if selecting && !self.mesh.selecting() {
+                self.pump_mesh();
+            }
             // A selection that resolved raises the cell's line now, not
             // at the driver's next access.
             let line = self.mesh.irq();

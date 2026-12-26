@@ -37,7 +37,7 @@ Anubus emulates thirty-one Macintosh models, from the 1984 Macintosh 128K to the
 | Power Macintosh 8500/120 (`pm8500`) | PowerPC 604 | `96CD923D` (or `9630C68B`) | 16 MB to 1 GB | System 7.5.3 |
 | Power Macintosh G3 (Beige) (`g3beige`) | PowerPC 750 | `79D68D63` (or `78F57389`, `78FDB784`) | 32 to 256 MB | Mac OS 8.5, 9.0.4, 9.2.2 |
 | Power Macintosh G3 (Blue & White) (`g3bw`) | PowerPC 750 | Boot ROM 1.1f4, CRC32 `35C1363F` (from the firmware updater) | 64, 128, 256 MB | Mac OS 9.2.2 |
-| Power Macintosh G4 (PCI Graphics) (`g4yikes`) | PowerPC 7400 | The Blue & White G3's boot ROM 1.1f4 | 64, 128, 256 MB | Mac OS 9.2.2 |
+| Power Macintosh G4 (PCI Graphics) (`g4yikes`) | PowerPC 7400 | The Blue & White G3's boot ROM 1.1f4 | 64, 128, 256 MB | Mac OS 9.2.2, Mac OS X 10.2 |
 | Power Macintosh G4 (AGP Graphics) (`g4sawtooth`) | PowerPC 7400 | Boot ROM 4.2.8f1, CRC32 `EF98482C` (from the firmware updater) | 64 MB to 2 GB | Mac OS 9.2.2, Mac OS X 10.2 |
 
 ROM sizes, CRC32s and where to put the files are on [ROMs](ROMs). The two New World boot ROMs are not dumps: they are built from Apple's firmware updaters ([Extracting ROMs from Firmware Updates](Extracting-ROMs-from-Firmware-Updates)).
@@ -390,9 +390,9 @@ Limitations: the second ATA disk (the slave) is only seen with the later ROM, `7
 | PCI slots | `J12`, `J11`, `J10`, `J9` |
 | Drives | Two Ultra ATA hard disks (master and slave); an ATAPI CD-ROM drive on the built-in ATA bus. No floppy |
 | Accepted systems | Mac OS 8.5.1 to 9.2.2 |
-| Known to start | Mac OS 9.2.2. Mac OS X 10.2 starts to its window server outside the app; not yet tested through a profile |
+| Known to start | Mac OS 9.2.2; Mac OS 9.0.4 from its CD with the Anubus Virtual Display; Mac OS X 10.2 installed from its two CDs (run without a window, not yet by hand in the app) |
 
-Not yet tested in the app: save states, Ethernet, Mac OS 8.5.1 to 9.1. No FireWire.
+Not yet tested in the app: save states, Ethernet, Mac OS 8.5.1 to 9.1, Mac OS X. No FireWire.
 
 ### Power Macintosh G4 (PCI Graphics)
 
@@ -403,7 +403,7 @@ Not yet tested in the app: save states, Ethernet, Mac OS 8.5.1 to 9.1. No FireWi
 | ROM | The Blue & White G3's boot ROM (1.1f4), which the app adapts for this machine at start-up (no boot ROM of the G4 (PCI Graphics) itself is known) |
 | Everything else | As the Blue & White G3: 64, 128 or 256 MB, a Rage 128 card in `J12`, the same slots and drives |
 | Accepted systems | Mac OS 8.6 to 9.2.2 |
-| Known to start | Mac OS 9.2.2 |
+| Known to start | Mac OS 9.2.2; Mac OS X 10.2 installed from its two CDs (run without a window, not yet by hand in the app) |
 
 ### Power Macintosh G4 (AGP Graphics, "Sawtooth")
 

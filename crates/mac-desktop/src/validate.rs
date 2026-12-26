@@ -570,7 +570,7 @@ fn boot_device_issues(p: &Profile, v: &mut Vec<Issue>) {
                 push_block(v, format!("{start}: no disk is at that ID."));
             }
             if p.is_g3_beige() {
-                warn_text(v, format!("{start}: on the Beige G3 the Mac OS in the ROM picks the start-up disk itself; the disk on the card is chosen when it is the only one with a system (or with the Startup Disk control panel)."));
+                warn_text(v, format!("{start}: this choice is not passed to the Beige G3, whose ROM starts from a disk on the card when it is the only one with a system (or choose it with the Startup Disk control panel in the Mac)."));
             }
         }
         BootChoice::HardDisk if p.scsi_hd.is_none() => {
@@ -586,8 +586,22 @@ fn boot_device_issues(p: &Profile, v: &mut Vec<Issue>) {
                 "Start-up disk: the CD-ROM drive is chosen but no disc image is in it.".into(),
             );
         }
-        BootChoice::HardDisk | BootChoice::CdRom if p.is_g3_beige() => {
-            warn_text(v, "Start-up disk: on the Beige G3 the Mac OS in the ROM picks the start-up disk; the choice is not written (an Open Firmware path is).".into());
+        BootChoice::Scsi(id) if !p.is_g3_beige() => {
+            warn_text(v, format!("Start-up disk: SCSI ID {id} is a disk on the Beige G3's own SCSI bus; this model ignores the choice."));
+        }
+        BootChoice::Scsi(id) if !(2..=6).contains(id) => {
+            warn_text(
+                v,
+                format!(
+                    "Start-up disk: SCSI ID {id}: the Beige G3's SCSI disks are at IDs 2 to 6."
+                ),
+            );
+        }
+        BootChoice::Scsi(id) if p.scsi_disk(*id).is_none() => {
+            warn_text(
+                v,
+                format!("Start-up disk: SCSI ID {id} is chosen but no hard disk is at that ID."),
+            );
         }
         BootChoice::Path(path) if !path.contains(':') && !path.starts_with('/') => {
             warn_text(v, format!("Start-up disk: {path:?} does not look like an Open Firmware device path (e.g. hd:,\\:tbxi)."));

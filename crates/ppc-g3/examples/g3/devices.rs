@@ -117,8 +117,27 @@ pub fn wav(m: &mut BeigeG3) {
     }
 }
 
-/// MESH (`MESHLOG`: its last register accesses and SCSI commands).
+/// The ATA drives' traffic.
+pub fn ata(m: &BeigeG3) {
+    for cell in 0..4 {
+        let Some(ata) = m.bus.ata_bus(cell) else {
+            continue;
+        };
+        for (unit, d) in ata.drives.iter().enumerate() {
+            if let Some(d) = d {
+                println!(
+                    "ata {cell}.{unit}: {} blocks read, {} written",
+                    d.blocks_read, d.blocks_written
+                );
+            }
+        }
+    }
+}
+
+/// The ATA drives' traffic, and MESH (`MESHLOG`: its last register accesses
+/// and SCSI commands).
 pub fn mesh(m: &BeigeG3) {
+    ata(m);
     println!(
         "mesh: commands {} time-outs {:?} scsi commands {:?}",
         m.bus.mesh.commands, m.bus.mesh.timeouts, m.bus.mesh.scsi_commands
@@ -292,6 +311,14 @@ pub fn video_and_network(m: &BeigeG3) {
 /// Blue and White G3's only display).
 pub fn slot_picture(m: &mut BeigeG3) {
     if let Ok(path) = std::env::var("SLOTPPM") {
+        slot_ppm(m, &path);
+    }
+}
+
+/// Write the display card's picture to `path`.
+pub fn slot_ppm(m: &mut BeigeG3, path: &str) {
+    {
+        m.bus.slots.sync_displays();
         let mut px = Vec::new();
         match m.bus.slots.second_screen(&mut px) {
             Some(Some((w, h))) => {
@@ -305,7 +332,7 @@ pub fn slot_picture(m: &mut BeigeG3) {
                 for p in &px {
                     out.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8]);
                 }
-                std::fs::write(&path, out).expect("write the slot card's picture");
+                std::fs::write(path, out).expect("write the slot card's picture");
                 println!("slot display: {w}x{h} -> {path}");
             }
             other => println!("slot display: no picture ({other:?})"),

@@ -114,6 +114,31 @@ fn the_start_up_scsi_id_needs_a_68k_mac_and_a_disk_at_that_id() {
     assert_eq!(back.startup_scsi_id, Some(2));
 }
 
+/// The Beige G3's start-up disk choices are taken without a word when the
+/// drive has something in it, and explained when not.
+#[test]
+fn the_beige_g3s_start_up_disk_choices_are_checked() {
+    let mut p = crate::config::model_profile(crate::config::model_info("g3beige").unwrap());
+    let said = |p: &mut Profile, choice: &str| -> Vec<String> {
+        p.boot_device = choice.into();
+        check(p)
+            .into_iter()
+            .filter(|i| i.text.starts_with("Start-up disk"))
+            .map(|i| i.text)
+            .collect()
+    };
+    assert!(said(&mut p, "hd")[0].contains("none at ID 0"));
+    assert!(said(&mut p, "scsi:2")[0].contains("no hard disk"));
+    assert!(said(&mut p, "scsi:1")[0].contains("2 to 6"));
+    p.scsi_hd = Some("ata.hda".into());
+    p.set_scsi_disk(2, Some("scsi.hda".into()));
+    for choice in ["", "hd", "scsi:2"] {
+        assert_eq!(said(&mut p, choice), [""; 0], "{choice:?}");
+    }
+    let mut g4 = crate::config::model_profile(crate::config::model_info("g4sawtooth").unwrap());
+    assert!(said(&mut g4, "scsi:2")[0].contains("ignores"));
+}
+
 #[test]
 fn a_card_start_up_disk_needs_the_card_its_rom_and_the_disk() {
     let mut p = crate::config::model_profile(crate::config::model_info("g4sawtooth").unwrap());
