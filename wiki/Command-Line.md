@@ -1,6 +1,6 @@
 # Command Line
 
-Both applications can be started from a terminal with options: Anubus (`mac-desktop`) takes flags that choose a configuration and override parts of it, and the Disk Manager (`mac-disk-manager`) takes the images to open and an `extract-rom` command. A few environment variables change how the emulator runs. At the end, an advanced section lists the headless runners, programs that run one machine without a window, for diagnosis.
+Both applications can be started from a terminal with options: Anubus (`mac-desktop`) takes flags that choose a configuration and override parts of it, and the Disk Manager (`mac-disk-manager`) takes the images to open and the commands `extract-rom` and `mark-driver`. A few environment variables change how the emulator runs. At the end, an advanced section lists the headless runners, programs that run one machine without a window, for diagnosis.
 
 With `cargo run`, the program's own arguments go after `--`:
 
@@ -92,6 +92,7 @@ Avoid two bootable disks at once unless you mean it: the ROM starts the one the 
 ```
 mac-disk-manager [LEFT [RIGHT]]
 mac-disk-manager extract-rom UPDATE [OUT.rom] [--model NAME] [--force]
+mac-disk-manager mark-driver IMAGE [--check]
 mac-disk-manager --help
 ```
 
@@ -124,6 +125,22 @@ cargo run --release -p mac-disk-manager -- extract-rom G4_Firmware_Update_4.2.8.
 (Use the names your downloaded files actually have.)
 
 It prints the machine, the version, the size, the CRC32 and each section's checksum, and exits with status 1 and a message on any error. The full procedure is on [Extracting ROMs from Firmware Updates](Extracting-ROMs-from-Firmware-Updates). The Disk Manager's toolbar has the same command as **Extract ROM...**.
+
+### `mark-driver`
+
+Repairs a SCSI hard disk image made by an older Anubus. Such an image has a partition map without a mark that Apple's SCSI driver looks for, and on the Beige G3's SCSI bus and on the Power Macintosh 8500 it mounts only as the start-up disk. Images made now have the mark.
+
+| Argument | Meaning |
+|---|---|
+| `IMAGE` | The hard disk image (flat or sparse). Close the emulator first if it has the disk attached. |
+| `--check` | Only say whether the image has the mark; nothing is written. |
+
+```
+cargo run --release -p mac-disk-manager -- mark-driver disks/MyOldDisk.hda --check
+cargo run --release -p mac-disk-manager -- mark-driver disks/MyOldDisk.hda
+```
+
+Four bytes of the partition map change and nothing else. The image as it was is kept as `IMAGE.bak` beside it, so there must be room for a second copy; if a `.bak` is already there the command stops, and you move it away first. An image that has the mark, or another maker's driver with its own, is left alone.
 
 ## Environment variables
 

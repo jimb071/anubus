@@ -13,7 +13,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use mac_disk_manager::{browser, view, Cmd, Host, Manager};
+use mac_disk_manager::{browser, marktool, romtool, view, Cmd, Host, Manager};
 use mac_ui::EguiWindow;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
@@ -254,17 +254,22 @@ impl ApplicationHandler for App {
     }
 }
 
+/// Run the command the first argument names, if it names one: its report.
+fn command() -> Option<Result<String, String>> {
+    let mut args = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned());
+    let name = args.next()?;
+    let args: Vec<String> = args.collect();
+    match name.as_str() {
+        "extract-rom" => Some(romtool::parse(&args).and_then(|r| romtool::run(&r))),
+        "mark-driver" => Some(marktool::parse(&args).and_then(|r| marktool::run(&r))),
+        _ => None,
+    }
+}
+
 fn main() {
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|a| a == "extract-rom")
-    {
-        let args: Vec<String> = std::env::args_os()
-            .skip(2)
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        let result = mac_disk_manager::romtool::parse(&args)
-            .and_then(|r| mac_disk_manager::romtool::run(&r));
+    if let Some(result) = command() {
         match result {
             Ok(report) => print!("{report}"),
             Err(e) => {
@@ -279,8 +284,10 @@ fn main() {
         println!(
             "Anubus Disk Manager
 usage: mac-disk-manager [LEFT [RIGHT]]  (disk images or folders to open)
+       {}
        {}",
-            mac_disk_manager::romtool::USAGE.trim_start_matches("usage: ")
+            romtool::USAGE.trim_start_matches("usage: "),
+            marktool::USAGE.trim_start_matches("usage: ")
         );
         return;
     }

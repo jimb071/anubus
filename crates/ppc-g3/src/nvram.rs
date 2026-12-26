@@ -53,6 +53,17 @@ pub const fn startup_record_for_ata(cell: u8) -> [u8; 4] {
 pub const fn startup_record_for_scsi(id: u8) -> [u8; 4] {
     [id << 3, 1, 0, 0]
 }
+
+/// The record that starts from the disk at SCSI `id` on a SCSI card in the
+/// Beige G3's PCI slot `slot`, as the control panel writes it: MESH's with
+/// the slot's PCI device number (`A1` is 13) in the third byte. `None` for
+/// a slot the machine does not have.
+pub fn startup_record_for_card(slot: &str, id: u8) -> Option<[u8; 4]> {
+    let slots = crate::pci_slots(crate::Board::Gossamer);
+    let dev = slots.iter().find(|s| s.name == slot)?.dev;
+    Some([id << 3, 1, dev, 0])
+}
+
 const FIXED_END: usize = 0x5C;
 
 /// The flag variables, most significant bit first.

@@ -135,6 +135,8 @@ fn the_beige_g3s_start_up_disk_choices_are_checked() {
     for choice in ["", "hd", "scsi:2"] {
         assert_eq!(said(&mut p, choice), [""; 0], "{choice:?}");
     }
+    assert!(said(&mut p, "pci-scsi:A1:0")[0].contains("no SCSI card"));
+    assert!(said(&mut p, "pci-scsi:J9:0")[0].contains("no such slot"));
     let mut g4 = crate::config::model_profile(crate::config::model_info("g4sawtooth").unwrap());
     assert!(said(&mut g4, "scsi:2")[0].contains("ignores"));
 }

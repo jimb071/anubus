@@ -45,7 +45,8 @@
 //! the DBDMA channels, their programs and the CMD646), `pcs:n` (where the
 //! processor is, sampled) and `tr:Minstr,pc,..` (what r3 points to at
 //! those addresses). `STARTUP=hex` sets the Beige G3's start-up disk
-//! record, `HDNEW=MB` makes `HD` as a blank sparse disk. `HD` takes a sparse image (used in
+//! record, `CARDDISK="slot:id=image;.."` puts sparse disks on a SCSI card,
+//! `HDNEW=MB` makes `HD` as a blank sparse disk. `HD` takes a sparse image (used in
 //! place: work on a copy).
 
 mod act;
@@ -86,7 +87,7 @@ fn main() {
     report::peek(&mut m);
     devices::sound(&m);
     devices::wav(&mut m);
-    devices::mesh(&m);
+    devices::mesh(&mut m);
     devices::end_files(&m);
     devices::video_and_network(&m);
     devices::slot_picture(&mut m);

@@ -263,7 +263,11 @@ fn one(r: &mut Rng, memory: &[u8], blocks: &mut u64) {
         1 => 0,
         _ => r.next(),
     };
+    // (A whole number of instructions a tick half the time, else a fraction.)
     c.tb_div = 1 + r.next() % 7;
+    if r.next() & 1 == 0 {
+        c.tb_step = 1 + r.next() % c.tb_div;
+    }
     // The decrementer near zero, with interrupts on half the time: the
     // interrupt must be taken before the same instruction both ways.
     c.dec = r.next() % 64;
@@ -1873,13 +1877,18 @@ fn a_slice_that_ends_inside_a_block_runs_the_blocks_start_compiled() {
     }
     // The decrementer's vector: rfi, back to where it struck.
     mem[0x900..0x904].copy_from_slice(&(19u32 << 26 | 50 << 1).to_be_bytes());
-    for interrupts in [false, true] {
+    for (interrupts, (div, step)) in [
+        (false, (3, 1)),
+        (true, (3, 1)),
+        (false, (11, 3)),
+        (true, (11, 3)),
+    ] {
         let mut c = Cpu::new();
         c.msr = if interrupts { msr::EE } else { 0 };
         c.pc = CODE;
         c.gpr[6] = 0x8000;
         c.dec = if interrupts { 61 } else { u32::MAX };
-        c.tb_div = 3;
+        (c.tb_div, c.tb_step) = (div, step);
         c.set_code_memory(RAM as u32, 0, 0);
         let mut int = c.clone();
         int.use_jit = false;

@@ -138,7 +138,7 @@ Each slot with such a card shows its ROM: the file, its PCI IDs, size and kinds;
 | **Choose...** | Put an existing image at this ID. It must be a **sparse** image (Anubus's format; use the Disk Manager's **Convert to Sparse...** for a flat one). |
 | **Create...** | Make a new blank sparse disk of the size above (default name `disks/SCSI_Card_<size>_ID<n>.hda`) at this ID. |
 | **Remove** | Take the disk off this ID. |
-| **Start from it** (G4) | Make this disk the start-up disk (shown as "start-up disk" once chosen). |
+| **Start from it** (G4 (AGP Graphics), Beige G3) | Make this disk the start-up disk (shown as "start-up disk" once chosen). |
 
 The disks are used in place, not read into memory. Profile: `[slots.pci_scsi."<slot>"]`, ID = file.
 
@@ -150,7 +150,7 @@ The disks are used in place, not read into memory. Profile: `[slots.pci_scsi."<s
 
 Disks made with Apple HD SC Setup, with Anubus's **Pack Folder**, or with the Disk Manager's **New Image** carry the older Apple SCSI driver: they load on this card but mount nothing. The card's disks answer as `QUANTUM FIREBALL1080S`, a drive Drive Setup agrees to initialise.
 
-**Starting from it:** on the G4, **Start from it** (or the Drives page's **Start-up disk** list) writes the disk's Open Firmware path into the NVRAM. On the Beige G3 the Mac OS in the ROM picks the start-up disk itself: the card's disk is used when it is the only one with a system, or when the Startup Disk control panel chooses it; the **Start-up disk** list does not offer it there.
+**Starting from it:** on the G4, **Start from it** (or the Drives page's **Start-up disk** list) writes the disk's Open Firmware path into the NVRAM. On the Beige G3 it is put into the PRAM at each power-on, as the Startup Disk control panel in the Mac would write it. The Blue & White G3 and the G4 (PCI Graphics) cannot be told to start from a card's disk here.
 
 **Tested:** Mac OS 9.2.2 on the G4 and the Beige G3: Drive Setup initialises a disk, which then mounts at start-up; Mac OS 9.2.2 installs onto it and starts from it.
 

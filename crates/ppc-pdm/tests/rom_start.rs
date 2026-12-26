@@ -108,7 +108,7 @@ fn chime_and_question_disk(model: Model, rom: &[u8]) {
     assert_eq!(clipped, 0, "{clipped} clipped samples");
     // No start-up disk: the grey desktop and the "?" disk, 640 x 480 for
     // the 13" monitor the board senses.
-    m.run(1_200_000_000);
+    m.run(1_500_000_000);
     let (w, h, _) = screen(&m);
     assert_eq!((w, h), (640, 480));
     let grey = grey_share(&m);
@@ -179,15 +179,22 @@ fn system_7_5_3_starts_to_the_finder() {
         // decrementer, which the nanokernel keeps at `+4` of the block
         // `$5FFFEFD8` points to. Until the 601's decrementer counted
         // nanoseconds the measurement overflowed and the 6100 and 7100
-        // were both kind 55, the 8100 kind 60.
-        let (kind, clock) = match model {
-            Model::Pm6100 => (69, 0..=60_000_000),
-            Model::Pm7100 => (106, 60_000_001..=73_000_000),
-            Model::Pm8100 => (59, 73_000_001..=100_000_000),
+        // were both kind 55, the 8100 kind 60. The bus clock is at `+8`:
+        // the ROM times uncached reads with the HMC's extra wait and
+        // without (0 until the model had that wait).
+        let (kind, mhz) = match model {
+            Model::Pm6100 => (69, 60),
+            Model::Pm7100 => (106, 66),
+            Model::Pm8100 => (59, 80),
         };
         assert_eq!(m.peek_logical(0xCB3), Some(kind), "{model:?}: BoxFlag");
-        let measured = low_long(&m, low_long(&m, 0x5FFF_EFD8) + 4);
-        assert!(clock.contains(&measured), "{model:?}: {measured} Hz");
+        let info = low_long(&m, 0x5FFF_EFD8);
+        let measured = [4, 8].map(|at| low_long(&m, info + at));
+        assert_eq!(
+            measured,
+            [mhz * 1_000_000, mhz * 500_000],
+            "{model:?}: the processor's and the bus's clock"
+        );
         if model == Model::Pm7100 {
             the_finder_beeps(&mut m);
         }
@@ -393,6 +400,8 @@ fn the_6100_finds_its_simms() {
             ran += 250_000_000;
         }
         assert!(m.finder_running(), "{simm_mb} MB: no Finder after {ran}");
+        // (`DSErrCode` holds 40, "Welcome to Macintosh", for a moment more.)
+        m.run(500_000_000);
         let top = (8 + simm_mb as u32) << 20;
         let buf_ptr = low_long(&m, 0x10C);
         assert!(

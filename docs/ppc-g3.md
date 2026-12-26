@@ -372,7 +372,7 @@ Test: `--test mac_os` `mac_os_9_2_2_mounts_a_disk_on_a_pci_scsi_card` (about 25 
 
 ## 2026-12-05: starting from the card; the PCI Rage 128
 
-- **The G3 starts from a disk on the 53C875 card by itself.** With only the card in A1 and a disk with Mac OS 9.2.2 on it (a copy of the "SCSI Test" disk, installed and started on the G4), no CD and no ATA disk, the G3 starts to the Finder from it at 1024x768. Old World Open Firmware's `boot-device` stays `/AAPL,ROM`: it hands the start to the Mac OS ROM in the ROM chips, which picks the start-up disk itself (the Startup Disk control panel's choice in PRAM, else the first disk with a system). So the desktop's start-up disk setting never writes a disk's Open Firmware path on the G3 (that would take the start away from the ROM's Mac OS); since 2026-12-24 it writes the ROM's own record in PRAM instead ("SCSI beside ATA"), for the ATA disk, the CD and MESH's disks. The record for a disk on a card is not known.
+- **The G3 starts from a disk on the 53C875 card by itself.** With only the card in A1 and a disk with Mac OS 9.2.2 on it (a copy of the "SCSI Test" disk, installed and started on the G4), no CD and no ATA disk, the G3 starts to the Finder from it at 1024x768. Old World Open Firmware's `boot-device` stays `/AAPL,ROM`: it hands the start to the Mac OS ROM in the ROM chips, which picks the start-up disk itself (the Startup Disk control panel's choice in PRAM, else the first disk with a system). So the desktop's start-up disk setting never writes a disk's Open Firmware path on the G3 (that would take the start away from the ROM's Mac OS); since 2026-12-24 it writes the ROM's own record in PRAM instead ("SCSI beside ATA"), for the ATA disk, the CD and MESH's disks, and since 2026-12-26 for a disk on a PCI SCSI card (last section).
 - ~~The PCI Rage 128 (B1) is not driven by Mac OS 9.2.2 here.~~ *Corrected 2026-12-07 (next section):* the driver was loaded and matched, but its cold start found no monitor, because the DAC's load comparator was not modelled. With the card's (partial) ROM, from the 9.2.2 CD, the card got 160 register writes (Open Firmware's) and no mode.
 
 ## 2026-12-07: the PCI Rage 128 under Mac OS 9.2.2
@@ -733,7 +733,7 @@ The repeated ATA attach code of the G3, the G4 and the LC 580 is one helper (`bu
 - ROM 79D68D63 never looks at the ATA slave; 78F57389 does.
 - Tests: `ppc-g3` `the_start_up_record_is_put_in_when_the_rom_reads_it`; `mac-desktop` `config::tests`, `validate::tests` and `ui::tests` (`start_up`), and `g3_tests::the_beige_g3_...` with the real ROM.
 
-**Not verified:** why the unmarked volume mounted in the first start (which driver served it). A real Beige G3's choice between an ATA and a SCSI System with cleared PRAM was not looked up. The record for a disk on a PCI SCSI card. Starting from ATA with a Drive Setup data disk (no System) on SCSI was not tried: no such image exists yet. An image made before the fix was not repaired or tried again.
+**Not verified:** why the unmarked volume mounted in the first start (which driver served it). A real Beige G3's choice between an ATA and a SCSI System with cleared PRAM was not looked up. ~~The record for a disk on a PCI SCSI card.~~ (Found 2026-12-26, last section.) Starting from ATA with a Drive Setup data disk (no System) on SCSI was not tried: no such image exists yet. An image made before the fix was not repaired or tried again (`mac-disk-manager mark-driver` adds the mark since 2026-12-26, [storage-and-hfs.md](storage-and-hfs.md)).
 
 ## The crate in several files (2026-12-23)
 
@@ -822,8 +822,43 @@ Every timed wait of Mac OS 9 was 5.4 times long at 10 MHz, on both machines and 
 **How to repeat it.** The runner (`examples/g3`) with `BOARD=yosemite` or `yikes`, `RAM_MB=256`, `PCICARD=J12:rage128-pci:ROM`, `HDCELL=2`, `CDCELL=0`, saving and loading a state between steps; `ACT="cd:image"` changes the disc. At 800x600 the Installer's Continue is at (647, 462) and Agree at (584, 207). Disc 1 takes about 210 billion instructions, disc 2 about 130.
 
 **Not verified:**
-- A kept test of the install: it takes over half an hour on each board. Only the start from an installed disk is tested.
+- A kept test of the whole install: it takes over half an hour on each board. The start from an installed disk is tested, and since 2026-12-26 the Installer up to its first 20,000 blocks written (next section).
 - The app's own window; Ethernet, sound, the Rage 128's 3D and a restart from the Finder under Mac OS X on these boards.
 - A SCSI disk under `AppleMesh` (the data part of its channel program); Mac OS X on the Beige G3.
 - A disk as the slave on the built-in ATA bus: Mac OS X read nothing from it in one try. Not looked into.
 - The 8500's DBDMA pulses (`ppc-tnt`, `scsi.rs` and `sound.rs`) are made the way this machine's were, so a second request within a pulse would be lost there too. No guest is known to run into it.
+
+## Starting from a disk on a PCI SCSI card; the Mac OS X Installer's test (2026-12-26)
+
+**The Beige G3's start-up record for a card's disk.** The four bytes at NVRAM `0x1378` ("The start-up disk's record") name a disk on a PCI SCSI card as `ID<<3, 01, device, 00`: the third byte is the card's PCI device number, `0D` in A1, `0E` in B1, `0F` in C1, and 0 for MESH. It was read back after Mac OS 9.2.2's Startup Disk control panel chose such a disk (`10 01 0D 00` for ID 2 in A1). Open Firmware's `boot-device` has no part in it. Then each record was put in by the runner with Systems on the ATA master, on MESH ID 2 and on the card (53C875, ATTO's ROM) at ID 2:
+
+| Record | Starts from |
+|---|---|
+| none | MESH |
+| `10 01 0D 00`, card in A1 | the card |
+| `10 01 0E 00`, card in B1; `10 01 0F 00`, card in C1 | the card |
+| `10 01 00 00` | MESH |
+| `00 00 20 00` | ATA |
+| another slot's number | MESH |
+
+Both ROMs (79D68D63 and 78F57389) do the same. With only ATA and the card, and a fresh PRAM, the card's disk starts before the ATA one.
+
+- `nvram::startup_record_for_card(slot, id)`; `config::startup_record` uses it for `boot_device = "pci-scsi:SLOT:ID"`, IDs 0 to 6, when the profile has a disk there. The other choices and Automatic are as they were.
+- F12 > Drives lists the card's disks on the Beige G3, and "Start from it" is on its Expansion Slots page. The Blue and White G3 and the G4 (PCI Graphics) ignored such a choice: their list no longer offers it, and the validator says so for a profile that has it.
+- Runner: `CARDDISK="slot:id=image;..."`.
+- Tests: `the_start_up_record_is_put_in_when_the_rom_reads_it` (the bytes); `mac-desktop` `config`, `validate`, `ui`; `g3_tests::the_beige_g3_starts_from_the_disk_the_profile_names` with the real ROM and Systems on ATA, MESH and a card in B1.
+
+**The Mac OS X CD and `boot-device`** (the Yosemite boards). With the CD-ROM drive's full path (`BOOT_MASTER`) as `boot-device`, Open Firmware shows the prohibitory sign for the Mac OS X 10.2 CD; with the alias, `cd:,\\:tbxi` (`yosemite::BOOT_CD`), it starts. Why was not traced. Both start Mac OS 9.2.2's CD. The app's CD-ROM choice, and Automatic without a hard disk, use the alias now, on `g3bw` and `g4yikes`.
+
+**A kept test of the Installer**, `tests/mac_os_x.rs`:
+- `mac_os_x_10_2s_installer_writes_to_the_disk_on_the_blue_and_white_g3`
+- `mac_os_x_10_2s_installer_writes_to_the_disk_on_the_power_mac_g4_pci`
+
+Each starts from disc 1 with a scratch copy of `disks/G4_OSX_10.2_Setup.hda` on the Ultra ATA controller, clicks through the Installer's pages, saves a state on the way and goes on in a new machine, and ends when the Installer has written 20,000 blocks to the disk. About two minutes for the pair, side by side. Each of the three faults of the section above was put back in turn, and both tests failed each time:
+- without the second interrupt edge (`set_pulse`), the Installer stops before its second page;
+- without MESH's register stores, the search of the empty bus shows no time-outs (the test wants one an ID);
+- without the Ultra ATA disks in `ata_buses`, the Installer goes wrong after the restore.
+
+A sparse disk's sectors are in its file and not in a state: the machine that loads one must have the disk attached first, as the app does. Without it the Installer said "There were errors installing the software".
+
+**Not verified:** two PCI SCSI cards at once, or a card other than the 53C875; a card's disk as the start-up disk through the app's own window; the Installer's test past its first 20,000 blocks (the runs of 2026-12-24 went to the end).

@@ -224,6 +224,21 @@ fn cards(m: &mut BeigeG3) {
             println!("pcicard: slot {slot}: {name} (ROM: {with} bytes)");
         }
     }
+    // CARDDISK="slot:id=image;...": sparse disk images on the SCSI cards,
+    // used in place.
+    if let Ok(list) = std::env::var("CARDDISK") {
+        for item in list.split(';') {
+            let (at, path) = item.split_once('=').expect("slot:id=image");
+            let (slot, id) = at.split_once(':').expect("slot:id");
+            let img = mac_core::sparse::SparseImage::open(std::path::Path::new(path))
+                .expect("sparse image");
+            let scsi = m.pci_card(slot).and_then(|c| c.scsi());
+            scsi.expect("a SCSI card").targets.attach_store(
+                id.parse().expect("a SCSI ID"),
+                mac_core::sparse::DiskStore::Sparse(img),
+            );
+        }
+    }
     if let Ok(slot) = std::env::var("USBMOUSE") {
         let ohci = m
             .pci_card(&slot)

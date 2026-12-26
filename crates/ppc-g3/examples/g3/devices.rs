@@ -136,8 +136,16 @@ pub fn ata(m: &BeigeG3) {
 
 /// The ATA drives' traffic, and MESH (`MESHLOG`: its last register accesses
 /// and SCSI commands).
-pub fn mesh(m: &BeigeG3) {
+pub fn mesh(m: &mut BeigeG3) {
     ata(m);
+    for slot in ["A1", "B1", "C1"] {
+        if let Some(s) = m.pci_card(slot).and_then(|c| c.scsi()) {
+            println!(
+                "scsi card {slot}: commands {} blocks read {} written {}",
+                s.commands, s.targets.blocks_read, s.targets.blocks_written
+            );
+        }
+    }
     println!(
         "mesh: commands {} time-outs {:?} scsi commands {:?}",
         m.bus.mesh.commands, m.bus.mesh.timeouts, m.bus.mesh.scsi_commands

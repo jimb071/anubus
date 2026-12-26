@@ -533,6 +533,15 @@ impl BootChoice {
     }
 }
 
+impl Profile {
+    /// True with a SCSI card in PCI slot `slot` and a disk at `id` on it.
+    pub fn has_card_disk(&self, slot: &str, id: u8) -> bool {
+        let disks = self.slots.pci_scsi.get(slot);
+        self.slots.pci.get(slot).map(String::as_str) == Some("scsi-53c875")
+            && disks.is_some_and(|m| m.contains_key(&id.to_string()))
+    }
+}
+
 /// The `boot-device` a profile writes into Open Firmware's NVRAM before the
 /// start, or `None` to leave the NVRAM's. On the G4 every choice but
 /// Automatic is written. The Beige G3's Open Firmware (Old World) hands
@@ -555,7 +564,7 @@ pub fn boot_device_path(p: &Profile) -> Option<String> {
         // Ultra ATA controller (the firmware's `hd` alias is the master
         // there) and the CD-ROM drive is the master on the built-in ATA
         // bus (`cd`).
-        use ppc_g3::yosemite::{BOOT_MASTER as BOOT_CD, BOOT_ULTRA};
+        use ppc_g3::yosemite::{BOOT_CD, BOOT_ULTRA};
         match choice {
             BootChoice::Automatic if p.scsi_hd.is_none() => Some(BOOT_CD.into()),
             BootChoice::Automatic | BootChoice::HardDisk => Some(BOOT_ULTRA.into()),
@@ -579,7 +588,7 @@ pub fn boot_device_path(p: &Profile) -> Option<String> {
 /// not told that way, and for a drive the profile leaves empty (the ROM
 /// would wait for it before it takes another disk).
 pub fn startup_record(p: &Profile) -> Option<[u8; 4]> {
-    use ppc_g3::nvram::{startup_record_for_ata, startup_record_for_scsi};
+    use ppc_g3::nvram::{startup_record_for_ata, startup_record_for_card, startup_record_for_scsi};
     if !p.is_g3_beige() {
         return None;
     }
@@ -589,6 +598,10 @@ pub fn startup_record(p: &Profile) -> Option<[u8; 4]> {
         BootChoice::Scsi(id @ 2..=6) if p.scsi_disk(id).is_some() => {
             Some(startup_record_for_scsi(id))
         }
+        BootChoice::PciScsi {
+            slot,
+            id: id @ 0..=6,
+        } if p.has_card_disk(&slot, id) => startup_record_for_card(&slot, id),
         _ => None,
     }
 }

@@ -4,7 +4,7 @@
 //! The core is machine-agnostic: it talks to physical memory and devices
 //! through [`Bus`]. It is interpreted, one instruction per [`Cpu::step`], with
 //! no pipeline or cache model; the time base and decrementer advance every
-//! `tb_div` instructions. Not modelled: little-endian mode (MSR[LE]),
+//! `tb_div / tb_step` instructions. Not modelled: little-endian mode (MSR[LE]),
 //! the direct-store segments (they fault), the real TLB's size and
 //! replacement (a software translation cache stands in; like a real TLB it
 //! needs `tlbie` after a page table entry is changed), performance monitor and thermal registers (plain
@@ -331,8 +331,16 @@ pub struct Cpu {
     pub spr_misc: Vec<u32>,
     /// The external interrupt line (level), driven by the machine.
     pub ext_irq: bool,
-    /// Instructions per time-base tick.
+    /// Instructions per time-base tick, in units of `1 / tb_step`: with a
+    /// step of 1, a whole number of instructions.
     pub tb_div: u32,
+    /// What each instruction adds towards `tb_div` (1 on most machines):
+    /// a tick every `tb_div / tb_step` instructions on average, for clocks
+    /// that are not a whole number of instructions apart. Between 1 and
+    /// `tb_div`. The machine's, like `tb_div`: not saved, so that a
+    /// machine that uses it sets it again after loading a state.
+    #[serde(skip, default = "one")]
+    pub tb_step: u32,
     pub instructions: u64,
     /// Translations that missed the translation cache (BAT or page table
     /// looked up) and exceptions taken: diagnostics.
@@ -860,6 +868,11 @@ impl ICache {
 /// Entries of the table of pages executed lately (`Cpu::code_tlb`).
 pub(crate) const CODE_TLB: usize = 1024;
 
+/// A processor's `tb_step` until its machine sets one.
+fn one() -> u32 {
+    1
+}
+
 pub(crate) fn empty_code_tlb() -> Box<[[u32; 2]; CODE_TLB]> {
     Box::new([[0; 2]; CODE_TLB])
 }
@@ -934,6 +947,7 @@ impl Cpu {
             spr_misc: vec![0; 1024],
             ext_irq: false,
             tb_div: 16,
+            tb_step: 1,
             instructions: 0,
             tlb_misses: 0,
             exceptions: 0,
@@ -1409,11 +1423,34 @@ impl Cpu {
         }
     }
 
+    /// Time passes without an instruction: `units` of `1 / tb_step`
+    /// instructions (memory that keeps the processor waiting).
+    pub fn stall(&mut self, units: u64) {
+        let div = u64::from(self.tb_div.max(1));
+        let phase = u64::from(self.tb_phase) + units;
+        self.tb_phase = (phase % div) as u32;
+        self.ticks(phase / div);
+    }
+
+    /// `ticks` ticks of the time base and the decrementer.
+    fn ticks(&mut self, ticks: u64) {
+        if ticks == 0 {
+            return;
+        }
+        self.tb = self.tb.wrapping_add(ticks);
+        let step = self.dec_step();
+        if ticks > u64::from(self.dec / step) {
+            self.dec_pending = true;
+        }
+        self.dec = self.dec.wrapping_sub((ticks as u32).wrapping_mul(step));
+    }
+
     #[inline]
     fn tick_time(&mut self) {
-        self.tb_phase += 1;
+        self.tb_phase += self.tb_step;
         if self.tb_phase >= self.tb_div {
-            self.tb_phase = 0;
+            // (A phase left over from a larger divider does not carry.)
+            self.tb_phase = (self.tb_phase - self.tb_div).min(self.tb_step - 1);
             self.tb = self.tb.wrapping_add(1);
             let step = self.dec_step();
             let before = self.dec;

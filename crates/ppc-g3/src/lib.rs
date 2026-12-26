@@ -161,6 +161,10 @@ pub mod yosemite {
     /// the root folder, fails, and finds the system by its own search some
     /// five billion instructions later.
     pub const BOOT_MASTER: &str = "/pci/@d/mac-io/ata-3@20000/disk@0:,\\\\:tbxi";
+    /// The CD-ROM drive (the master there) by the firmware's own alias. With
+    /// [`BOOT_MASTER`], the path the alias stands for, Mac OS 9's CD starts
+    /// but Mac OS X 10.2's stops at a prohibitory sign.
+    pub const BOOT_CD: &str = "cd:,\\\\:tbxi";
     pub const BOOT_SLAVE: &str = "/pci/@d/mac-io/ata-3@20000/disk@1:,\\\\:tbxi";
     /// The master on the Ultra ATA controller's first bus (the firmware's
     /// `hd` alias, where the machine's own hard disk is).

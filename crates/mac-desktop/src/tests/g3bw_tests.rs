@@ -44,14 +44,14 @@ fn the_blue_and_white_g3_profile_is_seeded_and_valid() {
     // Open Firmware starts this machine: the choice is a path, the
     // hard disk on the Ultra ATA controller or the CD-ROM drive, the
     // master on the built-in ATA bus.
-    use ppc_g3::yosemite::{BOOT_MASTER, BOOT_ULTRA};
+    use ppc_g3::yosemite::{BOOT_CD, BOOT_ULTRA};
     let path = |p: &Profile| config::boot_device_path(p);
-    assert_eq!(path(&p).as_deref(), Some(BOOT_MASTER), "no disk: the CD");
+    assert_eq!(path(&p).as_deref(), Some(BOOT_CD), "no disk: the CD");
     let mut q = p.clone();
     q.scsi_hd = Some("disk.hda".into());
     assert_eq!(path(&q).as_deref(), Some(BOOT_ULTRA));
     q.boot_device = "cd".into();
-    assert_eq!(path(&q).as_deref(), Some(BOOT_MASTER));
+    assert_eq!(path(&q).as_deref(), Some(BOOT_CD));
     q.boot_device = "enet:0".into();
     assert_eq!(path(&q).as_deref(), Some("enet:0"));
     // Without a display card the machine has no screen: blocked.
@@ -111,7 +111,7 @@ fn the_blue_and_white_g3_preset_is_seeded_round_trips_and_may_start() {
     assert!(blockers.is_empty(), "{blockers:?}");
     assert_eq!(
         config::boot_device_path(&back).as_deref(),
-        Some(ppc_g3::yosemite::BOOT_MASTER)
+        Some(ppc_g3::yosemite::BOOT_CD)
     );
 }
 
@@ -266,7 +266,7 @@ fn the_power_mac_g4_pci_profile_and_preset_are_seeded_and_valid() {
     );
     assert_eq!(
         config::boot_device_path(&p).as_deref(),
-        Some(ppc_g3::yosemite::BOOT_MASTER),
+        Some(ppc_g3::yosemite::BOOT_CD),
         "no disk: the CD"
     );
     let preset = presets::PRESETS

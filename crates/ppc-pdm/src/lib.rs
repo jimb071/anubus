@@ -153,6 +153,24 @@ pub const HMC_BITS: u32 = 35;
 /// Macintosh) and the model.
 pub const MACHINE_ID: u32 = 0x5FFF_FFFC;
 
+/// Time is counted in parts of a processor cycle: [`INSTRUCTION`] of them
+/// for an instruction, [`CYCLE`] for a cycle. The 601 folds a branch into
+/// the instructions around it, so the ROM's timing loop of eight additions
+/// and a branch takes it eight cycles, not nine; the model has no pipeline
+/// and spreads that over every instruction. The ratio is that of the whole
+/// measurement: 9,218 instructions, for which the ROM's constant allows
+/// 8,214 cycles (1,024 turns of eight and 22 around them).
+const INSTRUCTION: u64 = 4107;
+const CYCLE: u64 = 4609;
+/// `Cpu::tb_step`'s units in one of those parts.
+const CLOCK_UNIT: u32 = 125;
+/// The processor's clock over the bus clock: 30, 33 and 40 MHz buses.
+const BUS_RATIO: u64 = 2;
+/// The HMC's register: while this bit is clear, a read of RAM takes a bus
+/// clock more. The ROM finds the bus clock by timing the same uncached reads
+/// with the bit clear and set (docs/power-mac-pdm.md).
+const HMC_FAST_READ: u32 = 8;
+
 /// Which PDM machine: its model byte in the machine ID register, its
 /// processor clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -174,19 +192,25 @@ impl Model {
         }
     }
 
-    /// Instructions for each tick of the 601's real-time clock
-    /// (7.8125 MHz), rounded up: 8, 9 and 11. The ROM finds the
-    /// processor's clock by timing 1,024 turns of a loop of nine
-    /// instructions with the decrementer, and picks the machine's kind
-    /// (`BoxFlag`) from the answer: up to 60 MHz a 6100/60, up to 73 MHz a
-    /// 7100/66, up to 100 MHz an 8100/80 (the other kinds of each ID are
-    /// the faster and slower boards). An instruction a cycle is slower
-    /// than a 601, which runs that loop in eight cycles a turn; rounded
-    /// down (7, 8 and 10) the 7100 and the 8100 measured 55.7 and 69.6 MHz
-    /// and were taken for other machines. Rounded up they measure 55.7,
-    /// 62.7 and 76.6 MHz, each its own kind (docs/power-mac-pdm.md).
-    pub fn rtc_div(self) -> u32 {
-        (u64::from(self.mhz()) * 1_000_000).div_ceil(ppc_core::RTC_601_HZ) as u32
+    /// What one instruction and one tick of the 601's real-time clock
+    /// (7.8125 MHz) are to each other, for `Cpu::tb_step` and
+    /// `Cpu::tb_div`: 8.62, 9.48 and 11.49 instructions a tick.
+    ///
+    /// The ROM finds the processor's clock by timing 1,024 turns of a loop
+    /// with the decrementer, and picks the machine's kind (`BoxFlag`) from
+    /// the answer. At these rates it measures 60, 66 and 80 MHz
+    /// (docs/power-mac-pdm.md).
+    pub fn time_base(self) -> (u32, u32) {
+        // A tick is MHz / 7.8125 cycles: MHz * 16 / 125.
+        (
+            INSTRUCTION as u32 * CLOCK_UNIT,
+            self.mhz() * 16 * CYCLE as u32,
+        )
+    }
+
+    /// Instructions a second.
+    pub fn instructions_per_second(self) -> u64 {
+        u64::from(self.mhz()) * 1_000_000 * CYCLE / INSTRUCTION
     }
 
     /// Where the model's SIMM banks are: the 7100's and 8100's eight
@@ -208,7 +232,7 @@ impl Model {
         }
     }
 
-    /// The processor's clock in MHz: about as many instructions a second.
+    /// The processor's clock in MHz.
     pub fn mhz(self) -> u32 {
         match self {
             Model::Pm6100 => 60,
@@ -370,6 +394,15 @@ pub struct PdmBus {
     /// value written (or 0).
     #[serde(skip)]
     pub unmapped_log: VecDeque<(Unmapped, u32)>,
+    /// The processor reads RAM past its cache now: address 0 is in one of
+    /// its memory-forced I/O segments, as in the ROM's start-up before the
+    /// nanokernel ([`Pdm::run`] keeps this).
+    #[serde(skip)]
+    uncached: bool,
+    /// Bus clocks the processor waited for RAM since the last
+    /// [`PdmBus::advance`].
+    #[serde(skip)]
+    waited: u64,
     via_accum: u64,
     vbl_accum: u32,
     frame_accum: u32,
@@ -416,6 +449,8 @@ impl PdmBus {
             latch: BTreeMap::new(),
             unmapped: BTreeMap::new(),
             unmapped_log: VecDeque::new(),
+            uncached: false,
+            waited: 0,
             via_accum: 0,
             vbl_accum: 0,
             frame_accum: 0,
@@ -691,10 +726,18 @@ impl PdmBus {
 
     // ---- time ----
 
-    /// Bring the devices up to date after `instructions` instructions.
+    /// True while reads of RAM keep the processor waiting: they go past the
+    /// cache and the HMC has its slower timing.
+    fn slow_reads(&self) -> bool {
+        self.uncached && self.hmc >> HMC_FAST_READ & 1 == 0
+    }
+
+    /// Bring the devices up to date after `instructions` instructions (and
+    /// what the processor waited for RAM meanwhile).
     pub fn advance(&mut self, instructions: u32) {
-        self.via_accum += u64::from(instructions) * VIA_HZ;
-        let per = u64::from(self.model.mhz()) * 1_000_000;
+        let waited = std::mem::take(&mut self.waited) * BUS_RATIO * CYCLE;
+        self.via_accum += (u64::from(instructions) * INSTRUCTION + waited) * VIA_HZ;
+        let per = u64::from(self.model.mhz()) * 1_000_000 * CYCLE;
         let cycles = (self.via_accum / per) as u32;
         self.via_accum %= per;
         if cycles == 0 {
@@ -767,6 +810,10 @@ impl Bus for PdmBus {
     /// the bus's methods answer nothing; nothing was seen to use them);
     /// the other sockets go through the methods.
     fn ram(&mut self) -> Option<&mut [u8]> {
+        // (Slow reads are counted, by the methods.)
+        if self.slow_reads() {
+            return None;
+        }
         let n = self.identity_len();
         Some(&mut self.ram[..n])
     }
@@ -777,6 +824,7 @@ impl Bus for PdmBus {
 
     fn read8(&mut self, pa: u32) -> u8 {
         if let Some(i) = self.ram_index(pa) {
+            self.waited += u64::from(self.slow_reads());
             return self.ram[i];
         }
         if let Some(i) = Self::rom_index(pa) {
@@ -799,6 +847,7 @@ impl Bus for PdmBus {
     fn read32(&mut self, pa: u32) -> u32 {
         if let Some(i) = self.ram_index(pa) {
             if let Some(b) = self.ram.get(i..i + 4) {
+                self.waited += u64::from(self.slow_reads());
                 return u32::from_be_bytes(b.try_into().unwrap());
             }
         }
@@ -837,7 +886,7 @@ impl Pdm {
     /// `model` with `simm_mb` of SIMMs on top of the board's 8 MB.
     pub fn new(model: Model, simm_mb: usize) -> Pdm {
         let mut cpu = Cpu::with_model(CpuModel::Ppc601);
-        cpu.tb_div = model.rtc_div();
+        (cpu.tb_step, cpu.tb_div) = model.time_base();
         let bus = PdmBus::new(model, simm_mb);
         cpu.set_code_memory(bus.identity_len() as u32, ROM_MIRROR, ROM_SIZE as u32);
         Pdm {
@@ -887,10 +936,9 @@ impl Pdm {
         self.bus.sound.awacs.drain(out);
     }
 
-    /// Run a sixtieth of a second of machine time (an instruction a cycle
-    /// at the model's clock).
+    /// Run a sixtieth of a second of machine time.
     pub fn step_frame(&mut self) {
-        self.run(u64::from(self.bus.model.mhz()) * 1_000_000 / 60);
+        self.run(self.bus.model.instructions_per_second() / 60);
     }
 
     /// The ADB mouse moved (counts; positive is right and down).
@@ -990,7 +1038,7 @@ impl Pdm {
         bus.video.monitor = old.video.monitor;
         bus.frames = old.frames;
         let mut cpu = Cpu::with_model(CpuModel::Ppc601);
-        cpu.tb_div = self.cpu.tb_div;
+        (cpu.tb_step, cpu.tb_div) = (self.cpu.tb_step, self.cpu.tb_div);
         cpu.use_jit = self.cpu.use_jit;
         cpu.set_code_memory(bus.identity_len() as u32, ROM_MIRROR, ROM_SIZE as u32);
         self.cpu = cpu;
@@ -1027,6 +1075,9 @@ impl Pdm {
             postcard::from_bytes(body).map_err(|e| format!("the state does not load: {e}"))?;
         cpu.flush_tlb();
         cpu.use_jit = self.cpu.use_jit;
+        // (The step is not saved, and states from before 2026-12-26 have a
+        // whole number of instructions a tick.)
+        (cpu.tb_step, cpu.tb_div) = bus.model.time_base();
         bus.rom = std::mem::take(&mut self.bus.rom);
         bus.targets = std::mem::take(&mut self.bus.targets);
         bus.targets2 = std::mem::take(&mut self.bus.targets2);
@@ -1042,7 +1093,12 @@ impl Pdm {
         let mut left = n;
         while left > 0 {
             let chunk = left.min(256);
+            self.bus.uncached = self.cpu.memory_forced(0);
             self.cpu.run(&mut self.bus, chunk);
+            let cycles = self.bus.waited * BUS_RATIO;
+            if cycles != 0 {
+                self.cpu.stall(cycles * CYCLE * u64::from(CLOCK_UNIT));
+            }
             self.bus.advance(chunk as u32);
             for (at, len) in std::mem::take(&mut self.bus.dma_writes) {
                 self.cpu.invalidate_code(at, len);

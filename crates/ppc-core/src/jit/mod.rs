@@ -493,25 +493,15 @@ impl Cpu {
     fn until_decrementer(&self) -> u64 {
         let div = u64::from(self.tb_div.max(1));
         let ticks = u64::from(self.dec / self.dec_step());
-        div.saturating_sub(u64::from(self.tb_phase)) + ticks * div
+        let units = div.saturating_sub(u64::from(self.tb_phase)) + ticks * div;
+        units.div_ceil(u64::from(self.tb_step.max(1)))
     }
 
     /// Account for `n` instructions run by compiled code: the count, the
     /// time base and the decrementer, as `n` calls of `tick_time` would.
     fn account(&mut self, n: u64) {
         self.instructions += n;
-        let div = u64::from(self.tb_div.max(1));
-        let phase = u64::from(self.tb_phase) + n;
-        let ticks = phase / div;
-        self.tb_phase = (phase % div) as u32;
-        if ticks > 0 {
-            self.tb = self.tb.wrapping_add(ticks);
-            let step = self.dec_step();
-            if ticks > u64::from(self.dec / step) {
-                self.dec_pending = true;
-            }
-            self.dec = self.dec.wrapping_sub((ticks as u32).wrapping_mul(step));
-        }
+        self.stall(n * u64::from(self.tb_step));
     }
 
     /// Execute one instruction for a block, as `step` does after its

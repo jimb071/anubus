@@ -49,6 +49,13 @@ fn the_beige_g3s_start_up_disk_goes_into_its_pram_record() {
     assert_eq!(record(&mut p, "hd"), Some([0, 0, 0x20, 0]));
     assert_eq!(record(&mut p, "cd"), Some([1, 0, 0x20, 0]));
     assert_eq!(record(&mut p, "scsi:5"), Some([0x28, 1, 0, 0]));
+    // A disk on a SCSI card, by the slot's PCI device number.
+    p.slots.pci.insert("B1".into(), "scsi-53c875".into());
+    assert_eq!(record(&mut p, "pci-scsi:B1:3"), None, "no disk there");
+    let disks = [("3".to_string(), "card.hda".to_string())].into();
+    p.slots.pci_scsi.insert("B1".into(), disks);
+    assert_eq!(record(&mut p, "pci-scsi:B1:3"), Some([0x18, 1, 14, 0]));
+    assert_eq!(record(&mut p, "pci-scsi:C1:3"), None, "no card there");
     assert_eq!(boot_device_path(&p), None, "Open Firmware's stays");
     for choice in [
         "",

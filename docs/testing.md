@@ -8,7 +8,7 @@ system software, and how those tests find their files and are run.
 - A fresh clone has no ROMs, disks or CD images (the repository cannot
   ship Apple's files; `.gitignore` keeps `roms/`, `disks/` and the image
   extensions out). On it, `cargo test --workspace` passes in a debug build
-  (1,803 tests on 2026-12-24, 0 failures) and with `--release` / `--profile fast`. Every
+  (1,812 tests on 2026-12-26, 0 failures) and with `--release` / `--profile fast`. Every
   test that needs a missing file passes without checking anything and prints
   one `skipped: missing <file>` line on standard error.
 - With the files present, `sh scripts/fixture-tests.sh` runs the whole
@@ -281,6 +281,7 @@ and skipped without their files (strict mode fails instead):
 
 - the `mac-classic` `boot_*`, `screen_buffer` and `scsi_probe` suites (149 since 2026-12-20, with `boot_lc580`'s `system_7_5_3_starts_the_lc_580_again_with_the_pram_it_left`: two start-ups each from the IIci's System 7.5.3 image and the System 7.5.3 CD with the PRAM the first left);
 - `ppc-g3` `blue_white`, `mac_os`, `mac_os_hd`, `open_firmware` (45 since 2026-12-18) and `install_yosemite` (2 since 2026-12-23: Mac OS 9.2.2 installed from its CD on the Blue and White G3 and on the Power Mac G4 (PCI Graphics), then two starts from the new disk; about five minutes for the pair);
+- `ppc-g3` `mac_os_x` (2, 2026-12-26): `mac_os_x_10_2s_installer_writes_to_the_disk_on_the_blue_and_white_g3` and `mac_os_x_10_2s_installer_writes_to_the_disk_on_the_power_mac_g4_pci`: Mac OS X 10.2's Installer from disc 1 (`disks/Apple Mac OS X 10.2.0 (Build 6C115)/disk1.iso`) to its first 20,000 blocks on a scratch copy of `disks/G4_OSX_10.2_Setup.hda`, a state restored on the way; also the Blue and White's boot ROM and the Rage 128 PCI card's ROM. About two minutes for the pair;
 - `ppc-g4` `anubus`, `big_disk`, `mac_os`, `mac_os_hd`, `mac_os_x`,
   `open_firmware`, `two_gigabytes`, `voodoo` (42);
 - `ppc-tnt` `rom_start` (5 since 2026-12-19, with `system_7_5_3_starts_again_with_the_nvram_it_left`, two start-ups with the NVRAM the first left, kept in a file; the Power Macintosh 8500's ROM `96CD923D`, or

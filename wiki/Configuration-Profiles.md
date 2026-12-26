@@ -163,7 +163,7 @@ Keys at the top level come first; then the tables (`[video]`, `[slots]` and so o
 | `[host_folders]` | table | Host folders turned into disks by SCSI ID: the folder is packed into the disk image at that ID when the Mac starts, and what the Mac changes is copied back. See [Moving Files](Moving-Files). |
 | `scsi_driver` | text | The Apple SCSI driver used to make bare HFS volumes bootable. Default: `disks/apple_scsi_driver.bin`. |
 | `startup_scsi_id` | number | 68k Macs, 6100, 7100, 8100, 8500: the SCSI ID to start from, written into PRAM at every power-on (it wins over the Startup Disk control panel). Left out: the Mac's own choice. |
-| `boot_device` | text | G3 and G4: the start-up disk. Empty: what the Mac left in NVRAM. `"hd"`, `"cd"`, `"scsi:ID"` (the Beige G3's own SCSI bus, 2 to 6), `"pci-scsi:SLOT:ID"`, or an Open Firmware path written as it is. |
+| `boot_device` | text | G3 and G4: the start-up disk. Empty: what the Mac left in NVRAM. `"hd"`, `"cd"`, `"scsi:ID"` (the Beige G3's own SCSI bus, 2 to 6), `"pci-scsi:SLOT:ID"` (a disk on a PCI SCSI card: the Beige G3 and the G4 (AGP Graphics)), or an Open Firmware path written as it is. |
 | `scsi_external` | list of numbers | 8500 and 8100: the SCSI IDs on the external bus, e.g. `[4, 5]`. |
 
 See [Disk Images and Drives](Disk-Images-and-Drives) and [CD-ROMs and Floppies](CD-ROMs-and-Floppies).

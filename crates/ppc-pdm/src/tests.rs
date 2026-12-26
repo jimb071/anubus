@@ -213,8 +213,8 @@ fn amics_pulse_on_via1_ca1_comes_sixty_times_a_second() {
     b.write8(AMIC_BASE + amic::INT_CTRL, cpu_int::MODE_68K);
     // VIA1's CA1 enabled.
     b.write8(AMIC_BASE + (14 << 9), 0x80 | IRQ_CA1);
-    // A second at 80 MHz.
-    for _ in 0..80_000_000 / 4096 {
+    // A second.
+    for _ in 0..Model::Pm8100.instructions_per_second() / 4096 {
         b.advance(4096);
     }
     assert_eq!(b.frames, 59);
@@ -616,4 +616,69 @@ fn the_8100s_second_channel_reads_a_block_from_the_internal_bus() {
     let mut b = PdmBus::new(Model::Pm7100, 0);
     amic_w(&mut b, scsi::DMA2_CTRL, scsi::ctrl::RUN);
     assert_eq!(b.scsi.dma2.stat, 0);
+}
+
+/// A tenth of a second by the instruction count is a tenth by the 601's
+/// real-time clock and by the display on every model (until 2026-12-26 a
+/// tick was a whole number of instructions and the clock 4 to 7% slow),
+/// and a state saved with the old divider goes on at the right rate.
+#[test]
+fn the_clocks_agree_on_every_model() {
+    for model in [Model::Pm6100, Model::Pm7100, Model::Pm8100] {
+        let mut p = Pdm::new(model, 0);
+        // A branch to itself, in ROM.
+        let mut rom = vec![0; ROM_SIZE];
+        rom[0x100..0x104].copy_from_slice(&0x4800_0000u32.to_be_bytes());
+        assert!(p.load_rom(&rom));
+        p.cpu.pc = ROM_BASE + 0x100;
+        p.run(model.instructions_per_second() / 10);
+        let ticks = ppc_core::RTC_601_HZ / 10;
+        assert!(p.cpu.tb.abs_diff(ticks) <= 1, "{model:?}: {}", p.cpu.tb);
+        assert!((5..=7).contains(&p.bus.frames), "{}", p.bus.frames);
+        let rate = (p.cpu.tb_step, p.cpu.tb_div);
+        assert_eq!(rate, model.time_base());
+        p.cpu.tb_div = 8;
+        let state = p.save_state();
+        p.load_state(&state).unwrap();
+        assert_eq!((p.cpu.tb_step, p.cpu.tb_div), rate);
+        p.reset();
+        assert_eq!((p.cpu.tb_step, p.cpu.tb_div), rate);
+    }
+}
+
+/// How the ROM finds the bus clock: uncached reads of RAM (address 0 in a
+/// memory-forced I/O segment) take a bus clock more while the HMC's bit 8
+/// is clear. Reads the cache serves, and those with the bit set, take no
+/// longer than any instruction. The interpreter and compiled code.
+#[test]
+fn uncached_reads_wait_a_bus_clock_with_the_hmcs_slower_timing() {
+    const READS: u64 = 1024;
+    for jit in [false, true] {
+        let time = |forced: bool, fast: bool| {
+            let mut p = Pdm::new(Model::Pm6100, 0);
+            p.cpu.use_jit = jit;
+            // lwz r3,0(0) and a bdnz back to it.
+            let mut rom = vec![0; ROM_SIZE];
+            rom[0x100..0x108].copy_from_slice(&[0x80, 0x60, 0, 0, 0x42, 0, 0xFF, 0xFC]);
+            assert!(p.load_rom(&rom));
+            p.bus.hmc = u64::from(fast) << HMC_FAST_READ;
+            p.cpu.sr[0] = if forced { 0x87F0_0000 } else { 0 };
+            // The ROM's own segment, uncached too (as the start-up has it),
+            // and RAM through BAT 0 when segment 0 is an ordinary one.
+            p.cpu.sr[4] = 0x87F0_0004;
+            (p.cpu.ibat[0], p.cpu.dbat[0]) = ([0, 0x7F], [0, 0x7F]);
+            p.cpu.msr = 0x30;
+            p.cpu.ctr = READS as u32;
+            p.cpu.pc = ROM_BASE + 0x100;
+            p.run(2 * READS);
+            assert_eq!((p.cpu.ctr, p.cpu.pc), (0, ROM_BASE + 0x108), "jit {jit}");
+            p.cpu.tb
+        };
+        let plain = time(true, true);
+        assert_eq!(time(false, false), plain, "jit {jit}: through the cache");
+        // A bus clock is two of the processor's: 2,048 cycles at 60 MHz.
+        let extra = time(true, false) - plain;
+        let ticks = READS * 2 * ppc_core::RTC_601_HZ / 60_000_000;
+        assert!(extra.abs_diff(ticks) <= 1, "jit {jit}: {extra} ticks");
+    }
 }

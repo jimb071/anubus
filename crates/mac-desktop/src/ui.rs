@@ -1720,8 +1720,8 @@ mod tests {
     }
 
     /// On the Beige G3 the Drives page offers the disks on its SCSI bus
-    /// (after Automatic, the hard disk and the CD), and the choice reaches
-    /// the record its ROM reads.
+    /// (after Automatic, the hard disk and the CD) and those on a PCI SCSI
+    /// card, and the choice reaches the record its ROM reads.
     #[test]
     fn the_beige_g3s_start_up_disk_is_chosen_on_the_drives_page() {
         let mut profile = crate::config::model_profile(
@@ -1730,6 +1730,9 @@ mod tests {
         profile.scsi_hd = Some("disks/ata.hda".into());
         profile.set_scsi_disk(2, Some("disks/two.hda".into()));
         profile.set_scsi_disk(5, Some("disks/five.hda".into()));
+        profile.slots.pci.insert("A1".into(), "scsi-53c875".into());
+        let disks = [("0".to_string(), "disks/card.hda".to_string())].into();
+        profile.slots.pci_scsi.insert("A1".into(), disks);
         let size = (900, 760);
         let drives = crate::panel::Panel::select_drives_tab;
         page_shot_draft(&profile, drives, None, Vec::new(), "g3-boot.ppm", size);
@@ -1738,6 +1741,7 @@ mod tests {
             (1, "hd", [0, 0, 0x20, 0]),
             (3, "scsi:2", [0x10, 1, 0, 0]),
             (4, "scsi:5", [0x28, 1, 0, 0]),
+            (5, "pci-scsi:A1:0", [0, 1, 13, 0]),
         ] {
             let open = click_at(combo.0, combo.1);
             page_shot_draft(&profile, drives, None, open.clone(), "g3-boot1.ppm", size);

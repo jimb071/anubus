@@ -1,7 +1,9 @@
 //! Integer arithmetic that needs more than one host instruction, CR logic,
 //! the time base, the special registers held in the `Cpu` and `mtmsr`.
 
-use super::{gpr, Emitter, CR, CTX_BUDGET, DEC_PENDING, EXT_IRQ, MSR, TB, TB_DIV, TB_PHASE, XER};
+use super::{
+    gpr, Emitter, CR, CTX_BUDGET, DEC_PENDING, EXT_IRQ, MSR, TB, TB_DIV, TB_PHASE, TB_STEP, XER,
+};
 use crate::{msr, Cpu};
 use dynasmrt::{dynasm, DynasmApi, DynasmLabelApi};
 use std::mem::offset_of;
@@ -12,7 +14,7 @@ impl Emitter<'_> {
     /// the instructions it has completed are added here: with `m` the
     /// number of this instruction in the run (from 1; the budget less what
     /// is left of it, `rbp`, which already has the whole block taken off),
-    /// the time base is `tb + (tb_phase + m) / tb_div`, since `step` ticks
+    /// the time base is `tb + (tb_phase + m * tb_step) / tb_div`, since `step` ticks
     /// before it executes.
     pub(super) fn time_base(&mut self, k: usize, d: usize, upper: bool) {
         let m = k as i32 + 1 - self.len as i32;
@@ -21,6 +23,8 @@ impl Emitter<'_> {
             ; mov rax, [r14 + CTX_BUDGET]
             ; sub rax, rbp
             ; add rax, m
+            ; mov ecx, [r15 + TB_STEP]
+            ; imul rax, rcx
             ; mov ecx, [r15 + TB_PHASE]
             ; add rax, rcx
             // (A divider of 0 counts as 1, as in `account`.)

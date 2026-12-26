@@ -216,7 +216,7 @@ Hard disks and shared folders. They come in at the next cold reboot.
 **Start-up Disk**
 
 - On 68k Macs, the 6100, 7100, 8100 and 8500: **The Mac's own choice** (whatever the Startup Disk control panel left in PRAM) or a SCSI ID.
-- On the G3 and G4: **Automatic (as the Mac left it)**, **Internal hard disk**, **CD-ROM drive**, a SCSI ID (Beige G3) or a disk on a PCI SCSI card (the others), or an Open Firmware path typed in.
+- On the G3 and G4: **Automatic (as the Mac left it)**, **Internal hard disk**, **CD-ROM drive**, a SCSI ID (Beige G3), a disk on a PCI SCSI card (Beige G3 and G4 (AGP Graphics)), or an Open Firmware path typed in.
 
 **Hard Disks**
 

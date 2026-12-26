@@ -741,10 +741,13 @@ fn an_atapi_drive_reads_a_disc_through_the_bus() {
 /// blank PRAM, and once only when the PRAM is signed.
 #[test]
 fn the_start_up_record_is_put_in_when_the_rom_reads_it() {
-    use crate::nvram::{startup_record_for_ata, startup_record_for_scsi};
+    use crate::nvram::{startup_record_for_ata, startup_record_for_card, startup_record_for_scsi};
     use crate::nvram::{STARTUP_RECORD, XPRAM_SIGNATURE};
     assert_eq!(startup_record_for_ata(1), [1, 0, 0x20, 0]);
     assert_eq!(startup_record_for_scsi(2), [0x10, 1, 0, 0]);
+    assert_eq!(startup_record_for_card("A1", 2), Some([0x10, 1, 0x0D, 0]));
+    assert_eq!(startup_record_for_card("C1", 0), Some([0, 1, 0x0F, 0]));
+    assert_eq!(startup_record_for_card("J12", 2), None);
     let mut b = G3Bus::new(16);
     let at = |i: usize| HEATHROW_BASE + 0x60000 + ((STARTUP_RECORD + i) as u32) * 16;
     let read = |b: &mut G3Bus| [0, 1, 2, 3].map(|i| b.read8(at(i)));

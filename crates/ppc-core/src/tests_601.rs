@@ -291,6 +291,45 @@ fn the_601s_decrementer_counts_nanoseconds() {
     }
 }
 
+/// A divider that is a fraction: 8.64 instructions a tick (the PDM's 601
+/// at 60 MHz) are 100 ticks in 864 instructions, each tick after 8 or 9,
+/// and waiting for memory (`Cpu::stall`) counts in the same units. The
+/// interpreter and compiled code.
+#[test]
+fn the_time_base_can_tick_at_a_fraction_of_an_instruction() {
+    for jit in [false, true] {
+        let mut ram = Ram(vec![0; 1 << 20]);
+        for k in 0..16 {
+            ram.write32(0x1000 + 4 * k, d(14, 5, 5, 1));
+        }
+        ram.write32(0x1040, 0x4BFF_FFC0); // b 0x1000
+        let mut c = Cpu::with_model(CpuModel::Ppc601);
+        c.use_jit = jit;
+        c.pc = 0x1000;
+        (c.tb_div, c.tb_step) = (8640, 1000);
+        c.write_spr(spr::DEC, 128 * 1000);
+        let mut last = 0;
+        for n in 1..=864u64 {
+            c.run(&mut ram, 1);
+            if c.tb > last {
+                assert_eq!(c.tb, last + 1);
+                assert_eq!(n, (c.tb * 864).div_ceil(100), "tick {} jit {jit}", c.tb);
+                last = c.tb;
+            }
+        }
+        assert_eq!(c.tb, 100, "jit {jit}");
+        c.run(&mut ram, 86_400);
+        assert_eq!(c.tb, 10_100, "jit {jit}");
+        assert!(c.dec_pending, "jit {jit}");
+        // Ten ticks and a half of waiting, then the half.
+        c.stall(90_720);
+        assert_eq!(c.tb, 10_110);
+        c.stall(4_320);
+        assert_eq!(c.tb, 10_111);
+        assert_eq!(c.instructions, 864 + 86_400);
+    }
+}
+
 #[test]
 fn a_601_bat_translates_fetches_and_data_with_its_keys() {
     let mut c = Cpu::with_model(CpuModel::Ppc601);

@@ -609,7 +609,7 @@ fn card_disks(ui: &mut egui::Ui, d: &mut Profile, slot: &str, g4: bool, out: &mu
                         id,
                     }
                     .setting();
-                    if cur.is_some() && g4 {
+                    if cur.is_some() && (g4 || d.is_g3_beige()) {
                         if d.boot_device == boot {
                             ui.label(egui::RichText::new("start-up disk").weak());
                         } else {

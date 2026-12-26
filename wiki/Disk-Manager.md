@@ -40,6 +40,7 @@ Or run the built program directly (`mac-disk-manager`, or `mac-disk-manager.exe`
 | `mac-disk-manager LEFT RIGHT` | Opens `LEFT` in the left pane and `RIGHT` in the right pane. Anything after the second path is ignored. |
 | `mac-disk-manager --help` (or `-h`) | Prints the usage and exits. |
 | `mac-disk-manager extract-rom UPDATE [OUT.rom] [--model NAME] [--force]` | Builds a boot ROM from an Apple firmware updater without opening a window. See [Extracting ROMs from Firmware Updates](Extracting-ROMs-from-Firmware-Updates). |
+| `mac-disk-manager mark-driver IMAGE [--check]` | Repairs a SCSI disk image made by an older Anubus so that it mounts beside another start-up disk. See [Command Line](Command-Line). |
 
 You can also **drag files and folders from your computer's file manager onto the window**. A drop goes to the pane under the pointer (or to the active pane if the pointer's position is not known):
 

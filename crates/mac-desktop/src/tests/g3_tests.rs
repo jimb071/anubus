@@ -589,10 +589,12 @@ fn the_beige_g3_mounts_scsi_disks_beside_its_ata_start_up_disk() {
     assert_eq!(id2, 0);
 }
 
-/// With a System on an ATA and on a SCSI disk and blank parameter RAM, the
-/// Beige G3 starts from the one the profile's Start-up disk names; the ROM
-/// alone takes the SCSI one (the test above). Told by which disk the
-/// system is read from (scratch copies; skipped without the files).
+/// With a System on an ATA disk, on a SCSI disk and on a disk on a PCI SCSI
+/// card (at the same ID), and blank parameter RAM, the Beige G3 starts from
+/// the one the profile's Start-up disk names; the ROM alone takes the SCSI
+/// one (the test above). Told by which disk the system is read from
+/// (scratch copies; skipped without the files, and the card left out
+/// without its ROM).
 #[test]
 fn the_beige_g3_starts_from_the_disk_the_profile_names() {
     if cfg!(debug_assertions) {
@@ -617,26 +619,46 @@ fn the_beige_g3_starts_from_the_disk_the_profile_names() {
     };
     p.scsi_hd = Some(copy(&ata, "ata.hda"));
     p.set_scsi_disk(2, Some(copy(&scsi, "scsi2.hda")));
-    for (choice, from_ata) in [("hd", true), ("scsi:2", false)] {
+    let mut choices = vec![("hd", 0), ("scsi:2", 1)];
+    p.slots.pci.insert("B1".into(), "scsi-53c875".into());
+    if config::pci_card_rom(&p, "B1").is_ok() {
+        let disks = [("2".to_string(), copy(&scsi, "card2.hda"))].into();
+        p.slots.pci_scsi.insert("B1".into(), disks);
+        choices.push(("pci-scsi:B1:2", 2));
+    } else {
+        mac_core::fixtures::skip("missing the scsi-53c875 card's expansion ROM");
+        p.slots.pci.remove("B1");
+    }
+    for (choice, disk) in choices {
+        // New copies each time: a volume the last start left mounted would
+        // be checked, which reads as much as starting from it.
+        copy(&ata, "ata.hda");
+        copy(&scsi, "scsi2.hda");
+        if p.slots.pci.contains_key("B1") {
+            copy(&scsi, "card2.hda");
+        }
         p.boot_device = choice.into();
         let (mut mac, _, warn) = build_machine(&p).expect("builds");
         assert!(warn.is_empty(), "{warn:?}");
-        // Blocks read from ATA and commands to SCSI 2, until one of them
-        // is far past what looking at the disk takes.
-        let counts = |mac: &Mac| {
+        // Blocks read from ATA, commands to SCSI 2 and blocks read on the
+        // card, until one of them is far past what looking at the disk
+        // takes.
+        let counts = |mac: &mut Mac| {
             let Mac::G3(g) = mac else {
                 panic!("not the G3");
             };
             let ata = g.g3.bus.ata[0].drives[0].as_ref().expect("the ATA disk");
-            (ata.blocks_read, g.g3.bus.mesh.scsi_commands[2])
+            let (ata, mesh) = (ata.blocks_read, g.g3.bus.mesh.scsi_commands[2]);
+            let card = g.g3.pci_card("B1").and_then(|c| c.scsi());
+            let card = card.map_or(0, |s| s.targets.blocks_read);
+            [ata >= 20_000, mesh >= 1_000, card >= 20_000]
         };
         let mut frames = 0;
-        while counts(&mac).0 < 20_000 && counts(&mac).1 < 1_000 {
+        while counts(&mut mac) == [false; 3] {
             mac.step_frame();
             frames += 1;
             assert!(frames < 6_000, "{choice}: no start-up disk was read");
         }
-        let (blocks, commands) = counts(&mac);
-        assert_eq!(blocks >= 20_000, from_ata, "{choice}: {blocks}, {commands}");
+        assert_eq!(counts(&mut mac), [0, 1, 2].map(|k| k == disk), "{choice}");
     }
 }

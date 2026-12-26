@@ -569,8 +569,8 @@ fn boot_device_issues(p: &Profile, v: &mut Vec<Issue>) {
             if disk.is_none() {
                 push_block(v, format!("{start}: no disk is at that ID."));
             }
-            if p.is_g3_beige() {
-                warn_text(v, format!("{start}: this choice is not passed to the Beige G3, whose ROM starts from a disk on the card when it is the only one with a system (or choose it with the Startup Disk control panel in the Mac)."));
+            if p.is_g3bw() {
+                warn_text(v, format!("{start}: this model ignores the choice."));
             }
         }
         BootChoice::HardDisk if p.scsi_hd.is_none() => {

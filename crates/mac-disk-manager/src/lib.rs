@@ -14,6 +14,7 @@
 pub mod browser;
 pub mod inspect;
 pub mod manager;
+pub mod marktool;
 pub mod pane;
 pub mod romtool;
 pub mod view;

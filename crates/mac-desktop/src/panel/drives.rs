@@ -285,9 +285,9 @@ fn startup_scsi_id(ui: &mut egui::Ui, d: &mut Profile) {
 }
 
 /// The Power Macs' start-up disk on the Drives page (`Profile::boot_device`):
-/// Automatic, the internal disk, the CD, a disk on the Beige G3's SCSI bus
-/// or (on the others) on a PCI SCSI card, or an Open Firmware path, with
-/// what it does on this model.
+/// Automatic, the internal disk, the CD, a disk on the Beige G3's SCSI bus,
+/// one on a PCI SCSI card (the Beige G3 and the G4), or an Open Firmware
+/// path, with what it does on this model.
 fn startup_disk(ui: &mut egui::Ui, d: &mut Profile) {
     use crate::config::BootChoice;
     let cur = BootChoice::parse(&d.boot_device);
@@ -302,8 +302,8 @@ fn startup_disk(ui: &mut egui::Ui, d: &mut Profile) {
         choices.extend(ids.map(BootChoice::Scsi));
     }
     for (slot, disks) in &d.slots.pci_scsi {
-        // (How the Beige G3's ROM names a disk on a card is not known.)
-        if !beige && d.slots.pci.get(slot).map(String::as_str) == Some("scsi-53c875") {
+        if (beige || d.is_g4()) && d.slots.pci.get(slot).map(String::as_str) == Some("scsi-53c875")
+        {
             for id in disks.keys().filter_map(|k| k.parse().ok()) {
                 choices.push(BootChoice::PciScsi {
                     slot: slot.clone(),
@@ -362,7 +362,7 @@ fn startup_disk(ui: &mut egui::Ui, d: &mut Profile) {
     } else if crate::config::startup_record(d).is_some() {
         "Put into the PRAM at each power-on, as the Startup Disk control panel would; a choice made in the Mac lasts until the next power-on.".to_string()
     } else {
-        "The PRAM's choice (the Startup Disk control panel's); with none, the ROM starts from the SCSI disk with the highest ID that has a System, then from the internal hard disk.".to_string()
+        "The PRAM's choice (the Startup Disk control panel's); with none, the ROM starts from the SCSI disk with the highest ID that has a System, then from one on a PCI SCSI card, then from the internal hard disk.".to_string()
     };
     ui.label(egui::RichText::new(note).weak());
 }

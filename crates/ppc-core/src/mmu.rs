@@ -83,6 +83,16 @@ impl Cpu {
         None
     }
 
+    /// True when data accesses to `ea` go through one of the 601's
+    /// memory-forced I/O segments now: to the bus, past the cache.
+    pub fn memory_forced(&self, ea: u32) -> bool {
+        let sr = self.sr[(ea >> 28) as usize];
+        self.model == crate::CpuModel::Ppc601
+            && self.msr & msr::DR != 0
+            && sr & 0x8000_0000 != 0
+            && (sr >> 20) & 0x1FF == 0x7F
+    }
+
     /// The 601's block translation: four BATs for fetches and data alike.
     /// Upper word: BEPI (bits 0-14), WIM (25-27), Ks (28), Ku (29), PP
     /// (30-31); lower word: BRPN (0-14), V (25), the block size mask

@@ -220,6 +220,15 @@ fn main() {
         m.bus.irq_lines,
         long(0x16A)
     );
+    // The clocks the ROM measured, in the nanokernel's block.
+    let info = long(0x5FFF_EFD8);
+    println!(
+        "  measured clock {} Hz, bus {} Hz (block {info:08X})  BoxFlag {:?}  HMC {:09X}",
+        long(info.wrapping_add(4)),
+        long(info.wrapping_add(8)),
+        m.peek_logical(0xCB3),
+        m.bus.hmc
+    );
     if let Some(log) = &c.fault_log {
         println!("exceptions ({}):", log.len());
         for e in log.iter().take(10) {

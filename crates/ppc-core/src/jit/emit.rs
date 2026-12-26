@@ -105,6 +105,7 @@ fn vr(r: usize) -> i32 {
 const TB: i32 = offset_of!(Cpu, tb) as i32;
 const TB_PHASE: i32 = offset_of!(Cpu, tb_phase) as i32;
 const TB_DIV: i32 = offset_of!(Cpu, tb_div) as i32;
+const TB_STEP: i32 = offset_of!(Cpu, tb_step) as i32;
 const TLB: i32 = offset_of!(Cpu, tlb) as i32;
 const CTX_CPU: i32 = offset_of!(Ctx, cpu) as i32;
 const CTX_RAM: i32 = offset_of!(Ctx, ram) as i32;
