@@ -195,10 +195,72 @@ fn system_7_5_3_starts_to_the_finder() {
             [mhz * 1_000_000, mhz * 500_000],
             "{model:?}: the processor's and the bus's clock"
         );
+        a_moving_pointer_is_whole_in_every_frame(&mut m);
         if model == Model::Pm7100 {
             the_finder_beeps(&mut m);
         }
     }
+}
+
+/// The Mac OS erases and redraws a moving pointer just after the vertical
+/// blank, over about a five-hundredth of the frame: the picture after each
+/// [`Pdm::step_frame`] must not be from within that. The first step starts
+/// inside it, where every step used to end for minutes at a time.
+fn a_moving_pointer_is_whole_in_every_frame(m: &mut Pdm) {
+    const W: i32 = 640;
+    for _ in 0..400 {
+        m.step_frame();
+    }
+    // The pointer at rest in two places an odd number of pixels apart, over
+    // the desktop's checkerboard: what is the same in both is the pointer.
+    let mut rest = |x, y| {
+        assert!(m.point_at(x, y, 1200));
+        for _ in 0..20 {
+            m.step_frame();
+        }
+        (m.pointer(), screen(m).2)
+    };
+    let (a, in_a) = rest(200, 200);
+    let (b, in_b) = rest(301, 260);
+    let at = |(x, y): (i32, i32), dx: i32, dy: i32| ((y + dy) * W + x + dx) as usize;
+    let around = || (-16..16).flat_map(|dy| (-16..16).map(move |dx| (dx, dy)));
+    let mut desktop = in_a.clone();
+    for (dx, dy) in around() {
+        desktop[at(a, dx, dy)] = in_b[at(a, dx, dy)];
+    }
+    let pointer: Vec<(i32, i32, u32)> = around()
+        .filter(|&(dx, dy)| {
+            let (i, j) = (at(a, dx, dy), at(b, dx, dy));
+            in_a[i] == in_b[j] && (in_a[i] != desktop[i] || in_b[j] != desktop[j])
+        })
+        .map(|(dx, dy)| (dx, dy, in_a[at(a, dx, dy)]))
+        .collect();
+    assert!((60..200).contains(&pointer.len()), "{}", pointer.len());
+
+    let blank = m.bus.frames;
+    while m.bus.frames == blank {
+        m.run(256);
+    }
+    m.run(m.bus.model.instructions_per_second() / 60 * 55 / 10_000);
+    let mut places = std::collections::BTreeSet::new();
+    for step in 0..60 {
+        let d = if step / 10 % 2 == 0 { 1 } else { -1 };
+        m.mouse_move(5 * d, 2 * d);
+        m.step_frame();
+        let px = screen(m).2;
+        let place = (180..460)
+            .flat_map(|y| (180..600).map(move |x| (x, y)))
+            .find(|&p| pointer.iter().all(|&(dx, dy, v)| px[at(p, dx, dy)] == v));
+        let Some(place) = place else {
+            panic!(
+                "{:?}: a broken pointer in frame {step}, at {:?}",
+                m.bus.model,
+                m.pointer()
+            );
+        };
+        places.insert(place);
+    }
+    assert!(places.len() >= 10, "it moved: {places:?}");
 }
 
 /// Ask the Finder to erase the start-up disk (it refuses with a stop

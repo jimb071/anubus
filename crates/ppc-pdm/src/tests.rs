@@ -682,3 +682,27 @@ fn uncached_reads_wait_a_bus_clock_with_the_hmcs_slower_timing() {
         assert!(extra.abs_diff(ticks) <= 1, "jit {jit}: {extra} ticks");
     }
 }
+
+/// A step ends at the vertical blank, with its interrupt not yet taken,
+/// wherever the machine was in the frame before, and stays there.
+#[test]
+fn a_frame_ends_at_the_vertical_blank() {
+    for model in [Model::Pm6100, Model::Pm7100, Model::Pm8100] {
+        let mut p = Pdm::new(model, 0);
+        // A branch to itself, in ROM, and the display on.
+        let mut rom = vec![0; ROM_SIZE];
+        rom[0x100..0x104].copy_from_slice(&0x4800_0000u32.to_be_bytes());
+        assert!(p.load_rom(&rom));
+        p.cpu.pc = ROM_BASE + 0x100;
+        p.bus.video.mode = 6;
+        p.run(model.instructions_per_second() / 60 * 13 / 10);
+        for frame in 2..14 {
+            p.bus.via2_slot_ifr |= slot_int::VBL;
+            p.step_frame();
+            assert_eq!(p.bus.frames, frame, "{model:?}");
+            assert_eq!(p.bus.via2_slot_ifr & slot_int::VBL, 0, "the blank");
+            // Within the instructions run at a time (under 40 VIA cycles).
+            assert!(p.bus.frame_accum < 40, "{model:?}: {}", p.bus.frame_accum);
+        }
+    }
+}

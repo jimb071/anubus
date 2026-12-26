@@ -325,6 +325,9 @@ pub const PSEUDO_VBL_CYCLES: u32 = 130_235;
 /// One 60 Hz frame of the emulation, in VIA cycles.
 pub const FRAME_CYCLES: u32 = 130_560;
 
+/// Instructions run between two looks at the devices.
+const RUN_CHUNK: u64 = 256;
+
 /// An access to an address nothing answers: (address, size, written?).
 pub type Unmapped = (u32, u8, bool);
 
@@ -936,9 +939,20 @@ impl Pdm {
         self.bus.sound.awacs.drain(out);
     }
 
-    /// Run a sixtieth of a second of machine time.
+    /// Run to the display's next vertical blank: a sixtieth of a second of
+    /// machine time, but for the first call.
+    ///
+    /// The picture read after it is the one the display has just finished
+    /// showing, before the processor takes the blank's interrupt, from
+    /// which the Mac OS erases and redraws a moving pointer. (A count of
+    /// instructions let the end of the step drift against the blank; for
+    /// minutes at a time it fell in that redraw and every frame had half a
+    /// pointer: docs/power-mac-pdm.md.)
     pub fn step_frame(&mut self) {
-        self.run(self.bus.model.instructions_per_second() / 60);
+        let frame = self.bus.frames;
+        while self.bus.frames == frame {
+            self.run(RUN_CHUNK);
+        }
     }
 
     /// The ADB mouse moved (counts; positive is right and down).
@@ -1088,11 +1102,11 @@ impl Pdm {
         Ok(())
     }
 
-    /// Run `n` instructions, the devices kept up every 256.
+    /// Run `n` instructions, the devices kept up every [`RUN_CHUNK`].
     pub fn run(&mut self, n: u64) {
         let mut left = n;
         while left > 0 {
-            let chunk = left.min(256);
+            let chunk = left.min(RUN_CHUNK);
             self.bus.uncached = self.cpu.memory_forced(0);
             self.cpu.run(&mut self.bus, chunk);
             let cycles = self.bus.waited * BUS_RATIO;

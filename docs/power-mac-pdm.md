@@ -320,3 +320,25 @@ The price: 12% more instructions make up an emulated second, so the boards run t
 **Tests.** `ppc-core`: `the_time_base_can_tick_at_a_fraction_of_an_instruction`, and the random-block comparison with fractional steps. `ppc-pdm`: `the_clocks_agree_on_every_model`, `uncached_reads_wait_a_bus_clock_with_the_hmcs_slower_timing`. `rom_start`: `system_7_5_3_starts_to_the_finder` asks for the exact two clocks and `BoxFlag` on each model.
 
 **Not verified:** the 2 to 1 ratio on a real board (general knowledge of these models; the ROM accepts what it measures); what Apple calls the HMC's bits (the meaning of bit 8 is read from the ROM's two timings); the 601's real instruction timing outside the ROM's loop; Gestalt `'pclk'` and `'bclk'` read back in the Mac; the 6100/66, 7100/80 and 8100/100 and 110, which are not modelled.
+
+## 2026-12-26: half a pointer in motion
+
+**Seen** on the 6100 in the app's window: the pointer whole at rest, pieces of it missing while it moved.
+
+**Where.** In the guest's frame buffer, not in the app: `PdmMachine` reports every picture as wholly changed and the renderer gets a finished copy, and the app hands mouse counts to ADB between frames, never within one. System 7.5.3 draws its pointer in software on this board. After the vertical blank's slot interrupt it erases a pointer that has moved and draws it in the new place; the rest of the frame it is whole. Snapshots of 24 moving frames at each phase after the blank (broken ones, steps of 0.05% of a frame):
+
+| | Broken from | to | at the worst |
+|---|---|---|---|
+| 6100 | 0.55% | 0.75% | 24 of 24 |
+| 7100 | 0.50% | 0.65% | 24 of 24 |
+| 8100 | 0.40% | 0.55% | 24 of 24 |
+
+A display does not show this: its beam is in the blank then.
+
+**Why the app hit it.** `step_frame` ran a fixed number of instructions and the picture was read where that ended, with nothing tying it to the blank. Until the exact clocks (previous section) the 6100's and 7100's count was exactly a frame, so every step ended at the blank, before the redraw. The new rate broke that twice: the start-up's slow reads put the end 1.2 to 1.6% of a frame past the blank, and the count, rounded down, loses a part of an instruction each frame, so the end creeps back towards it (0.03% of a frame in 1,000 frames on the 6100 and 7100). By those figures a 6100 reaches the redraw some 27,000 frames after the Finder starts, stays in it for some 6,600 (two minutes or more), and is clean again.
+
+**The fix.** `step_frame` runs to the vertical blank itself (`PdmBus::frames` counts it) and stops before the processor takes its interrupt: the picture is the one the display has just finished, on every frame. A frame is still a sixtieth of a second on average.
+
+**Tests.** `a_frame_ends_at_the_vertical_blank` (no files); `rom_start`'s `system_7_5_3_starts_to_the_finder` moves the pointer on all three models, beginning inside the redraw, and wants it whole in 60 frames. Both fail with the old `step_frame`.
+
+**Not verified:** the app's window by hand; other systems than 7.5.3; whether another machine's step can end in its Mac's redraw (not looked at).
