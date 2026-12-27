@@ -65,6 +65,16 @@ pub trait Bus {
     fn ram(&mut self) -> Option<&mut [u8]> {
         None
     }
+    /// Read-only memory whose reads are plain memory accesses too: its
+    /// physical address, and the bytes `read8` .. `read32` answer there.
+    /// The JIT reads integers from it directly (the 68k emulator in a
+    /// Power Mac's ROM reads the ROM's 68k code as data, some 100,000
+    /// halfwords a frame); without it (the default) those loads go through
+    /// the methods. Memory that answers at several addresses names the one
+    /// used most.
+    fn rom(&self) -> Option<(u32, &[u8])> {
+        None
+    }
     /// Asked when the processor is about to take the external interrupt
     /// [`Cpu::ext_irq`] told it of: whether the interrupt controller still
     /// asserts the line. A machine sets `ext_irq` between runs, and the

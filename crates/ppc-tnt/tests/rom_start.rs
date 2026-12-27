@@ -509,3 +509,32 @@ fn open_firmware_1_0_5_reaches_its_prompt_and_lists_the_board() {
         "{memory}"
     );
 }
+
+/// Mac OS 8.0, 8.5 and 9.0.4 from their CDs, at SCSI ID 3 of the internal
+/// bus, to the Finder at the first start.
+#[test]
+fn later_systems_start_from_their_cds() {
+    let Some(rom) = rom() else { return };
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../disks/Macintosh/System Software/Installation CD");
+    std::thread::scope(|s| {
+        for file in [
+            "Mac_OS_8.0.iso",
+            "Mac_OS_8.5.iso",
+            "Mac_OS_9.0.4_English-International.iso",
+        ] {
+            let (rom, dir) = (&rom, &dir);
+            s.spawn(move || {
+                let Ok(disc) = fixtures::read(dir.join(file)) else {
+                    return;
+                };
+                let mut m = Pm8500::new(64);
+                assert!(m.load_rom(rom));
+                m.bus.internal.attach_cdrom(3, disc);
+                assert!(to_the_finder(&mut m), "{file}: no Finder");
+                assert!(m.bus.internal.cdrom_present(3), "{file}: the disc");
+                assert_eq!(m.bus.ram[0xAF0..0xAF2], [0, 0], "{file}: a system error");
+            });
+        }
+    });
+}

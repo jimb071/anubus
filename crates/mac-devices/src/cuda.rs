@@ -81,6 +81,12 @@ pub struct Cuda {
     /// Seconds since 1904 for the clock commands.
     pub seconds: u32,
     pub pram: Vec<u8>,
+    /// The start-up disk chosen from outside: the four bytes put at PRAM
+    /// `$78` when the Mac first reads them with the extended PRAM signed
+    /// (`NuMc`). On a blank PRAM the ROM first signs it and sets its
+    /// defaults, which would wipe a record already there.
+    #[serde(skip)]
+    pub startup_record: Option<[u8; 4]>,
     /// SPD EEPROM images of the DIMM slots, by I2C address `0xA0 + 2 * n`.
     pub dimms: Vec<Option<Vec<u8>>>,
     /// An I2C request to an address nothing answers at gets an error
@@ -158,6 +164,7 @@ impl Cuda {
             answer: None,
             seconds: 0xB000_0000,
             pram: vec![0; 256],
+            startup_record: None,
             dimms: vec![None; 8],
             i2c_errors: false,
             packets: Vec::new(),
@@ -179,6 +186,19 @@ impl Cuda {
             tick_packets: 0,
             held: Vec::new(),
         }
+    }
+
+    /// PRAM from `at` to its end, as a read command streams it.
+    fn pram_from(&mut self, at: usize) -> &[u8] {
+        const RECORD: usize = crate::rtc::STARTUP_RECORD as usize;
+        // (The LC 580's ROM reads the whole PRAM once it is signed.)
+        if matches!(at, 0 | RECORD) && self.pram[crate::rtc::XPRAM_SIG] == *b"NuMc" {
+            if let Some(r) = self.startup_record.take() {
+                self.pram[RECORD..RECORD + 4].copy_from_slice(&r);
+                self.pram_dirty = true;
+            }
+        }
+        self.pram.get(at..).unwrap_or(&[])
     }
 
     /// The Mac's processor was reset (Cuda's own reset line, the reset
@@ -245,7 +265,10 @@ impl Cuda {
         let pb = via.pb_pins();
         let old = self.pb;
         self.pb = pb;
-        if pb != old && self.trace.len() < 600 {
+        if pb != old {
+            if self.trace.len() >= 600 {
+                self.trace.drain(..300);
+            }
             self.trace.push(format!(
                 "{old:02x}->{pb:02x} {:?} acr={:02x}",
                 self.state, via.acr
@@ -324,12 +347,29 @@ impl Cuda {
                     // A collision: the Mac shifted out the first byte of a
                     // packet of its own. Cuda ignores it and keeps TREQ low;
                     // the Mac sees that, raises TIP and reads Cuda's packet.
-                    self.sr_out = None;
+                    // (The byte is kept for a Mac that does not look.)
+                    self.rx.clear();
+                    self.rx.extend(self.sr_out.take());
                     self.collided = true;
                     self.schedule(None);
+                } else if self.collided && pb & TIP == 0 && (pb ^ old) & TACK != 0 {
+                    // The Mac did not look at TREQ and sends on: its packet
+                    // is taken, and Cuda's own dropped. The PDM Power
+                    // Macs' ROM does so with the first packet of a start
+                    // (`$408065CE`), and when the System has restarted by
+                    // a jump into the ROM (Mac OS 8 and 9 do, to turn
+                    // 32-bit addressing on), the one-second packet of the
+                    // run before is waiting: with no interrupt for the
+                    // second byte the ROM waited for ever.
+                    self.collided = false;
+                    self.reply.clear();
+                    self.treq = false;
+                    self.state = State::FromMac;
+                    self.take_byte();
                 } else if self.collided {
                     if rose(TIP) {
                         self.collided = false;
+                        self.rx.clear();
                         self.schedule(Some(0));
                     }
                     via.pb_in &= !TREQ;
@@ -401,7 +441,8 @@ impl Cuda {
                 self.packets.push((vec![0xFF], self.reply.clone()));
             }
             self.pos = 0;
-            self.sr_out = None;
+            // (A byte the Mac has just written stays: if it drops TIP now
+            // for a packet of its own, that is a collision.)
             self.state = State::ToMac;
             self.treq = true;
             via.pb_in &= !TREQ;
@@ -419,7 +460,6 @@ impl Cuda {
         self.reply = [vec![0, 0x40, cmd], data].concat();
         self.packets.push((vec![0xFF], self.reply.clone()));
         self.pos = 0;
-        self.sr_out = None;
         self.state = State::ToMac;
         self.treq = true;
         via.pb_in &= !TREQ;
@@ -558,7 +598,7 @@ impl Cuda {
             // when it has enough). SET_PRAM: address, then the bytes.
             0x07 => {
                 let a = usize::from(arg(2)) << 8 | usize::from(arg(3));
-                r.extend_from_slice(self.pram.get(a..).unwrap_or(&[]));
+                r.extend_from_slice(self.pram_from(a));
             }
             0x0C => {
                 let a = usize::from(arg(2)) << 8 | usize::from(arg(3));
@@ -577,7 +617,7 @@ impl Cuda {
             0x02 => {
                 let a = usize::from(arg(2)) << 8 | usize::from(arg(3));
                 if (CUDA_PRAM..CUDA_PRAM + 0x100).contains(&a) {
-                    r.extend_from_slice(self.pram.get(a - CUDA_PRAM..).unwrap_or(&[]));
+                    r.extend_from_slice(self.pram_from(a - CUDA_PRAM));
                 }
             }
             0x08 => {
@@ -1107,6 +1147,47 @@ mod tests {
         assert_eq!(exchange(&mut r, &[0, 0x2F]), vec![0, 0, 0x2F, 0x62, 0x02]);
     }
 
+    /// The PDM Power Macs' ROM sends the first packets of a start without
+    /// looking at TREQ. One of Cuda's own that is waiting (the one-second
+    /// packet of the system before a restart), or that comes between the
+    /// Mac's first byte and TIP, gives way: the Mac's packet is taken
+    /// whole and answered.
+    #[test]
+    fn a_mac_that_ignores_a_collision_sends_its_packet_all_the_same() {
+        for waiting in [true, false] {
+            let mut r = Rig::new();
+            r.cuda.hold_keys(&[0x37]);
+            assert_eq!(exchange(&mut r, &[1, 1, 0xFF]), vec![1, 0, 1]);
+            r.tick();
+            r.via.read(10);
+            if waiting {
+                r.tick();
+                assert_eq!(r.pb() & TREQ, 0, "the key packet is waiting");
+            }
+            r.via.write(11, 0x1C);
+            r.send(0x01);
+            if !waiting {
+                r.tick();
+                assert_eq!(r.pb() & TREQ, 0, "the key packet came just now");
+            }
+            r.orb(TACK); // TIP low, whatever TREQ says
+            r.tick();
+            assert!(r.via.ifr & IRQ_SR != 0, "the first byte");
+            r.send(0x01);
+            r.orb(0);
+            r.tick();
+            assert!(r.via.ifr & IRQ_SR != 0, "the second byte ({waiting})");
+            r.send(0x00);
+            r.orb(TACK);
+            r.tick();
+            assert!(r.via.ifr & IRQ_SR != 0, "the third byte");
+            r.orb(TIP | TACK);
+            r.tick();
+            let (sent, _) = r.cuda.packets.last().expect("a packet");
+            assert_eq!(sent, &[1, 1, 0], "the Mac's packet ({waiting})");
+        }
+    }
+
     /// Shift held from power-on: Open Firmware reads the key-down first;
     /// the Mac OS ROM then resets the ADB bus and has to see the key again
     /// (it starts without extensions when Shift is down).
@@ -1214,6 +1295,19 @@ mod tests {
         assert_eq!(&r.cuda.pram[0x10..0x13], &[0xA8, 0x5A, 0xC3]);
         let got = exchange(&mut r, &[1, 0x07, 0x00, 0x0F]);
         assert_eq!(&got[..7], &[1, 0, 0x07, 0x00, 0xA8, 0x5A, 0xC3]);
+        // The start-up disk chosen from outside is there at the first read
+        // of its record after the ROM has signed a blank PRAM and set its
+        // defaults, and only then.
+        r.cuda.startup_record = Some([0x18, 1, 0, 0]);
+        let got = exchange(&mut r, &[1, 0x07, 0x00, 0x78]);
+        assert_eq!(&got[3..7], &[0; 4], "not signed");
+        exchange(&mut r, &[1, 0x0C, 0x00, 0x0C, b'N', b'u', b'M', b'c']);
+        exchange(&mut r, &[1, 0x0C, 0x00, 0x78, 0, 0, 0, 0]);
+        let got = exchange(&mut r, &[1, 0x02, 0x01, 0x78]);
+        assert_eq!(&got[3..7], &[0x18, 1, 0, 0]);
+        exchange(&mut r, &[1, 0x0C, 0x00, 0x78, 8]);
+        let got = exchange(&mut r, &[1, 0x07, 0x00, 0x78]);
+        assert_eq!(&got[3..7], &[8, 1, 0, 0], "the Mac's own choice stays");
         // A write past the end of PRAM is dropped.
         exchange(&mut r, &[1, 0x0C, 0x01, 0x00, 0xFF]);
         assert_eq!(r.cuda.pram.len(), 256);

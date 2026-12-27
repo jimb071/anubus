@@ -93,9 +93,10 @@ For AppleTalk (optional; it reaches nobody over the NAT), **Control Panels > App
 - **Beige G3, Mac OS 9.2.2:** a DHCP lease, a name looked up through the host, Internet Explorer 5 fetching a page from a server on the host computer and connecting to a real web server.
 - **Sawtooth G4, Mac OS 9.2.2:** AppleTalk on Ethernet starting without an error, DHCP at start-up, Internet Explorer 5 fetching a page from a server on the host.
 - **Sawtooth G4, Mac OS X 10.2** (in the app's window): "Built-in Ethernet" took a DHCP lease (`10.0.2.15`, router `10.0.2.2`); `ping google.com` resolved the name; `ping 10.0.2.2` answered; `curl` fetched a web page's headers; StuffIt Expander worked on a downloaded file.
+- **Blue & White G3 and G4 (PCI Graphics):** under Mac OS 9.2.2, DHCP and Internet Explorer 5 fetching a page from a server on the host; under Mac OS X 10.2, DHCP and the Finder's Connect to Server reaching the host.
 - **Quadra 650/800:** the built-in Ethernet sends and receives through the host network (a test of the driver's own calls).
 
-Not yet tested: throughput, multicast filtering, the Blue and White G3 and the Power Mac G4 (PCI Graphics) (Mac OS 9.2.2 on the Blue and White showed an AppleTalk alert in a run without a network).
+Not yet tested: throughput and multicast filtering.
 
 ## LocalTalk between instances
 

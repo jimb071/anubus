@@ -178,6 +178,11 @@ pub(crate) struct Ctx {
     pub(crate) why: u64,
     /// The indirect branch table (`Jit::targets`).
     pub(crate) targets: *const [u64; 2],
+    /// The bus's read-only memory (`Bus::rom`): its bytes, how many, and
+    /// its physical address. No bytes: every load outside RAM is the bus's.
+    pub(crate) rom: *const u8,
+    pub(crate) rom_len: u64,
+    pub(crate) rom_base: u32,
 }
 
 /// Entries of the indirect branch table: `bclr` and `bcctr` look their
@@ -654,7 +659,8 @@ impl Cpu {
         true
     }
 
-    /// A load compiled code makes that is not all in the bus's `ram`:
+    /// A load compiled code makes that is not all in the bus's `ram` (nor,
+    /// for up to four bytes, all in its `rom`, which is read inline):
     /// `size` bytes (1, 2, 4, or the 8 of `lfd` and the 16 of `lvx` as
     /// words in turn) at physical `pa`, as `Cpu::load` reads them after
     /// its translation (compiled code has found the access within one
@@ -715,6 +721,10 @@ impl Cpu {
             Some(r) => (r.as_mut_ptr(), r.len() as u64),
             None => (std::ptr::null_mut(), 0),
         };
+        let (rom_base, rom, rom_len) = match bus.rom() {
+            Some((at, r)) => (at, r.as_ptr(), r.len() as u64),
+            None => (0, std::ptr::null(), 0),
+        };
         let mut ctx = Ctx {
             cpu: self,
             bus: (bus as *mut B).cast::<u8>(),
@@ -730,6 +740,9 @@ impl Cpu {
             gens: self.icache.gens.as_ptr(),
             why: 0,
             targets: std::ptr::null(),
+            rom,
+            rom_len,
+            rom_base,
         };
         if jit.era != self.code_epoch.era {
             // The epochs started again: no stamp means anything.

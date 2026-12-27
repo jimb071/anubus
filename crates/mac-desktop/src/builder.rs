@@ -1175,10 +1175,6 @@ pub(crate) fn build_machine_inner(p: &Profile) -> Result<(Mac, Media, Vec<String
         mac.set_pram(&pram);
     }
     set_host_time_zone(&mut mac);
-    // The start-up disk chosen in the profile, over the guest's choice.
-    if let Some(id) = p.startup_scsi_id.filter(|id| *id <= 6) {
-        mac.set_startup_scsi_id(id);
-    }
     let mut media = Media::default();
     let mut warn = early_warn;
 
@@ -1271,9 +1267,11 @@ pub(crate) fn build_machine_inner(p: &Profile) -> Result<(Mac, Media, Vec<String
         if let Ok(image) = std::fs::read(config::pm8500_nvram_path()) {
             m.load_nvram_image(&image);
         }
-        if let Some(id) = p.startup_scsi_id.filter(|id| *id <= 6) {
-            m.set_startup_scsi_id(id);
-        }
+    }
+    // The start-up disk chosen in the profile, over the guest's choice
+    // (last: the Macs with two buses look where the disk is).
+    if let Some(id) = p.startup_scsi_id.filter(|id| *id <= 6) {
+        mac.set_startup_scsi_id(id);
     }
     Ok((mac, media, warn))
 }

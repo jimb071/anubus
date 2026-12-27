@@ -1349,8 +1349,9 @@ pub struct Profile {
     /// is.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub boot_device: String,
-    /// The 68k Macs' start-up disk: the SCSI ID to start from, put into
-    /// PRAM's `DefaultStartup` record at each power-on as the Startup Disk
+    /// The start-up disk of the Macs that start from SCSI (the 68k Macs,
+    /// the Power Macintosh 6100 to 8500): the ID of the hard disk or CD-ROM
+    /// drive to start from, put into PRAM's start-up record at each power-on as the Startup Disk
     /// control panel would (`Mac::set_startup_scsi_id`). `None` leaves the
     /// guest's own choice, and with none the ROM takes the disk with the
     /// highest ID that has a System.

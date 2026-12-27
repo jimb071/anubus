@@ -45,6 +45,8 @@ That last point matters: **after loading a state, the Mac's hard disks are the c
 
 A state of a machine with large disks or a lot of RAM can be big, since it carries them.
 
+Since 2026-12-26 the states of the Power Macintosh 6100, 7100 and 8100 hold their hard disks too; states of these three made before that no longer load.
+
 ### Sparse disks
 
 A sparse disk image (see [Disk Images and Drives](Disk-Images-and-Drives)) is not copied into the state. It stays the running machine's disk, and goes on being written in place after a load. So a state loaded after the Mac has written to a sparse disk runs on the disk *as it is now*, not as it was when the state was saved. On a busy system disk this can confuse the file system. One trial under Mac OS X 10.2 on the G4 left the volume consistent, but that is not a guarantee: for states you rely on, use a flat disk image, or save the state with nothing writing to the disk.

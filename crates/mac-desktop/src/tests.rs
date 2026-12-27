@@ -61,3 +61,7 @@ mod pm8500_tests;
 mod pdm_tests;
 
 mod mark_driver_tests;
+
+mod scsi_cd_start_tests;
+
+mod state_sweep_tests;

@@ -82,7 +82,7 @@ fn the_128k_and_512k_take_their_own_memory_and_no_hard_disk() {
 }
 
 #[test]
-fn the_start_up_scsi_id_needs_a_68k_mac_and_a_disk_at_that_id() {
+fn the_start_up_scsi_id_needs_a_scsi_mac_and_a_disk_or_disc_at_that_id() {
     let mut p = crate::config::model_profile(crate::config::model_info("iici").unwrap());
     let warnings = |p: &Profile| -> Vec<String> {
         check(p)
@@ -99,7 +99,10 @@ fn the_start_up_scsi_id_needs_a_68k_mac_and_a_disk_at_that_id() {
     p.startup_scsi_id = Some(0);
     assert!(warnings(&p).is_empty(), "{:?}", warnings(&p));
     p.startup_scsi_id = Some(1);
-    assert!(warnings(&p)[0].contains("no hard disk"));
+    assert!(warnings(&p)[0].contains("no hard disk or disc"));
+    // The CD-ROM drive counts with a disc in it.
+    p.set_scsi_cd(1, Some("disks/System.toast".into()));
+    assert!(warnings(&p).is_empty(), "{:?}", warnings(&p));
     p.startup_scsi_id = Some(7);
     assert!(warnings(&p)[0].contains("0 to 6"));
     let mut g4 = crate::config::model_profile(crate::config::model_info("g4sawtooth").unwrap());

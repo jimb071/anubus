@@ -12,6 +12,13 @@
 //!   Ultra ATA controller's or the CD's driver waited for ever;
 //! - a saved state lost the disks on the Ultra ATA controller.
 //!
+//! And the installed system on both: the Setup Assistant to the Finder,
+//! with the film's music, the network, the volume, a saved state, a
+//! restart and Shut Down (`setup_assistant_to_the_finder`). Two faults
+//! those tests found: the Ethernet cell had the Beige G3's chip ID, for
+//! which Mac OS X has no driver on this board, and the G4 could not set
+//! its volume.
+//!
 //! Needs the boot ROM (`G3BW_ROM`, default
 //! `roms/PowerPC/PowerMacG3_BlueWhite_1.1f4.rom`), the Rage 128 card's
 //! expansion ROM in `roms/PowerPC/expansion`, the first install CD
@@ -259,4 +266,246 @@ fn mac_os_x_10_2s_installer_writes_to_the_disk_on_the_blue_and_white_g3() {
 #[test]
 fn mac_os_x_10_2s_installer_writes_to_the_disk_on_the_power_mac_g4_pci() {
     installer_reaches_the_disk(true, "g4pci-osx-installer");
+}
+
+/// Run `million` million instructions, keeping the sound played.
+fn wait(m: &mut BeigeG3, million: u64, pcm: &mut Vec<i16>) {
+    for _ in 0..million.div_ceil(100) {
+        m.run(STEP);
+        m.drain_audio(pcm);
+    }
+}
+
+/// Press and release a key (an ADB code), the Command key held around it
+/// if `command`.
+fn press(m: &mut BeigeG3, command: bool, code: u8) {
+    let mut none = Vec::new();
+    if command {
+        m.key_event(0x37, true);
+        wait(m, 100, &mut none);
+    }
+    m.key_event(code, true);
+    m.run(30_000_000);
+    m.key_event(code, false);
+    wait(m, 200, &mut none);
+    if command {
+        m.key_event(0x37, false);
+        wait(m, 100, &mut none);
+    }
+}
+
+const COMMAND: bool = true;
+const KEY_Q: u8 = 0x0C;
+const KEY_K: u8 = 0x28;
+const KEY_TAB: u8 = 0x30;
+const KEY_RETURN: u8 = 0x24;
+
+fn blue([r, _, b]: [u32; 3]) -> bool {
+    b > r + 60
+}
+
+fn white(p: [u32; 3]) -> bool {
+    p == [0xFF; 3]
+}
+
+/// The Setup Assistant's first page: a white page below its list, the blue
+/// strip on the left, the title's black text.
+fn welcome(px: &[u32]) -> bool {
+    count(px, (200, 420, 784, 540), white) * 100 > 584 * 120 * 99
+        && count(px, (0, 0, 150, 600), blue) * 10 > 150 * 600 * 8
+        && count(px, (200, 25, 400, 75), dark) > 300
+}
+
+/// The Finder at 800 by 600: a light menu bar, the blue desktop at the
+/// right and on the left of its window, the window's white inside.
+fn finder(px: &[u32]) -> bool {
+    let light = |[r, _, b]: [u32; 3]| r > 0xE0 && b > 0xE0;
+    count(px, (300, 5, 301, 6), light) == 1
+        && count(px, (500, 5, 501, 6), light) == 1
+        && count(px, (780, 295, 790, 305), blue) == 100
+        && count(px, (35, 295, 45, 305), blue) == 100
+        && count(px, (395, 295, 405, 305), white) == 100
+}
+
+/// The installed system's Setup Assistant to the Finder, with what the
+/// Installer's test leaves open on these boards: the Assistant's music
+/// through the Screamer, an address from DHCP and a request to a server on
+/// the host over BMac's Ethernet, a state restored at the Finder, a restart
+/// from the Apple menu, and a shut-down that unmounts the disk and powers
+/// the Mac off.
+fn setup_assistant_to_the_finder(g4: bool, scratch: &str) {
+    let Some(f) = files() else { return };
+    let scratch = mac_core::fixtures::ScratchDir::new(scratch);
+    let copy: &Path = &scratch.join("disk.hda");
+    mac_core::fixtures::copy(&f.disk, copy).expect("copy the disk image");
+    let build = || {
+        let mut m = machine(&f, g4);
+        // Fewer instructions a second of the devices' time, as the
+        // Sawtooth's tests have it: the film is that much shorter to run.
+        m.bus.mips = 100;
+        m.bus.attach_cdrom(0, 0, None);
+        let disk = SparseImage::open(copy).expect("a sparse image");
+        m.bus.attach_sparse_disk(ppc_g3::ULTRA_ATA_CELL, 0, disk);
+        let mut nat = mac_devices::slirp::Nat::new();
+        nat.host_only = true;
+        m.nat = Some(nat);
+        m
+    };
+    let mut m = build();
+    assert!(m.set_of_variables(&[("boot-device", ppc_g3::yosemite::BOOT_MASTER)]));
+    let mut pcm = Vec::new();
+    // Past the chime; the Assistant opens with a film and its music.
+    wait(&mut m, 5000, &mut pcm);
+    pcm.clear();
+    let mut steps = 0;
+    while !picture(&mut m).is_some_and(|px| welcome(&px)) {
+        wait(&mut m, 500, &mut pcm);
+        steps += 1;
+        assert!(steps < 160, "no Setup Assistant");
+    }
+    eprintln!(
+        "  welcome after {steps} x 500 million, {} frames heard",
+        pcm.len() / 2
+    );
+    wait(&mut m, 500, &mut pcm);
+    let peak = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+    eprintln!("  the Assistant's sound: peak {peak}");
+    assert!(peak > 5_000, "the film was silent: peak {peak}");
+
+    let page: (i32, i32) = (706, 562); // Continue
+    let click = |m: &mut BeigeG3, at: (i32, i32), then: u64, what: &str| {
+        assert!(m.click_at(at.0, at.1), "{what}: {:?}", m.pointer());
+        wait(m, then, &mut Vec::new());
+        shot(m, what);
+    };
+    click(&mut m, page, 4000, "keyboard");
+    click(&mut m, page, 4000, "registration");
+    m.type_text("Test");
+    wait(&mut m, 300, &mut pcm);
+    click(&mut m, page, 4000, "unfilled");
+    click(&mut m, (549, 107), 1500, "registration-again");
+    press(&mut m, COMMAND, KEY_Q);
+    wait(&mut m, 3000, &mut pcm);
+    click(&mut m, (317, 248), 4000, "account");
+    m.type_text("mac");
+    wait(&mut m, 200, &mut pcm);
+    press(&mut m, false, KEY_TAB);
+    m.type_text("mac");
+    wait(&mut m, 300, &mut pcm);
+    click(&mut m, page, 5000, "after-account");
+    click(&mut m, page, 4000, "date");
+    click(&mut m, page, 4000, "done");
+    click(&mut m, (472, 325), 100, "leaving");
+    wait_for(&mut m, "finder", 300, finder);
+    let stats = m.nat.as_ref().unwrap().stats.clone();
+    assert!(stats.dhcp_acks >= 1, "no address from DHCP: {stats:?}");
+
+    // The volume the driver set is in the codec (on the G4 the driver
+    // found no outputs, and the volume stayed as it was at power-on).
+    let gain = m.bus.screamer.gain();
+    assert!(gain[0] < 32_768, "the volume was never set: {gain:?}");
+
+    // The Finder, saved and on in a new machine with the disk as it is.
+    let state = m.save_state();
+    drop(m);
+    let mut m = build();
+    m.load_state(&state).expect("the state loads");
+    drop(state);
+    assert!(picture(&mut m).is_some_and(|px| finder(&px)));
+
+    // Connect to Server, with a server on the host: it asks for the
+    // address it was given.
+    let stats = m.nat.as_ref().unwrap().stats.clone();
+    assert_eq!(stats.tcp_connections, 0);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
+    let port = listener.local_addr().unwrap().port();
+    listener.set_nonblocking(true).unwrap();
+    press(&mut m, COMMAND, KEY_K);
+    wait(&mut m, 2000, &mut pcm);
+    for c in format!("http://10.0.2.2:{port}/").chars() {
+        m.type_text(&c.to_string());
+        m.run(STEP / 2);
+    }
+    shot(&mut m, "connect");
+    press(&mut m, false, KEY_RETURN);
+    let mut asked = None;
+    for _ in 0..200 {
+        m.run(STEP);
+        if let Ok((s, _)) = listener.accept() {
+            asked = Some(s);
+            break;
+        }
+    }
+    shot(&mut m, "asked");
+    let stats = m.nat.as_ref().unwrap().stats.clone();
+    let mut asked = asked.unwrap_or_else(|| panic!("no connection from the Mac: {stats:?}"));
+    asked.set_nonblocking(true).unwrap();
+    let mut got = Vec::new();
+    for _ in 0..100 {
+        m.run(STEP / 2);
+        let mut buf = [0u8; 2048];
+        if let Ok(n) = std::io::Read::read(&mut asked, &mut buf) {
+            got.extend_from_slice(&buf[..n]);
+        }
+        if got.windows(4).any(|w| w == b"\r\n\r\n") {
+            break;
+        }
+    }
+    let line = String::from_utf8_lossy(&got)
+        .lines()
+        .next()
+        .map(String::from);
+    eprintln!("  the Finder's request: {line:?}; {stats:?}");
+    assert!(
+        line.as_deref().is_some_and(|l| l.contains(" HTTP/1.")),
+        "{line:?}"
+    );
+    // Refused: the Finder shows an alert, Return ends it.
+    let _ = std::io::Write::write_all(
+        &mut asked,
+        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+    );
+    drop((asked, listener));
+    wait(&mut m, 2500, &mut pcm);
+    shot(&mut m, "refused");
+    press(&mut m, false, KEY_RETURN);
+    wait(&mut m, 1000, &mut pcm);
+
+    // Apple menu > Restart..., to the Finder again, then Shut Down....
+    let menu = |m: &mut BeigeG3, y: i32, what: &str| {
+        click(m, (27, 11), 800, "apple-menu");
+        click(m, (70, y), 2000, what);
+        press(m, false, KEY_RETURN);
+    };
+    menu(&mut m, 235, "restart");
+    wait_for(&mut m, "gone", 150, |px| !finder(px));
+    let at = m.bus.frames;
+    wait_for(&mut m, "finder-again", 500, finder);
+    eprintln!(
+        "  the Finder {} frames after the restart",
+        m.bus.frames - at
+    );
+    let gone = m.nat.as_ref().unwrap().stats.dhcp_acks;
+    assert!(gone >= 1, "no address after the restart");
+    menu(&mut m, 254, "shut-down");
+    let mut steps = 0;
+    while !m.powered_off() {
+        m.run(STEP);
+        steps += 1;
+        assert!(steps < 200, "no power-off");
+    }
+    drop(m);
+    let disk = mac_core::hfs_read::open_file(copy).expect("the disk opens");
+    let v = mac_core::hfs_read::Volume::open(&*disk).expect("its volume");
+    assert!(v.info.attributes & 1 << 8 != 0, "not unmounted cleanly");
+}
+
+#[test]
+fn mac_os_x_10_2_sets_up_to_the_finder_on_the_blue_and_white_g3() {
+    setup_assistant_to_the_finder(false, "g3bw-osx-finder");
+}
+
+#[test]
+fn mac_os_x_10_2_sets_up_to_the_finder_on_the_power_mac_g4_pci() {
+    setup_assistant_to_the_finder(true, "g4pci-osx-finder");
 }

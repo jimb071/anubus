@@ -193,13 +193,21 @@ pub mod yosemite {
     /// The `nvramrc` line that names the machine [`G4_MODEL`] in the
     /// device tree (`model`, and the first string of `compatible`), for
     /// the Blue and White G3's firmware running the board as a G4: that
-    /// firmware says `PowerMac1,1` (see `BeigeG3::load_g4_rom`).
+    /// firmware says `PowerMac1,1` (see `BeigeG3::load_g4_rom`). That name
+    /// stays, second in `compatible`: Mac OS X's `AudioDeviceTreeUpdater`
+    /// goes by it to describe the sound outputs (`sound-objects`), which
+    /// this firmware does not and a real G4's must (the updater does not
+    /// list `PowerMac1,2`). Without them the volume could not be set.
     pub const G4_NVRAMRC: &str = concat!(
         "dev / \" PowerMac1,2\" encode-string 2dup \" model\" property",
+        " \" PowerMac1,1\" encode-string encode+",
         " \" MacRISC\" encode-string encode+",
         " \" Power Macintosh\" encode-string encode+",
         " \" compatible\" property device-end"
     );
+    /// How every line of this kind starts, those of earlier versions kept
+    /// in a profile's NVRAM too.
+    pub const G4_NVRAMRC_START: &str = "dev / \" PowerMac1,2\" encode-string";
 }
 /// ADB key codes of Command, Option, O and F: held at power-on they make the
 /// firmware stop in Open Firmware.

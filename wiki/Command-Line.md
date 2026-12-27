@@ -140,7 +140,7 @@ cargo run --release -p mac-disk-manager -- mark-driver disks/MyOldDisk.hda --che
 cargo run --release -p mac-disk-manager -- mark-driver disks/MyOldDisk.hda
 ```
 
-Four bytes of the partition map change and nothing else. The image as it was is kept as `IMAGE.bak` beside it, so there must be room for a second copy; if a `.bak` is already there the command stops, and you move it away first. An image that has the mark, or another maker's driver with its own, is left alone.
+Four bytes of the partition map change and nothing else. The image as it was is kept as `IMAGE.bak` beside it, so there must be room for a second copy; if a `.bak` is already there the command stops, and you move it away first. It also stops at a read-only file; `--check` works on one. An image that has the mark, or another maker's driver with its own, is left alone.
 
 ## Environment variables
 

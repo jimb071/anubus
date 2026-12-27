@@ -1756,6 +1756,34 @@ mod tests {
         }
     }
 
+    /// The Macs that start from SCSI: each ID with a hard disk is offered,
+    /// and the CD-ROM drive's while a disc is in it.
+    #[test]
+    fn the_scsi_macs_start_up_choice_lists_the_disks_and_the_cd() {
+        let size = (900, 760);
+        let drives = crate::panel::Panel::select_drives_tab;
+        for model in ["pm8500", "pm8100", "pm6100", "quadra700", "lc580"] {
+            let mut profile =
+                crate::config::model_profile(crate::config::model_info(model).expect("a model"));
+            profile.scsi_hd = Some("disks/zero.hda".into());
+            profile.scsi_cd.clear();
+            profile.set_scsi_disk(5, Some("disks/five.hda".into()));
+            profile.set_scsi_cd(3, Some("disks/install.iso".into()));
+            page_shot_draft(&profile, drives, None, Vec::new(), "scsi-boot.ppm", size);
+            let combo = widget_at("startup-scsi-id");
+            for (entry, id) in [(1, 0), (2, 3), (3, 5)] {
+                let open = click_at(combo.0, combo.1);
+                page_shot_draft(&profile, drives, None, open.clone(), "scsi-boot1.ppm", size);
+                let at = widget_at(&format!("startup-scsi-id.{entry}"));
+                let mut events = open;
+                events.extend(click_at(at.0, at.1));
+                let (_, _, draft) =
+                    page_shot_draft(&profile, drives, None, events, "scsi-boot2.ppm", size);
+                assert_eq!(draft.unwrap().startup_scsi_id, Some(id), "{model}");
+            }
+        }
+    }
+
     /// The rest of that list: with a disk at every SCSI ID the row can
     /// take (3 is the CD-ROM drive's while a disc is in it) each is offered
     /// under its own ID and gives the ROM's record; the CD does too; and a

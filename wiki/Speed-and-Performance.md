@@ -52,7 +52,7 @@ The page says of it: *A faster clock makes everything the Mac computes and draws
 
 ### The Power Macintosh 6100, 7100, 8100 and 8500
 
-These four are not adjusted to the host either. The 8500 runs on the interpreter at a fixed 120 million instructions a second, without the JIT (see [Supported Machines](Supported-Machines)).
+These four are not adjusted to the host either. The 8500 runs at a fixed 120 million instructions a second.
 
 ### The G3 and G4: the rate follows the host
 
@@ -77,11 +77,11 @@ The JIT (just-in-time compiler) translates the Mac's PowerPC code into the host 
 | | |
 |---|---|
 | Hosts that have it | x86-64 only. On other hosts (Apple Silicon, for example) the Power Macs always run on the interpreter. |
-| Machines that use it | The G3s and G4s. The 8500 runs on the interpreter. |
+| Machines that use it | All the Power Macs: the 6100, 7100, 8100 and 8500, the G3s and the G4s. |
 | Turning it off | Set the environment variable `PPC_NOJIT` (any value) before starting Anubus. There is no switch for it in the F12 window. |
 | What it changes | Speed only. The JIT is checked against the interpreter instruction for instruction, so a Mac should behave the same with either. |
 
-Turn it off only to find out whether a fault belongs to the JIT: if something goes wrong at the same place every time on a G3 or G4, try once with `PPC_NOJIT` set (see [Troubleshooting and FAQ](Troubleshooting-and-FAQ)).
+Turn it off only to find out whether a fault belongs to the JIT: if something goes wrong at the same place every time on a Power Mac, try once with `PPC_NOJIT` set (see [Troubleshooting and FAQ](Troubleshooting-and-FAQ)).
 
 ### The instruction cache
 

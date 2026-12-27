@@ -528,18 +528,16 @@ impl Mac {
         each!(self, m => m.set_pram(pram))
     }
 
-    /// The 68k Macs' start-up disk by SCSI ID (the profile's
-    /// `startup_scsi_id`); the Power Macs choose theirs through Open
-    /// Firmware (`boot_device`), so for them this does nothing.
+    /// The start-up disk by SCSI ID (the profile's `startup_scsi_id`) of
+    /// the 68k Macs and the Power Macintosh 6100 to 8500; the G3 and G4
+    /// have `boot_device`, so for them this does nothing.
     pub fn set_startup_scsi_id(&mut self, id: u8) {
         match self {
             Mac::Compact(m) => m.set_startup_scsi_id(id),
             Mac::Iici(m) => m.set_startup_scsi_id(id),
             Mac::Quadra(m) => m.set_startup_scsi_id(id),
             Mac::Lc580(m) => m.set_startup_scsi_id(id),
-            // The extended PRAM's record, in NVRAM.
             Mac::Tnt(m) => m.set_startup_scsi_id(id),
-            // The extended PRAM's record, in Cuda's PRAM.
             Mac::Pdm(m) => m.set_startup_scsi_id(id),
             Mac::G3(_) | Mac::G4(_) => {}
         }

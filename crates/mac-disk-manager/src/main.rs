@@ -261,6 +261,14 @@ fn command() -> Option<Result<String, String>> {
         .map(|a| a.to_string_lossy().into_owned());
     let name = args.next()?;
     let args: Vec<String> = args.collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        let usage = match name.as_str() {
+            "extract-rom" => romtool::USAGE,
+            "mark-driver" => marktool::USAGE,
+            _ => return None,
+        };
+        return Some(Ok(format!("{usage}\n")));
+    }
     match name.as_str() {
         "extract-rom" => Some(romtool::parse(&args).and_then(|r| romtool::run(&r))),
         "mark-driver" => Some(marktool::parse(&args).and_then(|r| marktool::run(&r))),

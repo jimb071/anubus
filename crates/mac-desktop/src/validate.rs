@@ -502,7 +502,7 @@ fn boot_device_issues(p: &Profile, v: &mut Vec<Issue>) {
     use crate::config::BootChoice;
     if let Some(id) = p.startup_scsi_id {
         let text = if p.is_g3() || p.is_g4() {
-            Some("The start-up SCSI ID is for the 68k Macs; the Power Macs use the start-up disk setting.".to_string())
+            Some("The start-up SCSI ID is for the 68k Macs and the Power Macintosh 6100, 7100, 8100 and 8500; the G3 and G4 use the start-up disk setting.".to_string())
         } else if p.is_mac128k() {
             Some(
                 "The Macintosh 128K and 512K have no SCSI port; they start from a floppy."
@@ -510,9 +510,9 @@ fn boot_device_issues(p: &Profile, v: &mut Vec<Issue>) {
             )
         } else if id > 6 {
             Some(format!("Start-up SCSI ID {id}: the IDs are 0 to 6."))
-        } else if p.scsi_disk(id).is_none() {
+        } else if p.scsi_disk(id).is_none() && !p.scsi_cds().iter().any(|(i, _)| *i == id) {
             Some(format!(
-                "Start-up SCSI ID {id}: no hard disk is at that ID, so the ROM looks for another."
+                "Start-up SCSI ID {id}: no hard disk or disc is at that ID, so the ROM looks for another."
             ))
         } else {
             None

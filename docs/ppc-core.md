@@ -656,3 +656,9 @@ Not modelled: the 601's unified cache and its timing, its HID0 bits beyond keepi
 ## The emitter in several files (2026-12-23)
 
 `jit/emit.rs` (3,156 lines) is now the module root (502 lines: the `Cpu`/`Ctx` offsets, the trampoline, the `Emitter` struct, `block`) with its methods moved, unchanged, into `jit/emit/`: `shared.rs` (sequences many instructions share: `link`, `interpret`, `cr0`, `finish`), `cache.rs` (the register cache), `dispatch.rs` (one instruction: `instruction`, `generic`), `integer.rs`, `memory.rs` (loads, stores, `lwarx`/`stwcx.`, `dcbz`), `float.rs` and `vector.rs`. Where the sections above say `emit.rs`, the function named is now in one of these. Moves only: the methods' bodies and the order they emit in are the same (checked by comparing the old file with the new ones line for line; the emitted bytes were not dumped and compared), and `ppc-core`'s 99 tests pass as before. The crate also lints clean without the `jit` feature now (three items only the JIT uses carry a targeted `allow` for that build).
+
+## Data reads from ROM (2026-12-26)
+
+`Bus::rom()` gives the core the read-only memory a machine declared as code, and an inline load whose address is in it reads it there (`emit/memory.rs`) in place of the call to the bus. Only the machines whose Mac OS runs from ROM gain: the PDM boards about a quarter at the idle Finder (docs/power-mac-pdm.md, last section); the 8500, the G3s and the G4 measured the same, as their Mac OS ROM is copied to RAM or mapped as RAM. Test: `loads_from_rom_stay_in_compiled_code`.
+
+**Every Power Mac was checked for code that runs uncached**, as the PDM's did through the ROM's second address: with the interpreter's `step: not-cached` counter at the idle Finder no other model has any to speak of. The 68k cores have no code cache, so there is nothing of the kind there.

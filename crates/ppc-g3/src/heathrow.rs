@@ -238,7 +238,7 @@ impl G3Bus {
             };
         }
         if (0x11000..0x12000).contains(&off) {
-            let v = self.bmac.read(off - 0x11000);
+            let v = self.bmac_read(off - 0x11000);
             self.pump_bmac();
             return v;
         }

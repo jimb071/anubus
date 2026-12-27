@@ -3,8 +3,8 @@
 //! and the cache instructions.
 
 use super::{
-    gpr, Asm, Emitter, CR, CTX_RAM_LEN, CTX_SLOT, CTX_SLOT_PAGES, CTX_WORDS, RES_ADDR, RES_VALID,
-    TLB_TABLE, XER,
+    gpr, Asm, Emitter, CR, CTX_RAM_LEN, CTX_ROM, CTX_ROM_BASE, CTX_ROM_LEN, CTX_SLOT,
+    CTX_SLOT_PAGES, CTX_WORDS, RES_ADDR, RES_VALID, TLB_TABLE, XER,
 };
 use crate::decode as op;
 use crate::Cpu;
@@ -65,9 +65,11 @@ impl Emitter<'_> {
 
     /// A load that did not end in RAM, its physical address in `rdx` and
     /// its effective address in `esi` (the translation cache had the page
-    /// and the access stays within it): the bus is asked for it
-    /// (`native::load`, the interpreter's load without the interpreter:
-    /// the same reads in the same order), then to `done`. `finish` puts
+    /// and the access stays within it). Up to four bytes that are all in
+    /// the bus's read-only memory (`Bus::rom`) are read from it; else the
+    /// bus is asked (`native::load`, the interpreter's load without the
+    /// interpreter: the same reads in the same order). Then to `done`.
+    /// `finish` puts
     /// the value, which is in `rax` (and, for 16 bytes, its first eight in
     /// `rdx`), where the instruction wants it. `update`: as for
     /// `device_store`.
@@ -79,16 +81,37 @@ impl Emitter<'_> {
         finish: impl FnOnce(&mut Asm),
     ) {
         let load = self.load;
+        let (ask, value) = (self.asm.new_dynamic_label(), self.asm.new_dynamic_label());
         if update.is_some() {
             dynasm!(self.asm ; .arch x64 ; mov [rsp], esi);
         }
+        if size <= 4 {
+            // (An address below the ROM's wraps to an offset past its end.)
+            dynasm!(self.asm
+                ; .arch x64
+                ; mov ecx, edx
+                ; sub ecx, [r14 + CTX_ROM_BASE]
+                ; lea rdi, [rcx + size]
+                ; cmp rdi, [r14 + CTX_ROM_LEN]
+                ; ja =>ask
+                ; mov rdi, [r14 + CTX_ROM]
+            );
+            match size {
+                4 => dynasm!(self.asm ; .arch x64 ; mov eax, [rdi + rcx] ; bswap eax),
+                2 => dynasm!(self.asm ; .arch x64 ; movzx eax, WORD [rdi + rcx] ; rol ax, 8),
+                _ => dynasm!(self.asm ; .arch x64 ; movzx eax, BYTE [rdi + rcx]),
+            }
+            dynasm!(self.asm ; .arch x64 ; jmp =>value);
+        }
         dynasm!(self.asm
             ; .arch x64
+            ; =>ask
             ; mov rdi, r14
             ; mov esi, edx
             ; mov edx, size
             ; mov rax, QWORD load
             ; call rax
+            ; =>value
         );
         finish(self.asm);
         if let Some(a) = update {

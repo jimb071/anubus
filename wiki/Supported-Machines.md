@@ -31,12 +31,12 @@ Anubus emulates thirty-one Macintosh models, from the 1984 Macintosh 128K to the
 | Macintosh Centris 610 (`centris610`) | 68LC040 | `F1ACAD13` (or `F1A6F343`) | 4 to 68 MB | System 7.5.3, Mac OS 8.1 |
 | Macintosh Quadra 610 (`quadra610`) | 68040 | `F1ACAD13` | 4 to 68 MB | System 7.5.3, Mac OS 8.1 |
 | Macintosh LC 580 / Performa 580CD (`lc580`) | 68LC040 | `06684214` | 4, 8, 16, 32 MB | System 7.5.1 (Performa CD), 7.5.3 |
-| Power Macintosh 6100/60 (`pm6100`) | PowerPC 601 | `9FEB69B3` | 8 to 72 MB | System 7.5.3 |
-| Power Macintosh 7100/66 (`pm7100`) | PowerPC 601 | `9FEB69B3` | 16 to 128 MB | System 7.5.3 |
-| Power Macintosh 8100/80 (`pm8100`) | PowerPC 601 | `9FEB69B3` | 16 to 128 MB | System 7.5.3 |
-| Power Macintosh 8500/120 (`pm8500`) | PowerPC 604 | `96CD923D` (or `9630C68B`) | 16 MB to 1 GB | System 7.5.3 |
+| Power Macintosh 6100/60 (`pm6100`) | PowerPC 601 | `9FEB69B3` | 8 to 72 MB | System 7.5.3; Mac OS 8.0, 8.5, 9.0.4 (from CD) |
+| Power Macintosh 7100/66 (`pm7100`) | PowerPC 601 | `9FEB69B3` | 16 to 128 MB | System 7.5.3; Mac OS 8.0, 8.5, 9.0.4 (from CD) |
+| Power Macintosh 8100/80 (`pm8100`) | PowerPC 601 | `9FEB69B3` | 16 to 128 MB | System 7.5.3; Mac OS 8.0, 8.5, 9.0.4 (from CD) |
+| Power Macintosh 8500/120 (`pm8500`) | PowerPC 604 | `96CD923D` (or `9630C68B`) | 16 MB to 1 GB | System 7.5.3; Mac OS 8.0, 8.5, 9.0.4 (from CD) |
 | Power Macintosh G3 (Beige) (`g3beige`) | PowerPC 750 | `79D68D63` (or `78F57389`, `78FDB784`) | 32 to 256 MB | Mac OS 8.5, 8.6, 9.0.4, 9.2.2 |
-| Power Macintosh G3 (Blue & White) (`g3bw`) | PowerPC 750 | Boot ROM 1.1f4, CRC32 `35C1363F` (from the firmware updater) | 64, 128, 256 MB | Mac OS 9.2.2 |
+| Power Macintosh G3 (Blue & White) (`g3bw`) | PowerPC 750 | Boot ROM 1.1f4, CRC32 `35C1363F` (from the firmware updater) | 64, 128, 256 MB | Mac OS 9.2.2, Mac OS X 10.2 |
 | Power Macintosh G4 (PCI Graphics) (`g4yikes`) | PowerPC 7400 | The Blue & White G3's boot ROM 1.1f4 | 64, 128, 256 MB | Mac OS 9.2.2, Mac OS X 10.2 |
 | Power Macintosh G4 (AGP Graphics) (`g4sawtooth`) | PowerPC 7400 | Boot ROM 4.2.8f1, CRC32 `EF98482C` (from the firmware updater) | 64 MB to 2 GB | Mac OS 9.2.2, Mac OS X 10.2 |
 
@@ -330,7 +330,7 @@ The memory offered on the 650/800 class is 8, 12, 16, 20, 24, 32, 40, 48, 56, 72
 | SCSI | One bus (the 53C94), IDs 0 to 6, CD-ROM drive at ID 3 | same | Two buses: the internal Fast SCSI bus (the default) and the external one. Tick **External** beside an ID on the **Drives** page to put that disk on the external bus |
 | Sound | AWACS: the start-up chime and alert sounds | same | same |
 | Accepted systems | System 7.1.2 to Mac OS 9.1 | same | same |
-| Known to start | System 7.5.3 (8, 24, 40 and 72 MB) | System 7.5.3 (16 to 128 MB) | System 7.5.3 from either bus |
+| Known to start | System 7.5.3 (8, 24, 40 and 72 MB); Mac OS 8.0, 8.5 and 9.0.4 from their CDs | System 7.5.3 (16 to 128 MB); the same CDs | System 7.5.3 from either bus; the same CDs |
 
 Not emulated yet: the floppy drive (SWIM3), Ethernet, NuBus cards and the HPV video card. The 6100's one processor-direct slot takes no card. A floppy in a profile is ignored with a warning. Their default configurations start `disks/Startup_7.5.3.hfv`, a bare System 7.5.3 volume that the app wraps with Apple's SCSI driver when the machine is built.
 
@@ -345,14 +345,14 @@ The Mac OS identifies each of the three as itself (Gestalt machine type 75 on th
 | | |
 |---|---|
 | Model id | `pm8500` |
-| Processor | PowerPC 604, 120 MHz. It runs on the interpreter at a fixed 120 MIPS (no JIT) |
+| Processor | PowerPC 604, 120 MHz, at a fixed 120 million instructions a second |
 | ROM | 4 MB, `96CD923D`; `9630C68B` is recognised as a later revision (only `96CD923D` has been run) |
 | RAM | 16, 32, 64, 128, 256, 512 MB or 1 GB (default 64 MB) |
 | Screen | Control video. **Display** page: Monitor (12-inch 512x384, 13-inch 640x480, 17-inch multiple-scan 832x624) and Video RAM (2 or 4 MB). Millions of colours |
 | SCSI | Two buses: internal (MESH) and external (53C94), IDs 0 to 6 each, CD-ROM drive at ID 3. Tick **External** on the **Drives** page to put an ID on the external bus |
 | Sound | AWACS: the start-up chime and alert sounds |
 | Accepted systems | System 7.5.2 to Mac OS 9.1 |
-| Known to start | System 7.5.3, from either bus |
+| Known to start | System 7.5.3, from either bus; Mac OS 8.0, 8.5 and 9.0.4 from their CDs |
 
 Not emulated yet: the floppy drive (SWIM3), Ethernet (MACE), video input. Its Open Firmware (1.0.5) can be reached on the serial port.
 
@@ -392,7 +392,7 @@ Limitations: the second ATA disk (the slave) is only seen with the later ROM, `7
 | Accepted systems | Mac OS 8.5.1 to 9.2.2 |
 | Known to start | Mac OS 9.2.2; Mac OS 9.0.4 from its CD with the Anubus Virtual Display; Mac OS X 10.2 installed from its two CDs (run without a window, not yet by hand in the app) |
 
-Not yet tested in the app: save states, Ethernet, Mac OS 8.5.1 to 9.1, Mac OS X. No FireWire.
+The built-in Ethernet works under Mac OS 9.2.2 and Mac OS X 10.2, through the NAT. Not yet tested: Mac OS 8.5.1 to 9.1 from a hard disk, and Mac OS X by hand in the app. No FireWire.
 
 ### Power Macintosh G4 (PCI Graphics)
 

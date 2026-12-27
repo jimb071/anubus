@@ -35,8 +35,8 @@ fn the_8500_builds_with_disks_on_both_buses() {
     assert!(!bus.internal.has_target(2));
     assert!(bus.external.has_target(2));
     assert_eq!(
-        m.pram()[0x78..0x7C],
-        mac_devices::rtc::startup_record_for_scsi(0)
+        bus.startup_record,
+        Some(mac_devices::rtc::startup_record_for_scsi_bus(0, 0))
     );
     assert_eq!(mac.screen_size(), (640, 480));
     assert!(!mac.has_floppy());

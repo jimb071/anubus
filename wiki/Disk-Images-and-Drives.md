@@ -150,9 +150,9 @@ The app also refuses a start-up disk whose System is outside what the model can 
 
 ## The start-up disk
 
-**68k Macs, the 6100, 7100, 8100 and 8500:** **F12 > Drives > Start-up Disk** lists "The Mac's own choice" and each SCSI ID that has a disk.
+**68k Macs, the 6100, 7100, 8100 and 8500:** **F12 > Drives > Start-up Disk** lists "The Mac's own choice", each SCSI ID that has a disk, and the CD-ROM drive's ID while a disc is in it.
 
-- **The Mac's own choice** uses the parameter RAM's choice (what the Startup Disk control panel set). With none, the ROM starts from the disk with the **highest** SCSI ID that has a System. So with two system disks, the one at the higher ID wins.
+- **The Mac's own choice** uses the parameter RAM's choice (what the Startup Disk control panel set). With none, the ROM starts from the disk with the **highest** SCSI ID that has a System. So with two system disks, the one at the higher ID wins. The 6100, 7100, 8100 and 8500 start from ID 0 instead when nothing was chosen.
 - **SCSI ID n** is written into parameter RAM at each power-on, as the Startup Disk control panel would. A different choice made in the Mac lasts until the next power-on.
 - Profile key: `startup_scsi_id`.
 

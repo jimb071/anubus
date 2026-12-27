@@ -231,7 +231,7 @@ fn a_state_round_trips_and_needs_the_same_rom() {
     p.bus.write8(HMC_BASE, 1);
     p.cpu.gpr[3] = 42;
     let state = p.save_state();
-    assert!(state.starts_with(b"PDM601C"));
+    assert!(state.starts_with(b"PDM601D"));
     let mut q = Pdm::new(Model::Pm7100, 8);
     assert!(q.load_rom(&rom));
     q.load_state(&state).unwrap();
@@ -244,6 +244,24 @@ fn a_state_round_trips_and_needs_the_same_rom() {
         .load_state(&state)
         .unwrap_err()
         .contains("different ROM"));
+}
+
+/// The disks are in the state, on both buses: what the Mac wrote after it
+/// was saved is gone again with the RAM that knew of it. (Until 2026-12-26
+/// the machine kept its disks as they were, and the Mac OS met a volume
+/// newer than its own idea of it: error -127.)
+#[test]
+fn a_state_brings_back_the_disks_as_they_were() {
+    let mut p = Pdm::new(Model::Pm8100, 8);
+    let disk = |b: u8| vec![b; 512 * 64];
+    p.bus.targets.attach_disk(1, disk(0x11));
+    p.bus.targets2.attach_disk(0, disk(0x22));
+    let state = p.save_state();
+    p.bus.targets.attach_disk(1, disk(0x33));
+    p.bus.targets2.attach_disk(0, disk(0x44));
+    p.load_state(&state).expect("loads");
+    assert!(p.bus.targets.disk_at(1) == Some(&disk(0x11)[..]));
+    assert!(p.bus.targets2.disk_at(0) == Some(&disk(0x22)[..]));
 }
 
 /// An AMIC register.

@@ -129,6 +129,9 @@ const WHY_STAMP: i32 = 3;
 const WHY_GEN: i32 = 4;
 const WHY_INDIRECT: i32 = 6;
 const WHY_INTERP: i32 = 7;
+const CTX_ROM: i32 = offset_of!(Ctx, rom) as i32;
+const CTX_ROM_LEN: i32 = offset_of!(Ctx, rom_len) as i32;
+const CTX_ROM_BASE: i32 = offset_of!(Ctx, rom_base) as i32;
 const CTX_TARGETS: i32 = offset_of!(Ctx, targets) as i32;
 
 /// Bytes of one translation cache table (`Cpu::tlb[kind]`).

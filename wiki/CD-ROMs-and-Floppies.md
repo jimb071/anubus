@@ -134,11 +134,12 @@ What has been tried, by machine:
 | LC 580 / Performa 580CD | Its Performa CD | Starts to its Finder; a disc put in at the question mark starts the machine. |
 | Power Macintosh G3 (Beige) | Mac OS 8.5, 9.0.4 and 9.2.2 CDs | Start to the Finder. |
 | Power Macintosh G4 (AGP Graphics) | Mac OS 9.2.2 CD; Mac OS X 10.2 install CD | 9.2.2 starts to the Finder; the 10.2 CD starts its Installer. |
-| Power Macintosh 6100, 7100, 8100, 8500 | The System 7.5.3 CD starts all four to the Finder (see [Tested Software](Tested-Software)). | Other discs are not yet tested. |
+| Power Macintosh 6100, 7100, 8100, 8500 | The System 7.5.3, Mac OS 8.0, 8.5 and 9.0.4 CDs start all four to the Finder (see [Tested Software](Tested-Software)). | The Mac OS 9.2.2 CD refuses the 8500, as it does a real one. |
 
 How the Mac chooses the CD:
 
-- **68k Macs:** with no other start-up disk (no hard disk with a System), the ROM starts from the CD. With a bootable hard disk present, the ROM prefers it; remove that disk for the session, or put the disc in while the Mac shows the question mark.
+- **68k Macs:** with no other start-up disk (no hard disk with a System), the ROM starts from the CD. With a bootable hard disk present, set **F12 > Drives > Start-up Disk** to the CD-ROM drive's SCSI ID (**SCSI ID 3 (CD-ROM)**), and back afterwards. The 6100, 7100, 8100 and 8500 have the same choice.
+- **6100, 7100 and 8100 with a Mac OS 8 or 9 CD:** the first start on a new configuration ends at the question mark, with the disc ejected: the System has just turned 32-bit addressing on. Mount the disc again and reboot (**F12 > Reboot**): it starts.
 - **G4:** set **F12 > Drives > Start-up Disk** to **CD-ROM drive**, and back to **Automatic** or **Internal hard disk** after an install.
 - **Beige G3:** the Mac OS in the ROM chooses; with no hard disk carrying a system, it starts from the CD.
 

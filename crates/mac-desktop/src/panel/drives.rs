@@ -142,7 +142,7 @@ pub(super) fn drives_page(ui: &mut egui::Ui, d: &mut Profile, out: &mut Vec<Stri
                                 // under a SCSI ID, which a disk cannot share.)
                                 "(the CD-ROM drive's disc is kept under this ID)"
                             } else {
-                                "(a CD-ROM drive, below)"
+                                "(a CD-ROM drive: see Removable Media)"
                             },
                         );
                         continue;
@@ -251,10 +251,14 @@ fn lc580_ata_disk(ui: &mut egui::Ui, d: &mut Profile, out: &mut Vec<String>, fie
     );
 }
 
-/// The 68k Macs' start-up disk by SCSI ID (`Profile::startup_scsi_id`).
+/// The start-up disk by SCSI ID of the Macs that start from SCSI, the 68k
+/// Macs and the Power Macintosh 6100 to 8500 (`Profile::startup_scsi_id`):
+/// each ID with a hard disk or a CD-ROM drive.
 fn startup_scsi_id(ui: &mut egui::Ui, d: &mut Profile) {
+    let cds: Vec<u8> = d.scsi_cds().into_iter().map(|(id, _)| id).collect();
     let label = |id: Option<u8>| match id {
         None => "The Mac's own choice".to_string(),
+        Some(id) if cds.contains(&id) => format!("SCSI ID {id} (CD-ROM)"),
         Some(id) => format!("SCSI ID {id}"),
     };
     let mut chosen = d.startup_scsi_id;
@@ -264,8 +268,9 @@ fn startup_scsi_id(ui: &mut egui::Ui, d: &mut Profile) {
             .selected_text(label(d.startup_scsi_id))
             .width(200.0)
             .show_ui(ui, |ui| {
-                let ids = (0..=6u8)
-                    .filter(|id| d.scsi_disk(*id).is_some() || d.startup_scsi_id == Some(*id));
+                let ids = (0..=6u8).filter(|id| {
+                    d.scsi_disk(*id).is_some() || cds.contains(id) || d.startup_scsi_id == Some(*id)
+                });
                 for (i, c) in std::iter::once(None).chain(ids.map(Some)).enumerate() {
                     let r = ui.selectable_label(c == d.startup_scsi_id, label(c));
                     if r.clicked() {
@@ -279,6 +284,8 @@ fn startup_scsi_id(ui: &mut egui::Ui, d: &mut Profile) {
     d.startup_scsi_id = chosen;
     let note = match d.startup_scsi_id {
         Some(id) => format!("Put into the PRAM at each power-on, as the Startup Disk control panel would choose SCSI ID {id}; a choice made in the Mac lasts until the next power-on."),
+        // (Seen with a System at 0 and 1 on a PRAM the ROM has just set up.)
+        None if d.is_pm8500() || d.is_pdm() => "The PRAM's choice (the Startup Disk control panel's); with none, the ROM starts from the disk at SCSI ID 0, or without one there from another that has a System.".to_string(),
         None => "The PRAM's choice (the Startup Disk control panel's); with none, the ROM starts from the disk with the highest SCSI ID that has a System.".to_string(),
     };
     ui.label(egui::RichText::new(note).weak());

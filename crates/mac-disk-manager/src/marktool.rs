@@ -146,6 +146,17 @@ pub fn run(r: &Request) -> Result<String, String> {
             ));
         }
     }
+    // A copy of a read-only file is read-only too on some systems, and on
+    // the others the mark would get round the protection.
+    let read_only = std::fs::metadata(&r.image)
+        .map_err(|e| at(&e))?
+        .permissions()
+        .readonly();
+    if read_only {
+        return Err(at(
+            &"the file is read-only; allow writing to it first, or mark a copy",
+        ));
+    }
     let written = write_copy(&r.image, &tmp, container, &missing).and_then(|()| {
         if FileStamp::of(&r.image).ok() == Some(stamp) {
             Ok(())
@@ -298,6 +309,29 @@ mod tests {
             disk.read(at as u64, 4).as_deref(),
             Some(&DRIVER_MARK.to_be_bytes()[..])
         );
+    }
+
+    #[test]
+    fn a_read_only_disk_can_be_checked_but_not_marked() {
+        let dir = ScratchDir::new("mark-driver-read-only");
+        let (old, _) = old_disk();
+        let path = dir.join("old.hda");
+        std::fs::write(&path, &old).expect("write");
+        let set = |on: bool| {
+            let mut p = std::fs::metadata(&path).expect("there").permissions();
+            p.set_readonly(on);
+            std::fs::set_permissions(&path, p).expect("set");
+        };
+        set(true);
+        let checked = run(&ask(&path, true));
+        let marked = run(&ask(&path, false));
+        set(false);
+        assert!(checked.expect("checked").contains("not marked"));
+        assert!(marked.unwrap_err().contains("read-only"));
+        assert!(std::fs::read(&path).expect("read") == old);
+        for left in ["tmp", "bak"] {
+            assert!(!sibling(&path, left).exists(), "a .{left} was left");
+        }
     }
 
     #[test]

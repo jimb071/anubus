@@ -11,12 +11,14 @@
 //! `GRAN68` their granularity), `DUMPVA=addr:len` (hex: logical memory at the end, as
 //! data), `DISK=0=a.hda,...` (SCSI disks, read into
 //! memory; `INTDISK` the same on the 8100's internal bus), `SCSI_DRIVER=driver.bin` (wraps bare HFS volumes given to `DISK`
-//! in a partition map with that driver), `SCSILOG=n` (the first n accesses to the
+//! in a partition map with that driver), `CDROM=3=disc.iso` (a CD-ROM
+//! drive; on the 8100's internal bus), `SCSILOG=n` (the first n accesses to the
 //! 53C94 and its DMA channel), `SCSIWHO=m` (m million more instructions one at
 //! a time, printing the 68k PC at writes to the 53C94's configuration and
 //! destination ID), `WATCH68=from-to` (hex; single-step `WATCHN` million more
 //! instructions and print the first times the 68k PC is in the range),
-//! `PRAM=1` (Cuda's PRAM at the end), `SCREEN=file.ppm`, `AUDIO=file.wav` (what
+//! `PRAM=1` (Cuda's PRAM at the end), `CUDA=1` (resets, and Cuda's last
+//! packets and port B changes), `SCREEN=file.ppm`, `AUDIO=file.wav` (what
 //! the codec played, 44,100 Hz stereo), `NOJIT=1`.
 
 use ppc_pdm::{Model, Pdm};
@@ -53,6 +55,16 @@ fn main() {
     let driver = std::env::var("SCSI_DRIVER")
         .ok()
         .map(|p| std::fs::read(p).expect("SCSI driver"));
+    if let Ok(v) = std::env::var("CDROM") {
+        // `id=image`: a CD-ROM drive with a disc.
+        let (id, path) = v.split_once('=').expect("id=image");
+        let image = std::fs::read(path).expect("disc image");
+        let bus = match model {
+            Model::Pm8100 => &mut m.bus.targets2,
+            _ => &mut m.bus.targets,
+        };
+        bus.attach_cdrom(id.parse().unwrap(), image);
+    }
     for (var, internal) in [("DISK", false), ("INTDISK", true)] {
         // `id=image[,id=image...]`, read into memory (the file is not
         // written).
@@ -305,6 +317,16 @@ fn main() {
                 format!("dma+{:X}", off - 0x3_2000)
             };
             println!("  {} {what} {v:02X}", if w { 'W' } else { 'R' });
+        }
+    }
+    if std::env::var_os("CUDA").is_some() {
+        let c = &m.bus.cuda;
+        println!("resets {}, Cuda {}", m.resets, c.debug());
+        for (q, a) in c.packets.iter().rev().take(12).rev() {
+            println!("  {q:02X?} -> {a:02X?}");
+        }
+        for t in c.trace.iter().rev().take(40).rev() {
+            println!("  {t}");
         }
     }
     if std::env::var_os("PRAM").is_some() {

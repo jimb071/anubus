@@ -36,6 +36,15 @@ impl G3Bus {
         }
     }
 
+    /// Read a register of the BMAC cell.
+    pub(crate) fn bmac_read(&mut self, off: u32) -> u32 {
+        // The board says which chip the cell is in.
+        if off & 0xFF0 == crate::bmac::reg::CHIPID && self.board == crate::Board::Yosemite {
+            return crate::bmac::CHIPID_PADDINGTON;
+        }
+        self.bmac.read(off)
+    }
+
     /// The offset in the BMAC cell of a bus address inside it.
     fn bmac_offset(pa: u32) -> Option<u32> {
         let off = pa.checked_sub(HEATHROW_BASE + 0x11000)?;
@@ -184,7 +193,7 @@ impl Bus for G3Bus {
         if let Some(o) = Self::bmac_offset(pa) {
             // A little-endian 16-bit register half (the drivers use
             // lhbrx): one read, so STATUS clears once.
-            let v = self.bmac.read(o);
+            let v = self.bmac_read(o);
             self.pump_bmac();
             return ((v >> (8 * (o & 2))) as u16).swap_bytes();
         }
@@ -250,6 +259,10 @@ impl Bus for G3Bus {
 
     fn ram(&mut self) -> Option<&mut [u8]> {
         Some(&mut self.ram)
+    }
+
+    fn rom(&self) -> Option<(u32, &[u8])> {
+        Some((ROM_BASE, &self.rom))
     }
 
     #[inline]

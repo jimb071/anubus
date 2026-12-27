@@ -171,6 +171,23 @@ fn nvram_is_reached_a_page_at_a_time() {
     assert_eq!(bus.read8(GC_BASE + NVRAM_DATA + 31 * 16), 0x5A);
 }
 
+/// The start-up disk chosen from outside is there at the first read of its
+/// record after the ROM has signed a blank extended PRAM, and only then.
+#[test]
+fn the_start_up_record_is_put_in_when_the_rom_reads_it() {
+    let mut bus = TntBus::new(8);
+    let record = |bus: &mut TntBus| {
+        bus.write16(GC_BASE + NVRAM_PAGE, 0x9B00);
+        [0u32, 1, 2, 3].map(|i| bus.read8(GC_BASE + NVRAM_DATA + (0x18 + i) * 16))
+    };
+    bus.startup_record = Some([0x10, 1, 0, 1]);
+    assert_eq!(record(&mut bus), [0; 4], "not signed");
+    bus.nvram[0x130C..0x1310].copy_from_slice(b"NuMc");
+    assert_eq!(record(&mut bus), [0x10, 1, 0, 1]);
+    bus.write8(GC_BASE + NVRAM_DATA + 0x18 * 16, 8);
+    assert_eq!(record(&mut bus), [8, 1, 0, 1], "the Mac's own choice stays");
+}
+
 #[test]
 fn the_board_identifies_itself() {
     let mut bus = TntBus::new(8);

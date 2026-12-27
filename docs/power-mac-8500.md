@@ -205,3 +205,11 @@ From Install to the last block written: about 17.4 billion instructions (2 minut
 **Test:** `cargo test --release -p ppc-tnt --test install` (`system_7_5_3_installs_from_its_cd_and_the_disk_starts_the_8500`; the ROM, the driver and the CD; about 40 billion instructions, two and a half minutes): the whole of the above, with `blank_hda`'s disk, the install taken as done when no block has moved on the bus for 20 seconds and more than 60,000 were written, System 7.5.3 read from the disk, and two start-ups with a shut-down after each.
 
 **Not verified:** Custom Install and the other installers on the CD (OpenDoc, PowerTalk, QuickDraw GX); an install onto a disk on the external bus, or with less RAM than 64 MB; what the installed System does beyond its first minute at the Finder (no application was opened, the Control Strip and Energy Saver were not used); System 7.5.3 Revision 2 and the 7.5.5 update on top; why the PDM boards mount an unmarked disk; the four other fields the driver reads from the entry's padding (`$8E`, `$93`, `$95`, `$96`: left zero, as on the Mac OS 8.0 CD); the same install in the desktop app's window, where the blank disk would have to be marked by hand.
+
+## 2026-12-26: later systems from CD, the start-up choice
+
+**Mac OS 8.0, 8.5 and 9.0.4 start from their CDs** to the Finder at the first start (`rom_start` `later_systems_start_from_their_cds`). The Mac OS 9.2.2 CD refuses the machine with its own message, as it does a real one.
+
+**The start-up disk.** Whether the ROM honours the extended PRAM's record was open; it does, as the PDM boards' (docs/power-mac-pdm.md, last section): `ID<<3, 01, 00, bus`, bus 0 for MESH and 1 for the 53C94, a hard disk or the CD-ROM drive. The app wrote the 68k Macs' form (never seen to work here) into a fresh NVRAM, which the ROM wiped. `TntBus::startup_record` now puts the record in when the ROM reads `0x1378` with the PRAM signed. With no choice it starts from ID 0. Tests: `the_start_up_record_is_put_in_when_the_rom_reads_it`; `mac-desktop` `scsi_cd_start_tests` (each of two disks, one on each bus; the CD beside a hard disk).
+
+**Save states:** `mac-desktop` `states_on_the_8500` saves in the middle of the chime and at the Finder, and goes on in a new machine with the sound, the picture, the disc and the disks as they were.

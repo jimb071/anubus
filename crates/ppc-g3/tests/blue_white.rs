@@ -1118,7 +1118,8 @@ fn open_firmware_starts_on_the_power_mac_g4_pci_and_names_it() {
     );
     assert_eq!(value(&root, "compatible").as_deref(), Some("PowerMac1,2"));
     assert!(root.contains("MacRISC") && root.contains("Power Macintosh"));
-    assert!(!root.contains("PowerMac1,1"), "{root}");
+    // The board's own name comes after it (`yosemite::G4_NVRAMRC` has why).
+    assert_eq!(root.matches("PowerMac1,1").count(), 1, "{root}");
     let cpus = command(&mut m, "dev /cpus ls");
     assert!(cpus.contains("/PowerPC,Max@0"), "{cpus}");
     let cpu = command(&mut m, "dev /cpus/@0 .properties");
@@ -1439,4 +1440,94 @@ fn the_anubus_card_takes_ring_commands_in_j10_on_the_power_mac_g4_pci() {
 fn the_anubus_card_takes_ring_commands_in_j9_on_the_power_mac_g4_pci() {
     let Some(image) = rom() else { return };
     anubus_ring_from_a_guest(g4_machine(&image, 128), "J9", "/pci/@d", "@4");
+}
+
+/// Mac OS 9.2.2 on the BMac+ in Paddington, as `mac_os_hd` has it on the
+/// Beige G3: Internet Explorer gets an address from DHCP and fetches a page
+/// from a server on the host.
+fn mac_os_9_2_2_fetches_a_page(g4: bool, scratch: &str) {
+    use std::io::{Read, Write};
+    let Some(image) = rom() else { return };
+    let Some(card_rom) = card_rom() else { return };
+    let Some((_scratch, copy)) = disk_copy(MACOS922.0, MACOS922.1, scratch) else {
+        return;
+    };
+    let m = if g4 {
+        g4_machine(&image, 128)
+    } else {
+        machine(&image, 128)
+    };
+    let mut m = with_card_and_disk(m, card_rom, &copy, ppc_g3::ULTRA_ATA_CELL);
+    let mut nat = mac_devices::slirp::Nat::new();
+    nat.host_only = true;
+    m.nat = Some(nat);
+    assert!(to_finder(&mut m).is_some(), "no Finder menu bar");
+    assert!(settle(&mut m), "the desktop never settled");
+    let (w, h, _) = picture(&mut m).expect("a picture");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
+    let port = listener.local_addr().unwrap().port();
+    listener.set_nonblocking(true).unwrap();
+    // "Browse the Internet" on the desktop, by its name; its start page
+    // fails (no outside network), Return ends the alert, Command-L and the
+    // address.
+    assert!(
+        m.click_at(w as i32 - 40, h as i32 - 20),
+        "{:?}",
+        m.pointer()
+    );
+    wait(&mut m, 30);
+    m.type_text("Browse");
+    wait(&mut m, 60);
+    command_key(&mut m, 0x1F); // O
+    wait(&mut m, 1200);
+    shot(&mut m, &format!("{scratch}-browser"));
+    let stats = m.nat.as_ref().unwrap().stats.clone();
+    assert!(stats.dhcp_acks >= 1, "no address from DHCP: {stats:?}");
+    m.type_text("\r");
+    wait(&mut m, 120);
+    command_key(&mut m, 0x25); // L
+    wait(&mut m, 30);
+    m.type_text(&format!("http://10.0.2.2:{port}/\r"));
+    let mut server = None;
+    let mut got = Vec::new();
+    for _ in 0..2400 {
+        wait(&mut m, 1);
+        if server.is_none() {
+            server = listener.accept().ok().map(|(s, _)| s);
+            if let Some(s) = &server {
+                s.set_nonblocking(true).unwrap();
+            }
+        }
+        let mut buf = [0u8; 2048];
+        if let Some(Ok(n)) = server.as_mut().map(|s| s.read(&mut buf)) {
+            got.extend_from_slice(&buf[..n]);
+        }
+        if got.windows(4).any(|w| w == b"\r\n\r\n") {
+            break;
+        }
+    }
+    let request = String::from_utf8_lossy(&got).into_owned();
+    assert!(request.starts_with("GET / HTTP/1."), "{request:?}");
+    let body = "<html><body><h1>Hello from the host</h1></body></html>";
+    let reply = format!(
+        "HTTP/1.0 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let mut server = server.expect("the connection");
+    server.write_all(reply.as_bytes()).expect("the page");
+    drop(server);
+    wait(&mut m, 300);
+    shot(&mut m, &format!("{scratch}-page"));
+    let stats = m.nat.as_ref().unwrap().stats.clone();
+    assert!(stats.tcp_bytes_in > 100, "the page went back: {stats:?}");
+}
+
+#[test]
+fn mac_os_9_2_2_fetches_a_page_from_the_host_over_ethernet() {
+    mac_os_9_2_2_fetches_a_page(false, "g3bw-enet");
+}
+
+#[test]
+fn mac_os_9_2_2_fetches_a_page_from_the_host_on_the_power_mac_g4_pci() {
+    mac_os_9_2_2_fetches_a_page(true, "g4pci-enet");
 }

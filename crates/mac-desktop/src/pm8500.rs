@@ -23,9 +23,6 @@ const MAC_EPOCH_OFFSET: u64 = 2_082_844_800;
 /// byte `n` of it at `XPRAM + n`).
 const XPRAM: usize = 0x1300;
 
-/// The extended PRAM's start-up device record (`$78`-`$7B`).
-const STARTUP_RECORD: usize = 0x78;
-
 /// The monitor on Control's sense lines for a screen size: the 13" RGB
 /// display (640 x 480), the 17" multiple-scan display (832 x 624, the
 /// size the Mac OS picks for it) or the 12" RGB display (512 x 384).
@@ -149,13 +146,13 @@ impl TntMachine {
         self.cd_bus(id).is_some_and(|bus| bus.eject_cdrom(id))
     }
 
-    /// The start-up disk by SCSI ID, in the extended PRAM's record, as the
-    /// Startup Disk control panel sets it.
+    /// The start-up disk by SCSI ID, on the bus it is on: put into the
+    /// extended PRAM's record when the ROM reads it
+    /// (`TntBus::startup_record`).
     pub fn set_startup_scsi_id(&mut self, id: u8) {
-        let at = XPRAM + STARTUP_RECORD;
-        self.pm.bus.nvram[at..at + 4]
-            .copy_from_slice(&mac_devices::rtc::startup_record_for_scsi(id));
-        self.read_pram();
+        let bus = u8::from(self.pm.bus.external.has_target(id));
+        let r = mac_devices::rtc::startup_record_for_scsi_bus(bus, id);
+        self.pm.bus.startup_record = Some(r);
     }
 
     /// The whole NVRAM (Open Firmware's variables and the extended PRAM),
@@ -336,8 +333,7 @@ mod tests {
         m.set_pram(&p);
         assert_eq!(m.pm.bus.nvram[XPRAM + 0x10], 0xA8);
         m.set_startup_scsi_id(2);
-        let rec = mac_devices::rtc::startup_record_for_scsi(2);
-        assert_eq!(m.pram()[STARTUP_RECORD..STARTUP_RECORD + 4], rec);
+        assert_eq!(m.pm.bus.startup_record, Some([0x10, 1, 0, 0]));
         assert_eq!(m.pram()[0x10], 0xA8);
         // A change the Mac makes is seen at the next frame.
         m.pm.bus.nvram[XPRAM + 0x11] = 0x55;

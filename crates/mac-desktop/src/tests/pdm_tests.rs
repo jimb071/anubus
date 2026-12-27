@@ -47,8 +47,8 @@ fn the_7100_and_8100_build_with_their_disks_on_their_buses() {
         assert!(main.is_cdrom(3));
         assert!(!other.has_target(0) && !other.has_target(5));
         assert_eq!(
-            m.pram()[0x78..0x7C],
-            mac_devices::rtc::startup_record_for_scsi(0)
+            bus.cuda.startup_record,
+            Some(mac_devices::rtc::startup_record_for_scsi_bus(0, 0))
         );
         assert_eq!(mac.screen_size(), (640, 480));
         assert!(!mac.has_floppy());

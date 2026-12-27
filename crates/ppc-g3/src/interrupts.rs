@@ -82,9 +82,20 @@ impl G3Bus {
             0x4 => self.int_enable[bank] = v,
             // Acknowledge. Bit 31 clears every latched event of the bank
             // at once: the Mac OS nanokernel's interrupt handler writes
-            // 0x80000000 to both clear registers and then works from
-            // `level & enable`, leaving the devices to the 68k handlers.
-            0x8 if v & 0x8000_0000 != 0 => self.int_event[bank] = 0,
+            // 0x80000000 and then works from `level & enable`, leaving the
+            // devices to the 68k handlers. The one in the Beige's ROM
+            // writes it to both clear registers, the one Mac OS 9.2.2
+            // brings for the Blue and White to bank 0's alone before it
+            // reads both banks, so there it clears bank 1 too (an event of
+            // bank 1 whose pulse was over came for ever). Not the other
+            // way round: bank 0 has been read by then, and an ATA event
+            // since would be lost (the Mac OS 8.5 Installer stopped).
+            0x8 if v & 0x8000_0000 != 0 => {
+                self.int_event[bank] = 0;
+                if bank == 0 {
+                    self.int_event[1] = 0;
+                }
+            }
             0x8 => {
                 self.int_event[bank] &= !v;
                 if bank == 0 {

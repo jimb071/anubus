@@ -204,6 +204,8 @@ pub fn video_and_network(m: &BeigeG3) {
             }
         }
         println!("ddc: {} EDID bytes read", a.ddc.bytes_read);
+    }
+    {
         let b = &m.bus.bmac;
         {
             let ch = &m.bus.bmac_dma[1];
@@ -291,6 +293,8 @@ pub fn video_and_network(m: &BeigeG3) {
                     .unwrap_or(12)
             )..]
         );
+    }
+    if let Some(a) = &m.bus.ati {
         println!(
             "ati: bars {:08x} {:08x} {:08x} mode {:?}",
             a.bar(0),

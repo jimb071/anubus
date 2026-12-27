@@ -67,7 +67,7 @@ Running Apple's Installer for System 6 or 7.0.1 on a compact Mac has **not yet b
 
 Notes:
 
-- With two disks that both hold a System, the ROM starts from the one at the **higher** SCSI ID unless you choose one in **F12 > Drives > Start-up Disk**.
+- With two disks that both hold a System, the ROM starts from the one at the **higher** SCSI ID (the 6100 to 8500: from ID 0) unless you choose one in **F12 > Drives > Start-up Disk**.
 - Restart from the Special menu ejects the floppy on these machines; put it back if you still need it.
 - System 7.5.3 on a compact Mac has not been tested.
 

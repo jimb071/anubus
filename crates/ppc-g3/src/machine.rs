@@ -79,10 +79,10 @@ impl BeigeG3 {
         let mut lines: Vec<&str> = script
             .split(['\n', '\r'])
             .filter(|l| !l.trim().is_empty())
+            // (One an earlier version put there gives way.)
+            .filter(|l| !l.trim().starts_with(yosemite::G4_NVRAMRC_START))
             .collect();
-        if !lines.iter().any(|l| l.trim() == yosemite::G4_NVRAMRC) {
-            lines.insert(0, yosemite::G4_NVRAMRC);
-        }
+        lines.insert(0, yosemite::G4_NVRAMRC);
         let script = lines.join("\n");
         nvram_chrp::set_variables(
             &mut self.bus.nvram,

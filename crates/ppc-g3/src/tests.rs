@@ -1583,6 +1583,11 @@ fn the_power_mac_g4_pci_is_the_blue_and_white_board_with_a_7400() {
         yosemite::G4_NVRAMRC
     );
     assert_eq!(script(&own).as_deref(), Some(both.as_str()));
+    // The line of an earlier version, kept in a profile's NVRAM, goes.
+    let old = format!("{}2dup ...", yosemite::G4_NVRAMRC_START);
+    assert!(own.set_of_variables(&[("nvramrc", &format!("{old}\n: hi .\" hi\" ;"))]));
+    assert!(own.name_as_g4());
+    assert_eq!(script(&own).as_deref(), Some(both.as_str()));
     let vars = nvram_chrp::variables(&own.bus.nvram);
     assert!(vars.iter().any(|(k, v)| k == "use-nvramrc?" && v == "true"));
     // An image without the test (a G4's own ROM): as it is, NVRAM too.
@@ -1604,4 +1609,40 @@ fn the_power_mac_g4_pci_is_the_blue_and_white_board_with_a_7400() {
         .load_state(&BeigeG3::blue_and_white(64).save_state())
         .expect_err("a G3's state in a G4");
     assert!(e.contains("another processor"), "{e}");
+}
+
+/// The Blue and White G3's Ethernet cell says it is Paddington's (Open
+/// Firmware names it "bmac+" by that), the Beige's as before, at each width.
+#[test]
+fn each_boards_ethernet_cell_has_its_own_chip_id() {
+    for (board, want) in [
+        (Board::Gossamer, 1),
+        (Board::Yosemite, bmac::CHIPID_PADDINGTON),
+    ] {
+        let mut m = BeigeG3::for_board(board, 32);
+        let at = m.bus.mio_base + 0x1_1000 + bmac::reg::CHIPID;
+        assert_eq!(m.bus.read32(at).swap_bytes(), want, "{board:?}");
+        assert_eq!(m.bus.read16(at).swap_bytes(), want as u16, "{board:?}");
+    }
+}
+
+/// Bit 31 written to bank 0's clear register drops both banks' events: the
+/// nanokernel Mac OS 9.2.2 brings writes it there only, and the event of a
+/// pulse in bank 1 that was already over came for ever. Written to bank 1's
+/// it leaves bank 0's, which the Beige's ROM has read by then.
+#[test]
+fn clearing_every_event_of_bank_0_reaches_bank_1_but_not_back() {
+    let mut m = BeigeG3::new(32);
+    let base = m.bus.mio_base;
+    m.bus.write32(base + 0x14, 0x0000_0003u32.swap_bytes());
+    m.bus.set_irq(irq::BMAC_TX_DMA, true);
+    m.bus.set_irq(irq::BMAC_TX_DMA, false);
+    assert!(m.bus.irq_pending());
+    m.bus.write32(base + 0x28, 0x8000_0000u32.swap_bytes());
+    assert!(!m.bus.irq_pending(), "{}", m.bus.irq_debug());
+
+    m.bus.write32(base + 0x24, (1u32 << irq::VIA).swap_bytes());
+    m.bus.set_irq(irq::VIA, true);
+    m.bus.write32(base + 0x18, 0x8000_0000u32.swap_bytes());
+    assert!(m.bus.irq_pending(), "bank 0's event is still there");
 }

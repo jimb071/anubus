@@ -40,6 +40,9 @@ pub const HAMMERHEAD_BASE: u32 = 0xF800_0000;
 
 /// Grand Central's NVRAM: 8 KB, reached a 32-byte page at a time.
 pub const NVRAM_SIZE: usize = 0x2000;
+/// The Mac OS's extended PRAM in it, and the start-up disk's record there.
+const XPRAM: usize = 0x1300;
+const STARTUP_RECORD: usize = XPRAM + 0x78;
 /// The page register (`address >> 5`, written little-endian).
 pub const NVRAM_PAGE: u32 = 0x1D000;
 /// The page's 32 bytes, one every 16 bytes.
@@ -171,6 +174,12 @@ pub struct TntBus {
     /// start-up, the ROM's scratch memory (it keeps return addresses there
     /// before RAM is set up).
     pub nvram: Vec<u8>,
+    /// The start-up disk chosen from outside
+    /// (`mac_devices::rtc::startup_record_for_scsi_bus`), put into the
+    /// extended PRAM when the ROM reads its record there
+    /// ([`TntBus::read_nvram`]).
+    #[serde(skip)]
+    pub startup_record: Option<[u8; 4]>,
     /// The NVRAM page (32 bytes) the window at `+0x1F000` shows, set by
     /// writing `address >> 5` to `+0x1D000`.
     nvram_page: u32,
@@ -262,6 +271,7 @@ impl TntBus {
             serial_outstanding: None,
             serial_quiet: 0,
             nvram: vec![0; NVRAM_SIZE],
+            startup_record: None,
             nvram_page: 0,
             hammerhead: BTreeMap::new(),
             gc_latch: BTreeMap::new(),
@@ -506,7 +516,7 @@ impl TntBus {
                 self.sample_via_irq();
                 v
             }
-            NVRAM_DATA..=0x1F1FF => self.nvram[self.nvram_index(off)],
+            NVRAM_DATA..=0x1F1FF => self.read_nvram(self.nvram_index(off)),
             // The Ethernet address, one byte every 16.
             0x19000..=0x1907F => ENET_ADDRESS[((off >> 4) & 7) as usize],
             // Board register 1, a little-endian word (the ROM reads it with
@@ -600,6 +610,19 @@ impl TntBus {
             0x2C => self.int_level | LEVEL_IDLE_HIGH,
             _ => return None,
         })
+    }
+
+    /// Read a byte of NVRAM. The read of the start-up disk's record puts a
+    /// disk chosen from outside there first, once the extended PRAM is
+    /// signed: on a blank PRAM the ROM first sets its defaults, which would
+    /// wipe a record already there.
+    fn read_nvram(&mut self, at: usize) -> u8 {
+        if at == STARTUP_RECORD && self.nvram[XPRAM + 0x0C..XPRAM + 0x10] == *b"NuMc" {
+            if let Some(r) = self.startup_record.take() {
+                self.nvram[at..at + 4].copy_from_slice(&r);
+            }
+        }
+        self.nvram[at]
     }
 
     fn nvram_index(&self, off: u32) -> usize {
@@ -934,6 +957,10 @@ impl Bus for TntBus {
         }
         Some(&mut self.ram)
     }
+
+    fn rom(&self) -> Option<(u32, &[u8])> {
+        Some((ROM_BASE, &self.rom))
+    }
 }
 
 /// The Power Macintosh 8500/120.
@@ -975,6 +1002,7 @@ impl Pm8500 {
         bus.ram = std::mem::take(&mut old.ram);
         bus.rom = std::mem::take(&mut old.rom);
         bus.nvram = std::mem::take(&mut old.nvram);
+        bus.startup_record = old.startup_record;
         bus.internal = std::mem::take(&mut old.internal);
         bus.external = std::mem::take(&mut old.external);
         bus.cuda = std::mem::replace(&mut old.cuda, Cuda::new());

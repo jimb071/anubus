@@ -384,3 +384,28 @@ The clocks are those the ROM measured, and `'tv  '` is what the Gestalt table ga
 **Tests.** `ppc-pdm` `--test gestalt` (`a_program_asks_gestalt_which_machine_it_is_on`; release; the ROM, the driver and the 7.5.3 volume): all but `'tv  '`, on the three models. It also covers the keyboard and a second disk under the Finder. `rom_start`'s alert sound is played on all three models now, not the 7100 alone; `mac-desktop`'s `pdm_tests` checks on each that the chime reaches the app and that its keys, pointer and button reach the Mac OS (`KeyMap`, `Mouse`, `MBState`).
 
 **Not verified:** a PowerPC program's call; other systems than 7.5.3.
+
+## 2026-12-26: later systems from CD, states with their disks, the start-up choice
+
+**Mac OS 8.0, 8.5 and 9.0.4 start from their CDs** to the Finder on the 6100, 7100 and 8100, at the second start. At the first, with a blank PRAM (24-bit addressing), the System turns 32-bit addressing on (PRAM `$8A`, bit `$20`), ejects the disc itself (`1E` allow removal, `1B 00 00 00 02 00`) and restarts; the ROM then shows the "?" disk. A second start with the disc and that PRAM reaches the Finder. The Quadra 700 does the same with the Mac OS 8.0 CD (docs/quadra-700.md).
+
+That restart used to hang. It is a jump into the ROM without a reset of Cuda, which was about to present a packet of its own: the Mac dropped TIP and went on sending while Cuda waited for it to back off. A Mac that insists after a collision now takes the exchange over (`cuda.rs`), and a byte just written counts as a collision. Test: `a_mac_that_ignores_a_collision_sends_its_packet_all_the_same`.
+
+**States carry the disks.** F9 brought back RAM but left the SCSI disks as they had become, and the Finder then reported error -127. The targets of both buses are in the state now, format `PDM601D`; `PDM601C` states are refused by their header. Test: `a_state_brings_back_the_disks_as_they_were`; through the app, `states_on_the_6100`, `_7100` and `_8100`.
+
+**Data reads from ROM are compiled inline** (docs/ppc-core.md, last section): the 68k emulator reads the Toolbox's code as data. At the idle Finder, eight machines at once: 199 to 250 frames a second on the 6100, 186 to 237 on the 7100, 155 to 197 on the 8100.
+
+**The start-up disk.** The app's `startup_scsi_id` did nothing at a first start: it was written into the PRAM before power-on, and the ROM wipes a PRAM that is not signed (`NuMc` at `$0C`). It is now given to Cuda (`Cuda::startup_record`), which puts it at `$78` when the ROM first reads it signed. What the ROM takes there, tried with a System at IDs 0 and 1 and a CD at 3:
+
+| Record at `$78` | Starts from |
+|---|---|
+| `ID<<3, 01, 00, 00` | that ID (the 8100: on its internal bus) |
+| `ID<<3, 01, 00, 01` | that ID on the 8100's second bus |
+| `FF FF FF DF - ID` (the 68k Macs') | that ID, about 19 seconds later on the 6100 and 7100 |
+| zeros (the ROM's own default) | ID 0 |
+
+The CD-ROM drive's ID works like a disk's. The 8500 takes the same records from its NVRAM (docs/power-mac-8500.md). Tests: `mac-desktop` `scsi_cd_start_tests`.
+
+**The runner** (`examples/pdm`) takes `CDROM=` (a disc at ID 3) and `CUDA=1` (prints Cuda's last packets and trace).
+
+**Not verified:** what the Startup Disk control panel writes on these machines (the record is the Beige G3's form, found to work); Mac OS 8.0 to 9.0.4 installed on a disk; the restart on a real board.

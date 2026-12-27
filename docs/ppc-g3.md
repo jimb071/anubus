@@ -78,7 +78,7 @@ With ROM 79D68D63 (and 78F57389) and a Mac OS install CD image in the ATAPI driv
 
 *Cuda sync while a reply waits.* The ROM's 68k start-up synchronises Cuda (TACK down with TIP up) while the answer to Open Firmware's last request (`[00 00]`, an ADB bus reset) is still waiting; the model only knew the sync from the idle state, TREQ never rose, and the ROM went into its fatal-error path with code `$30` in D7 (68k ROM `$A4DC`-`$A660` is the sync, `$C7A3A` the error entry; the path plays the death chime through a sound base of 0 and then offers the serial Test Manager, `*APPLE*`). The sync is now taken in any state and drops the reply. (2)
 
-*Heathrow acknowledge.* The nanokernel's external-interrupt handler (ROM `0xFFF16880`) writes `0x80000000` to both clear registers and then works from `level & enable` (bank 0: `+0x24` and `+0x2C`), mapping sources to 68k interrupt levels (level 7: line 20; 4: lines 0-9, 15, 16; 2: lines 11-14 and 17, 19, 21-29; 1: line 18, the VIA); bit 31 of a clear write now drops every latched event of that bank (an interrupt storm before). The 68k dispatchers (ROM `$136F8` level 2, `$137D8` level 4) loop while `enable & level` is non-zero over a table of 32-byte entries at `[[$2B6]+$210]`, indexed by the bit number of the byte-swapped register; an entry of zeros means a native handler, reached through trap `$AAF4`. (3)
+*Heathrow acknowledge.* The nanokernel's external-interrupt handler (ROM `0xFFF16880`) writes `0x80000000` to both clear registers and then works from `level & enable` (bank 0: `+0x24` and `+0x2C`), mapping sources to 68k interrupt levels (level 7: line 20; 4: lines 0-9, 15, 16; 2: lines 11-14 and 17, 19, 21-29; 1: line 18, the VIA); bit 31 of a clear write now drops every latched event of that bank (an interrupt storm before; the first bank's clears the second's too since 2026-12-26, last section). The 68k dispatchers (ROM `$136F8` level 2, `$137D8` level 4) loop while `enable & level` is non-zero over a table of 32-byte entries at `[[$2B6]+$210]`, indexed by the bit number of the byte-swapped register; an entry of zeros means a native handler, reached through trap `$AAF4`. (3)
 
 *MESH.* The SCSI Manager scans the bus at start-up with an INQUIRY to every ID and waits for each to finish: `ppc-g3/src/mesh.rs` (now `mac-devices/src/mesh.rs`; `mesh@10000`, interrupt 12) is an empty bus: registers 16 bytes apart (count, FIFO, sequence, bus status, FIFO count, exception, error, interrupt mask, interrupt, source and destination ID, sync, MESH ID `$E4`, selection time-out), arbitration is won at once, a selection ends in a selection time-out exception (interrupt register bits 0 command done, 1 exception, 2 error; written ones acknowledge), no targets. Without a bootable disk the ROM then shows the grey desktop with the blinking question-mark disk and scans for ever. (4)
 
@@ -650,7 +650,7 @@ Tests: `the_power_mac_g4_pci_is_the_blue_and_white_board_with_a_7400` (unit), `f
 
 **Not verified or not there:**
 - FireWire is not modelled. On the CMD646: Ultra DMA timing registers only latch, and the secondary channel was never used by a guest. A second disk as the Ultra ATA slave mounts under Mac OS 9.2.2 on both boards (the last section); an earlier headless try in which it did not show was not reproduced.
-- Ethernet: Mac OS 9.2.2 shows "An error occurred while trying to start up your AppleTalk connection. The built-in LocalTalk port will be used instead." in the headless run (no network attached). BMAC+ against BMAC was not looked at.
+- Ethernet: Mac OS 9.2.2 shows "An error occurred while trying to start up your AppleTalk connection. The built-in LocalTalk port will be used instead." in the headless run (no network attached). ~~BMAC+ against BMAC was not looked at.~~ *(2026-12-26: Ethernet works on both boards, last section.)*
 - Open Firmware prints "Stack grew by 4 while probing 6" for the USB function; the node is built and Mac OS 9.2.2 loads. USB keyboard and mouse input under Mac OS was not tested; ADB through Cuda is what the tests type on.
 - The Rage 128's 3D past one untextured QuickDraw 3D model: textures, blending, OpenGL and games under Mac OS 9, and anything under Mac OS X ("The Rage 128's 3D engine" below). The EDID read's accommodation against a real monitor (above).
 - Mac OS X on these boards beyond the Finder's first desktop (2026-12-24, the last section); Mac OS X on the Beige board.
@@ -824,7 +824,7 @@ Every timed wait of Mac OS 9 was 5.4 times long at 10 MHz, on both machines and 
 
 **Not verified:**
 - A kept test of the whole install: it takes over half an hour on each board. The start from an installed disk is tested, and since 2026-12-26 the Installer up to its first 20,000 blocks written (next section).
-- The app's own window; Ethernet, sound, the Rage 128's 3D and a restart from the Finder under Mac OS X on these boards.
+- The app's own window; the Rage 128's 3D under Mac OS X on these boards. (Ethernet, sound and a restart from the Finder: 2026-12-26, last section.)
 - A SCSI disk under `AppleMesh` (the data part of its channel program); Mac OS X on the Beige G3.
 - A disk as the slave on the built-in ATA bus: Mac OS X read nothing from it in one try. Not looked into.
 - The 8500's DBDMA pulses (`ppc-tnt`, `scsi.rs` and `sound.rs`) are made the way this machine's were, so a second request within a pulse would be lost there too. No guest is known to run into it.
@@ -905,3 +905,20 @@ Both halves are needed: with the acknowledge alone the install still failed; wit
 - `cargo test --release -p ppc-g3 --test install_8_5` (2): 8.5 from its CD onto a blank disk, a start from it, the 8.6 Update and a start of 8.6, once on ATA and once on SCSI; about five minutes for the pair.
 
 **Not verified:** an install by hand in the app's window; the USB card under 8.6; a real drive's time between its last byte and its interrupt, and whether a real Heathrow's level register drops with the acknowledge. The Sawtooth's ATA cells have the same order since 2026-12-26; its rare "Big System Morsels" stop is another matter, the Installer's own memory ([ppc-g4.md](ppc-g4.md), the last section). A state reopens a SCSI sparse disk by its path: a copy put over that file before the state is loaded is what the Mac then sees.
+
+## Ethernet, sound and the Setup Assistant on the Yosemite boards (2026-12-26)
+
+**Mac OS X 10.2 from its Setup Assistant to the Finder, on both boards:** the film's music, DHCP (10.0.2.15), the volume, a state restored in a new machine, the Finder's Connect to Server reaching a host, a restart and Shut Down with the volume unmounted cleanly. Two faults stood in the way.
+
+**1. Ethernet had no driver, under either system.** Paddington's cell is a BMac+. Open Firmware names the node by the second hex digit of the chip ID at `0x11170`: `B?` is "bmac", `C?` "bmac+", anything else gets no `compatible`. The model answered 1 on both boards. The Yosemite boards now answer `0xC4` (`CHIPID_PADDINGTON`); the Beige G3 keeps 1. With it:
+- *Mac OS X's `BMacEnet`* attaches and works.
+- *Mac OS 9.2.2's driver* sends with a channel program the plain BMac's does not use: the frame's `OUTPUT_LAST` waits for channel status bit 5 (wait select `0x00200020`), then a `LOAD_QUAD` reads STATUS at the cell's bus address and interrupts. `TxEnd::dma_status` and `quad_read` (`bmac.rs`) give it both; without them the driver reset the cell every 70 frames or so.
+- *An interrupt storm at "Starting Up..."* followed. The driver enables the transmit and receive channels' interrupts (32, 33: the second bank). The nanokernel Mac OS 9.2.2 brings (its dispatcher at `0xF25D88` in RAM in that run) writes `0x80000000` to the first bank's clear register only, then works from `level & enable` of both. An event of the second bank whose pulse was over was never cleared and held the processor's line. Bit 31 written to the first bank's clear register now drops both banks' events, before the handler reads either. Not the other way round: the nanokernel in the Beige G3's ROM writes to both registers, and the second bank's write then wiped an ATA event that had come since it read the first. That was tried, and the Mac OS 8.5 Installer stopped again on a SCSI disk ("Problems were encountered reading the source file", 155,825 blocks).
+
+**2. The G4 (PCI Graphics) could not set its volume** under Mac OS X: the menu's icon stayed muted (`IOAudioControl setValue Error 0xe00002bc`). The Blue and White's firmware, renamed to `PowerMac1,2`, has no `sound-objects`, and Apple's `AudioDeviceTreeUpdater` adds them for `PowerMac1,1` only. `G4_NVRAMRC` now lists `PowerMac1,1` as a second `compatible`; `name_as_g4` replaces the earlier line in a kept NVRAM.
+
+Mac OS X without a DHCP server waits at "Waiting for network initialization" on its own account, as a real one does. The `firstSampleFrame > ...` lines in its log come from Apple's driver, on the Sawtooth too.
+
+**Tests.** `mac_os_x`: `mac_os_x_10_2_sets_up_to_the_finder_on_...` (both, under four minutes side by side). `blue_white`: `mac_os_9_2_2_fetches_a_page_...` (both; Internet Explorer reads a page from the host). Without files: `a_transmit_program_waits_for_the_frame_and_loads_status`, `each_boards_ethernet_cell_has_its_own_chip_id`, `clearing_every_event_of_bank_0_reaches_bank_1_but_not_back`.
+
+**Not verified:** a real board's chip ID beyond its first digit (`0xC4` is chosen, not read from one); AppleTalk over Ethernet; the app's own window.

@@ -1296,16 +1296,26 @@ fn a_store_kills_only_the_blocks_that_hold_the_word() {
 /// order (the address, the value and the size), and every read made of it
 /// (the size with 0x80), which it answers with a value made from the
 /// address, the size and how many accesses came before.
+/// At `ROM_AT` it may have read-only memory, whose reads are plain and not
+/// logged.
 struct Device {
     ram: Vec<u8>,
+    rom: Vec<u8>,
     log: Vec<(u32, u32, u8)>,
 }
 
+/// Where [`Device`]'s read-only memory is.
+const ROM_AT: u32 = 0x0800_4000;
+
 impl Device {
     fn answer(&mut self, pa: u32, size: u8) -> u32 {
+        let at = pa.wrapping_sub(ROM_AT) as usize;
+        if let Some(b) = self.rom.get(at..at.saturating_add(usize::from(size))) {
+            return b.iter().fold(0, |v, b| v << 8 | u32::from(*b));
+        }
         let v = (pa ^ 0x5A5A_5A5A)
             .wrapping_mul(0x9E37_79B1)
-            .wrapping_add(self.log.len() as u32 * 0x0101_0101)
+            .wrapping_add((self.log.len() as u32).wrapping_mul(0x0101_0101))
             ^ u32::from(size) << 13;
         self.log.push((pa, v, size | 0x80));
         v
@@ -1359,6 +1369,49 @@ impl Bus for Device {
     fn ram(&mut self) -> Option<&mut [u8]> {
         Some(&mut self.ram)
     }
+    fn rom(&self) -> Option<(u32, &[u8])> {
+        (!self.rom.is_empty()).then_some((ROM_AT, &self.rom[..]))
+    }
+}
+
+/// Integer loads from the bus's read-only memory never leave compiled
+/// code, up to its last byte; one past its end does, and `lfd` does.
+#[test]
+fn loads_from_rom_stay_in_compiled_code() {
+    // lwz, lhz, lha and lbz r3, d(r4) or lfd f3, d(r4), and back.
+    for (op, d, stays) in [
+        (32u32, 0x3FF5u32, true),
+        (40, 0x3FF7, true),
+        (42, 0x3FF7, true),
+        (34, 0x3FF8, true),
+        (34, 0x3FF9, false),
+        (50, 0, false),
+    ] {
+        let mut ram = vec![0u8; RAM];
+        for (k, w) in [op << 26 | 3 << 21 | 4 << 16 | d, 0x4BFF_FFFC]
+            .into_iter()
+            .enumerate()
+        {
+            let at = CODE as usize + 4 * k;
+            ram[at..at + 4].copy_from_slice(&w.to_be_bytes());
+        }
+        let mut c = Cpu::new();
+        c.gpr[4] = ROM_AT;
+        c.msr = msr::FP;
+        c.dec = u32::MAX;
+        c.pc = CODE;
+        c.set_code_memory(RAM as u32, 0, 0);
+        c.use_jit = true;
+        c.jit_warm = 0;
+        let mut bus = Device {
+            ram,
+            rom: (0..0x3FF9u32).map(|k| (k * 7) as u8).collect(),
+            log: Vec::new(),
+        };
+        c.run(&mut bus, 2000);
+        let asked = c.jit_counts().iter().find(|c| c.1 == "loads").unwrap().2;
+        assert_eq!(asked == 0, stays, "opcode {op} at {d:#x}: {asked}");
+    }
 }
 
 /// Loads and stores of every kind at a device (integer, byte-reversed,
@@ -1369,7 +1422,9 @@ impl Bus for Device {
 /// alike. Compiled code takes the device's accesses to the bus itself
 /// (`Cpu::jit_device_store`, `jit_device_load`) once the translation cache
 /// has the page; for a store it must not when the instruction cache was
-/// told of more memory than the bus's `ram` has.
+/// told of more memory than the bus's `ram` has. In half the rounds four of
+/// the device's pages are read-only memory (`Bus::rom`), ending seven bytes
+/// before a page does: compiled code reads integers there itself.
 #[test]
 fn device_loads_and_stores_from_compiled_code_are_the_interpreters() {
     use crate::CpuModel;
@@ -1467,8 +1522,14 @@ fn device_loads_and_stores_from_compiled_code_are_the_interpreters() {
         jit.use_jit = true;
         jit.jit_warm = 0;
         int.use_jit = false;
+        let rom: Vec<u8> = if round % 2 == 0 {
+            (0..0x3FF9).map(|_| r.next() as u8).collect()
+        } else {
+            Vec::new()
+        };
         let bus = || Device {
             ram: mem.clone(),
+            rom: rom.clone(),
             log: Vec::new(),
         };
         let (mut m1, mut m2) = (bus(), bus());

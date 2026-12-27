@@ -86,6 +86,13 @@ pub const fn startup_record_for_scsi(id: u8) -> [u8; 4] {
     [0xFF, 0xFF, (r >> 8) as u8, r as u8]
 }
 
+/// The record as the Macs with SCSI Manager 4.3 in ROM have it (the Power
+/// Macintosh 6100 to 8500; the Beige G3 too): the disk at SCSI `id` on
+/// `bus`, 0 for the internal one.
+pub const fn startup_record_for_scsi_bus(bus: u8, id: u8) -> [u8; 4] {
+    [id << 3, 1, 0, bus]
+}
+
 /// Index of the validity byte (`SPValid`, traditional PRAM address 0).
 pub const SP_VALID: usize = 0x10;
 

@@ -354,11 +354,10 @@ pub struct PdmBus {
     pub scc: Scc,
     /// The 53C94 and AMIC's DMA channel for it.
     pub scsi: scsi::Scsi,
-    /// The disks on the SCSI bus (kept out of states, like the ROM), and on
-    /// the 8100's internal bus.
-    #[serde(skip)]
+    /// The disks on the SCSI bus, and on the 8100's internal bus (in a
+    /// state as they were when it was saved, like the RAM that knows what
+    /// is on them).
     pub targets: Ncr5380,
-    #[serde(skip)]
     pub targets2: Ncr5380,
     /// RAM written by DMA since the processor last heard: (address,
     /// length), for its instruction cache.
@@ -821,6 +820,11 @@ impl Bus for PdmBus {
         Some(&mut self.ram[..n])
     }
 
+    /// The ROM where the nanokernel maps it.
+    fn rom(&self) -> Option<(u32, &[u8])> {
+        Some((ROM_BASE, &self.rom))
+    }
+
     fn is_device(&self, pa: u32) -> bool {
         self.ram_index(pa).is_none()
     }
@@ -875,7 +879,7 @@ impl Bus for PdmBus {
 }
 
 /// The state's magic: the machine and its format.
-const STATE_MAGIC: &[u8; 8] = b"PDM601C\0";
+const STATE_MAGIC: &[u8; 8] = b"PDM601D\0";
 
 /// Tell the processor where code is: RAM, and the ROM at both its
 /// addresses. It starts at the upper one; the nanokernel maps the lower,
@@ -1101,8 +1105,6 @@ impl Pdm {
         // whole number of instructions a tick.)
         (cpu.tb_step, cpu.tb_div) = bus.model.time_base();
         bus.rom = std::mem::take(&mut self.bus.rom);
-        bus.targets = std::mem::take(&mut self.bus.targets);
-        bus.targets2 = std::mem::take(&mut self.bus.targets2);
         self.cpu = cpu;
         self.bus = bus;
         declare_code(&mut self.cpu, &self.bus);

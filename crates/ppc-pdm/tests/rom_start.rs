@@ -451,7 +451,9 @@ fn the_6100_finds_its_simms() {
         m.attach_disk(0, disk.clone());
         m.run(1_000_000_000);
         let state = m.save_state();
-        assert!(state.len() < (simm_mb + 9) << 20, "{} bytes", state.len());
+        // (The disk is in it too.)
+        let most = ((simm_mb + 9) << 20) + disk.len();
+        assert!(state.len() < most, "{} bytes", state.len());
         let mut n = Pdm::new(Model::Pm6100, simm_mb);
         assert!(n.load_rom(&rom));
         n.attach_disk(0, disk.clone());
@@ -552,5 +554,96 @@ fn system_7_5_3_starts_again_with_the_pram_it_left() {
                 m.bus.targets.disk_at(0).expect("the disk").to_vec()
             };
         }
+    }
+}
+
+/// A later Mac OS from its CD. The PRAM of a new machine says 24-bit
+/// addressing: the System turns 32-bit addressing on in it, lets the disc
+/// out and restarts by a jump into the ROM, which then waits at the "?"
+/// disk (the 68k Macs do the same, docs/quadra-700.md). With the disc put
+/// back, the second start with that PRAM reaches the Finder. The ROM used
+/// to hang between the two, in its first words with Cuda
+/// (`a_mac_that_ignores_a_collision_sends_its_packet_all_the_same`).
+fn a_later_system_starts_from_its_cd(model: Model, file: &str) {
+    let Some(rom) = rom() else { return };
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../disks/Macintosh/System Software/Installation CD");
+    let Ok(disc) = fixtures::read(dir.join(file)) else {
+        return;
+    };
+    let what = format!("{model:?}, {file}");
+    // The CD drive of the 8100 is on its internal bus.
+    let internal = model == Model::Pm8100;
+    let machine = |disc: Vec<u8>, pram: Option<&[u8]>| {
+        let mut m = Pdm::new(model, 32);
+        assert!(m.load_rom(&rom));
+        if let Some(p) = pram {
+            m.bus.cuda.pram[..256].copy_from_slice(p);
+        }
+        let bus = if internal {
+            &mut m.bus.targets2
+        } else {
+            &mut m.bus.targets
+        };
+        bus.attach_cdrom(3, disc);
+        m
+    };
+    let in_drive = |m: &Pdm| {
+        let bus = if internal {
+            &m.bus.targets2
+        } else {
+            &m.bus.targets
+        };
+        bus.cdrom_present(3)
+    };
+    let mut m = machine(disc.clone(), None);
+    let mut ran = 0u64;
+    while in_drive(&m) && ran < 5_000_000_000 {
+        m.run(100_000_000);
+        ran += 100_000_000;
+    }
+    assert!(!in_drive(&m), "{what}: the first start kept the disc");
+    assert_eq!(
+        m.bus.cuda.pram[0x8A] & 0x20,
+        0x20,
+        "{what}: 32-bit addressing is on in the PRAM"
+    );
+    m.run(1_500_000_000);
+    assert!(question_disk_shown(&mut m), "{what}: no \"?\" disk");
+    let pram = m.bus.cuda.pram[..256].to_vec();
+    let mut m = machine(disc, Some(&pram));
+    ran = 0;
+    while !m.finder_running() && ran < 10_000_000_000 {
+        m.run(250_000_000);
+        ran += 250_000_000;
+    }
+    m.run(500_000_000);
+    assert!(m.finder_running(), "{what}: no Finder after {ran}");
+    assert_eq!(low_word(&m, 0xAF0), 0, "{what}: a system error");
+    assert!(in_drive(&m), "{what}: started from the disc");
+}
+
+const MAC_OS_8_0: &str = "Mac_OS_8.0.iso";
+const MAC_OS_8_5: &str = "Mac_OS_8.5.iso";
+const MAC_OS_9_0_4: &str = "Mac_OS_9.0.4_English-International.iso";
+
+#[test]
+fn the_6100_starts_from_later_cds() {
+    for cd in [MAC_OS_8_0, MAC_OS_8_5, MAC_OS_9_0_4] {
+        a_later_system_starts_from_its_cd(Model::Pm6100, cd);
+    }
+}
+
+#[test]
+fn the_7100_starts_from_later_cds() {
+    for cd in [MAC_OS_8_0, MAC_OS_8_5, MAC_OS_9_0_4] {
+        a_later_system_starts_from_its_cd(Model::Pm7100, cd);
+    }
+}
+
+#[test]
+fn the_8100_starts_from_later_cds() {
+    for cd in [MAC_OS_8_0, MAC_OS_8_5, MAC_OS_9_0_4] {
+        a_later_system_starts_from_its_cd(Model::Pm8100, cd);
     }
 }

@@ -192,7 +192,7 @@ F7 types the host's clipboard as key presses on a US keyboard layout. A Mac set 
 2. **Check the speed setting**: the status strip shows the speed and the processor load. 1x is real time.
 3. **PowerPC Macs**: the JIT works only on x86-64 hosts; elsewhere the interpreter runs. On the G3 and G4, the app raises the emulated processor's rate (shown as `MIPS` in the status strip) while the host has time to spare, and lowers it when it does not. `MAC_MIPS=n` holds it at a fixed value.
 4. **The JIT's instruction cache** (CPU, ROM & RAM page, G3 and G4): Low (1,024 pages) for hosts with 4 to 8 GB of RAM, Balanced (4,096) for 16 GB, High (8,192, the default) for 32 GB or more. A cache that is too small makes the JIT recompile code again and again.
-5. **The Power Macintosh 8500** runs on the interpreter at a fixed 120 MIPS.
+5. **The Power Macintosh 6100, 7100, 8100 and 8500** run at a fixed rate that is not adjusted to the host (the 8500: 120 MIPS).
 6. **3D cards**: choose a GPU rasteriser on the Expansion Slots page (see [Expansion Cards](Expansion-Cards)).
 7. `MAC_TIMING=1` prints, once a second, where the time goes (see [Command Line](Command-Line)).
 

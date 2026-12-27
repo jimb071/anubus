@@ -32,7 +32,10 @@ pub(super) fn enter(entry: usize, block: usize, ctx: &mut Ctx) -> u64 {
     // number of cache pages) and the word's index is below 1024, so the
     // entry is inside the cache's `pages * 1024` words. An inline load or
     // store reads the translation cache entry at a slot masked to the
-    // table's size (`TLB_ENTRIES`). The
+    // table's size (`TLB_ENTRIES`). An inline load outside RAM reads the
+    // bus's read-only memory at `ctx.rom` only where the whole access is
+    // below `ctx.rom_len`; no bus writes or moves it while the code runs
+    // (`Bus::rom`), and without one the length is 0. The
     // code reads and writes memory only through the pointers in `ctx`,
     // which are valid for the whole call: `run_jit` built `ctx` from the
     // processor and bus it holds exclusively and uses neither until the

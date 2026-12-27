@@ -50,6 +50,13 @@ pub mod reg {
     pub const MADD0: u32 = 0x680;
 }
 
+/// The chip ID of the cell in Paddington, the "BMac+". The Blue and White
+/// G3's Open Firmware goes by its second digit: `B` names the node
+/// `compatible` "bmac", `C` "bmac+", and anything else leaves the property
+/// out, with which Mac OS X finds no driver for it. (Which number a real
+/// one has within `C0` to `CF` was not checked on one.)
+pub const CHIPID_PADDINGTON: u32 = 0xC4;
+
 /// The station address a new machine gets: locally administered
 /// (`02:...`), so it cannot clash with a real Apple card's.
 pub const DEFAULT_MAC: [u8; 6] = [0x02, 0x00, 0x47, 0x33, 0x00, 0x01];
@@ -449,7 +456,26 @@ impl DmaDevice for TxEnd<'_> {
             b.status |= FRAME_SENT;
         }
     }
+    /// Bit 5: STATUS has a frame sent. The Mac OS driver for the BMac+ has
+    /// each frame's OUTPUT_LAST wait for it (wait select `00200020`).
+    fn dma_status(&self) -> u8 {
+        if self.0.status & FRAME_SENT != 0 {
+            TX_SENT
+        } else {
+            0
+        }
+    }
+    /// The LOAD_QUAD after it takes STATUS, which clears it, by the
+    /// register's bus address (the cell is at `11000` of Paddington), and
+    /// gives the transmit interrupt. With neither, no frame's end was ever
+    /// told and the driver reset the cell about once a second.
+    fn quad_read(&mut self, address: u32, _len: usize) -> Option<u32> {
+        (address & 0x7_FFF0 == 0x1_1000 | reg::STATUS).then(|| self.0.read(reg::STATUS))
+    }
 }
+
+/// The transmit channel's status bit for a frame sent.
+const TX_SENT: u8 = 0x20;
 
 /// The receive channel's device end.
 pub struct RxEnd<'a>(&'a mut Bmac);
@@ -610,6 +636,38 @@ mod tests {
         assert_eq!(rx.dma_read(&mut buf), 76);
         assert_eq!(b.frames_received, 2);
         assert!(b.read(reg::STATUS) & FRAME_RECEIVED != 0);
+    }
+
+    /// The Mac OS driver's transmit program for the BMac+: the frame's
+    /// OUTPUT_LAST waits for the "sent" status bit, then a LOAD_QUAD takes
+    /// STATUS (and clears it) and interrupts.
+    #[test]
+    fn a_transmit_program_waits_for_the_frame_and_loads_status() {
+        use crate::dbdma::{reg as ch_reg, status, Channel};
+        let mut b = Bmac::new(MAC);
+        let mut ch = Channel::new();
+        let mut mem = vec![0u8; 0x1000];
+        let mut desc = |at: usize, req: u16, command: u16, address: u32| {
+            mem[at..at + 2].copy_from_slice(&req.to_le_bytes());
+            mem[at + 2..at + 4].copy_from_slice(&command.to_le_bytes());
+            mem[at + 4..at + 8].copy_from_slice(&address.to_le_bytes());
+        };
+        // As the driver of Mac OS 9.2.2 writes them.
+        desc(0x100, 50, 0x1002, 0x400);
+        desc(0x110, 4, 0x5630, 0x8081_1200);
+        desc(0x120, 0, 0x7000, 0);
+        let mut tx = b.tx_dma();
+        ch.write(ch_reg::WAIT_SELECT, 0x0020_0020, &mut mem, &mut tx);
+        ch.write(ch_reg::COMMAND_PTR_LO, 0x100, &mut mem, &mut tx);
+        ch.write(ch_reg::CONTROL, 0xD000_9000, &mut mem, &mut tx);
+        ch.run(&mut mem, &mut tx);
+        assert!(ch.irq, "the transmit interrupt");
+        assert_eq!(ch.raw_status() & (status::ACTIVE | status::DEAD), 0);
+        assert_eq!(ch.command_ptr, 0x120, "at the STOP");
+        assert_eq!(b.take_sent().len(), 1);
+        let loaded = u32::from_le_bytes(mem[0x118..0x11C].try_into().unwrap());
+        assert_eq!(loaded, FRAME_SENT);
+        assert_eq!(b.read(reg::STATUS), 0, "the load took it");
     }
 
     #[test]

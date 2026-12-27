@@ -22,9 +22,6 @@ use ppc_pdm::{Model, Pdm};
 /// Seconds between 1904 (the Mac epoch) and 1970 (the Unix one).
 const MAC_EPOCH_OFFSET: u64 = 2_082_844_800;
 
-/// The extended PRAM's start-up device record (`$78`-`$7B`).
-const STARTUP_RECORD: usize = 0x78;
-
 /// The RAM sizes the desktop offers (MB): the board's 8 MB and SIMMs in
 /// their sockets (`ppc_pdm::socket_sizes`); each starts System 7.5.3 to
 /// the Finder.
@@ -176,11 +173,13 @@ impl PdmMachine {
         self.cd_bus(id).is_some_and(|bus| bus.eject_cdrom(id))
     }
 
-    /// The start-up disk by SCSI ID, in the extended PRAM's record, as the
-    /// Startup Disk control panel sets it.
+    /// The start-up disk by SCSI ID, on the bus it is on: put into the
+    /// extended PRAM's record when the ROM reads it
+    /// (`Cuda::startup_record`).
     pub fn set_startup_scsi_id(&mut self, id: u8) {
-        let r = mac_devices::rtc::startup_record_for_scsi(id);
-        self.pm.bus.cuda.pram[STARTUP_RECORD..STARTUP_RECORD + 4].copy_from_slice(&r);
+        let bus = u8::from(self.external_at(id).is_some());
+        let r = mac_devices::rtc::startup_record_for_scsi_bus(bus, id);
+        self.pm.bus.cuda.startup_record = Some(r);
     }
 
     /// Where the 68k's low memory (logical page 0) is in RAM: the
@@ -365,8 +364,7 @@ mod tests {
         m.set_pram(&p);
         assert_eq!(m.pm.bus.cuda.pram[0x10], 0xA8);
         m.set_startup_scsi_id(2);
-        let rec = mac_devices::rtc::startup_record_for_scsi(2);
-        assert_eq!(m.pram()[STARTUP_RECORD..STARTUP_RECORD + 4], rec);
+        assert_eq!(m.pm.bus.cuda.startup_record, Some([0x10, 1, 0, 0]));
         assert_eq!(m.pram()[0x10], 0xA8);
         m.set_clock_unix(0);
         assert_eq!(m.pm.bus.cuda.seconds, MAC_EPOCH_OFFSET as u32);
@@ -395,6 +393,9 @@ mod tests {
         assert!(m.move_to_external(4));
         assert!(m.pm.bus.targets.has_target(2) && !m.pm.bus.targets2.has_target(2));
         assert!(m.external_at(2).is_some() && m.external_at(0).is_none());
+        // The start-up disk is named with its bus.
+        m.set_startup_scsi_id(2);
+        assert_eq!(m.pm.bus.cuda.startup_record, Some([0x10, 1, 0, 1]));
         for id in [3, 4] {
             assert!(m.insert_cd(id, vec![0; 2048 * 16]), "ID {id}");
             assert!(!m.insert_cd(id, vec![0; 2048 * 16]), "already a disc");
@@ -413,7 +414,7 @@ mod tests {
             m.step_frame();
         }
         let state = m.save_state();
-        assert!(state.starts_with(b"PDM601C"));
+        assert!(state.starts_with(b"PDM601D"));
         m.load_state(&state).expect("its own state loads");
         assert!(m.save_state() == state);
         assert!(m.load_state(b"PM8500D.........").is_err());

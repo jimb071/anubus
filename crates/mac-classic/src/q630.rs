@@ -816,8 +816,7 @@ impl Quadra630 {
     /// Start from the disk at SCSI `id`: the Startup Disk control panel's
     /// record in parameter RAM ($78).
     pub fn set_startup_scsi_id(&mut self, id: u8) {
-        let r = mac_devices::rtc::startup_record_for_scsi(id);
-        self.bus.cuda.pram[0x78..0x7C].copy_from_slice(&r);
+        self.bus.cuda.startup_record = Some(mac_devices::rtc::startup_record_for_scsi(id));
     }
 
     pub fn set_clock_unix(&mut self, unix_secs: u64) {

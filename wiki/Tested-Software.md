@@ -107,8 +107,9 @@ Notes:
 | Power Macintosh 8100/80 | System 7.5.3 | SCSI hard disk at ID 0 of the internal bus, or of the external bus | Finder from either bus. | Automated test (also the default configuration, through the app) |
 | Power Macintosh 8100/80 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder, twice in a row with the parameter RAM kept. | Automated test |
 | Power Macintosh 7100/66 | System 7.5.3 | Its CD, at SCSI ID 3 | Finder, twice in a row. | A single run, not a repeated test |
+| Power Macintosh 6100/60, 7100/66 and 8100/80 | Mac OS 8.0, 8.5 and 9.0.4 | Their CDs, at SCSI ID 3 | Finder at the second start. At the first, the System turns 32-bit addressing on, ejects the disc and restarts: mount the disc again and reboot. | Automated test |
 
-System 7.5.3 has been installed from its CD onto a blank disk on the 6100, 7100 and 8100 (Easy Install), and the new disk then started each machine twice: a run without a window, not a repeated test. Not yet tested: Mac OS 8.1 and later, disks at other SCSI IDs, changing a disc while the Mac runs, and the later 7100 ROM. There is no floppy drive and no Ethernet on these machines in Anubus.
+System 7.5.3 has been installed from its CD onto a blank disk on the 6100, 7100 and 8100 (Easy Install), and the new disk then started each machine twice: a run without a window, not a repeated test. Not yet tested: Mac OS 8 and 9 on a hard disk, changing a disc while the Mac runs, and the later 7100 ROM. There is no floppy drive and no Ethernet on these machines in Anubus.
 
 ## Power Macintosh 8500
 
@@ -116,9 +117,10 @@ System 7.5.3 has been installed from its CD onto a blank disk on the 6100, 7100 
 |---|---|---|---|---|
 | Power Macintosh 8500/120 | System 7.5.3 | SCSI hard disk at ID 0 of the internal bus, or of the external bus | Finder from either bus. The start-up chime and the alert sound play. Starts again with the NVRAM the last session kept. | Automated test (also the default configuration, through the app, with a quick save) |
 | Power Macintosh 8500/120 | System 7.5.3 | Its CD | Finder, twice in a row with the NVRAM kept. An earlier fault (a bus error at every start after the first) was found by hand in the app and fixed. | A single run, not a repeated test |
+| Power Macintosh 8500/120 | Mac OS 8.0, 8.5 and 9.0.4 | Their CDs, at SCSI ID 3 | Finder. The Mac OS 9.2.2 CD refuses this model, as it does a real one. | Automated test |
 | Power Macintosh 8500/120 | Open Firmware 1.0.5 | The serial port | Reaches its prompt and lists the board. | Automated test |
 
-System 7.5.3 has been installed from its CD onto a blank disk (Easy Install), and the new disk then starts the machine twice: an automated test. Not yet tested: Mac OS 8.1 and later, disks at other SCSI IDs, and the later ROM revision. There is no floppy drive and no Ethernet on this machine in Anubus.
+System 7.5.3 has been installed from its CD onto a blank disk (Easy Install), and the new disk then starts the machine twice: an automated test. Not yet tested: Mac OS 8 and 9 on a hard disk, and the later ROM revision. There is no floppy drive and no Ethernet on this machine in Anubus.
 
 ## G3
 
@@ -132,7 +134,7 @@ System 7.5.3 has been installed from its CD onto a blank disk (Easy Install), an
 | Power Macintosh G3 (Beige) | Mac OS 9.2.2 | ATA hard disk, installed from the CD ([Installing Mac OS](Installing-Mac-OS)) | Finder, with virtual memory on and off. Monitors changed resolution and depth. The chime. A web page loaded. Restart came back to the same desktop; Shut Down switched the machine off. | Automated test, through the app |
 | Power Macintosh G3 (Beige) | Mac OS 9.2.2 | SCSI hard disk at ID 2 of the built-in SCSI bus, no ATA disk | Finder. | Automated test (also through the app) |
 | Power Macintosh G3 (Blue & White) | Mac OS 9.2.2 | ATA hard disk on either ATA controller (a copy of a disk installed on the G4) | Finder. A second Ultra ATA disk mounts. Monitors switches the Rage 128's modes and depths. Sounds play. | Automated test (also the configuration, through the app) |
-| Power Macintosh G3 (Blue & White), G4 (PCI Graphics) | Mac OS X 10.2 | Installed from its two CDs onto a blank 4 GB disk ([Installing Mac OS](Installing-Mac-OS)); also a disk installed on the G4 (AGP Graphics) | The install runs to the Setup Assistant; from the other disk the Setup Assistant runs through to the Finder. | Runs without a window; an automated test for the start on the Blue & White |
+| Power Macintosh G3 (Blue & White), G4 (PCI Graphics) | Mac OS X 10.2 | Installed from its two CDs onto a blank 4 GB disk ([Installing Mac OS](Installing-Mac-OS)); also a disk installed on the G4 (AGP Graphics) | The install runs to the Setup Assistant; from the other disk the Setup Assistant runs through to the Finder, with its music, the network, the volume, a restart and Shut Down. | The install: runs without a window. From the Setup Assistant on: automated test |
 | Power Macintosh G3 (Blue & White) | Mac OS 9.0.4 | Its CD, with the Anubus Virtual Display as the screen | Finder. | Automated test |
 | Power Macintosh G4 (PCI Graphics) | Mac OS 9.2.2 | ATA hard disk | Finder. A second Ultra ATA disk mounts. | Automated test (also the configuration, through the app) |
 
@@ -208,8 +210,8 @@ The three rasterisers of the 3dfx cards (CPU, GPU compute, GPU render) are descr
 
 | What | Machine | What was observed | Known problems |
 |---|---|---|---|
-| A web page through the NAT | Beige G3 and G4, Mac OS 9.2.2 | Internet Explorer 5 takes a DHCP lease (the Mac becomes 10.0.2.15) and shows a page from a server on the host computer. On the Beige G3 it also resolved a name and connected to a real web server. | Browsers of the time cannot follow today's HTTPS, so most modern sites do not open. |
-| TCP/IP under Mac OS X 10.2 | G4 | DHCP, name lookup, a ping to the gateway and an HTTP request with `curl` (by hand in the app). | Pings to other hosts go unanswered by design. Internet Explorer 5.2 shows no sites that redirect to HTTPS. |
+| A web page through the NAT | Every G3 and G4, Mac OS 9.2.2 | Internet Explorer 5 takes a DHCP lease (the Mac becomes 10.0.2.15) and shows a page from a server on the host computer. On the Beige G3 it also resolved a name and connected to a real web server. | Browsers of the time cannot follow today's HTTPS, so most modern sites do not open. |
+| TCP/IP under Mac OS X 10.2 | G4 (both), G3 (Blue & White) | DHCP on all three. On the G4 (AGP Graphics) also name lookup, a ping to the gateway and an HTTP request with `curl` (by hand in the app); on the other two the Finder's Connect to Server reaches a server on the host. | Pings to other hosts go unanswered by design. Internet Explorer 5.2 shows no sites that redirect to HTTPS. |
 | AppleTalk on Ethernet | G4, Mac OS 9.2.2 | Starts without an error. | It finds nobody: the NAT carries TCP/IP only. |
 | Built-in Ethernet | Quadra 650, 800 | The Ethernet driver sends and receives through the host network. | MacTCP and Open Transport carrying real traffic are not yet tested. |
 | LocalTalk between two instances | Classic | The two Macs' LocalTalk drivers negotiate different node numbers over the virtual cable. | An AppleShare server mounted from another Mac, and a game over the cable, are not yet tested. |
