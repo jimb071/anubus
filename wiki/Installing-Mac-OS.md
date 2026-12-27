@@ -136,7 +136,7 @@ Their default configurations expect `disks/Startup_7.5.3.hfv`: a bare System 7.5
 
 ## Power Macintosh G3 (Beige): Mac OS 8.5 to 9.2.2
 
-The Beige G3 starts Mac OS 8.5, 9.0.4 and 9.2.2 from their CDs, and Mac OS 9.2.2 has been installed from its CD onto a blank ATA disk, which then starts the machine with extensions and virtual memory.
+The Beige G3 starts Mac OS 8.5, 9.0.4 and 9.2.2 from their CDs. Mac OS 8.5 and 9.2.2 have each been installed from its CD onto a blank ATA disk, which then starts the machine with its extensions (9.2.2 also with virtual memory).
 
 1. Choose **Power Macintosh G3 (Beige)** in **F12 > Quickstart**. Its default configuration has 64 MB and no disk; 128 MB is what the test matrix uses (**F12 > CPU, ROM & RAM > RAM**).
 2. On **F12 > Drives**, on **Hard disk**, choose **Create > Large and blank > 8 GB...** (an empty sparse image). The install that was tried used a blank 2,047 MB sparse image of the same kind.
@@ -151,9 +151,12 @@ The Beige G3 starts Mac OS 8.5, 9.0.4 and 9.2.2 from their CDs, and Mac OS 9.2.2
 Notes:
 
 - A **second hard disk** (**Hard disk 2**, the ATA slave) is only seen by the Mac OS with the later G3 ROM, `78F57389`. Choose it on **F12 > CPU, ROM & RAM** if you have it.
-- A disk on the Beige G3's built-in SCSI bus goes on the rows **SCSI 2** to **SCSI 6** of **F12 > Drives**; **Hard disk** and **Hard disk 2** are ATA. Mac OS 9.2.2 has started from a SCSI disk there. See [Disk Images and Drives](Disk-Images-and-Drives).
+- A disk on the Beige G3's built-in SCSI bus goes on the rows **SCSI 2** to **SCSI 6** of **F12 > Drives**; **Hard disk** and **Hard disk 2** are ATA. Mac OS 8.5, 8.6 and 9.2.2 have started from a SCSI disk there. See [Disk Images and Drives](Disk-Images-and-Drives).
 - Mac OS 9.2.2 on the Beige G3 has no USB support from its CD, so a USB card in a PCI slot does nothing there.
-- Installing Mac OS 8.5 or 9.0.4 onto a disk has not been tried (they have been started from their CDs, and 9.0.4 from a disk prepared beforehand).
+- **Mac OS 8.5** installs from its CD in the same way. Versions of Anubus from before this was fixed stopped in the middle with "Problems were encountered reading the source file". Mac OS 8.5 also installs onto a disk on the SCSI rows; if it says that the disk's driver cannot be updated, choose **Continue**.
+- **Mac OS 8.6** comes as an update to an installed 8.5: attach the Mac OS 8.6 Update's disk image, open **Update to Mac OS 8.6** and choose **Continue** if it says that a disk's driver cannot be updated. The Mac restarts in Mac OS 8.6. This works on an ATA and on a SCSI disk.
+- Both were run without a window, not yet by hand in the app.
+- Installing Mac OS 9.0.4 onto a disk has not been tried (it has been started from its CD, and from a disk prepared beforehand).
 
 ## Power Macintosh G4 (AGP Graphics): Mac OS 9.2.2
 
@@ -169,6 +172,8 @@ Notes:
 Tried: Drive Setup initialising blank disks up to 128 GB; Mac OS Install from the 9.2.2 CD onto a disk (on a PCI SCSI card, which then started the G4); Mac OS 9.2.2 starting from an installed ATA disk with sound, Ethernet and Monitors' modes.
 
 Do not copy the CD's System Folder to the disk in the Finder instead of installing: the CD's system then stops at "Welcome to Mac OS" with "The system software on the startup disk only functions on the original media, not if copied to another drive."
+
+Now and then (in about one install of ten) Mac OS Install stops with "Problems were encountered reading the source file 'Big System Morsels'": see [Troubleshooting](Troubleshooting-and-FAQ#mac-os-install-922-stops-at-big-system-morsels).
 
 On the first start after an unclean shut-down, Mac OS 9.2.2 shows Disk First Aid's notice; sound is set up only once it is dismissed.
 
@@ -199,7 +204,7 @@ Notes:
 
 - Mac OS 9.2.2 starts to the Finder on both, from a copy of a disk on which Mac OS 9.2.2 was installed on the G4 (AGP Graphics), attached to either ATA controller. So one way to get a system there is to install it on the G4 (AGP Graphics) as above and give the Blue & White a copy of the disk.
 - **Mac OS X 10.2 installs from its two CDs on both**, onto a blank 4 GB disk with 256 MB of memory, with the steps of "Power Macintosh G4 (AGP Graphics): Mac OS X 10.2" above: set **Start-up Disk** to **CD-ROM drive** for disc 1, erase the disk in Disk Utility, install, and set it back to **Automatic** when the Installer restarts the Mac. This was run without a window, not yet by hand in the app.
-- The Mac OS 9.0.4 CD starts the Blue & White G3 when the screen is the `anubus-gfx` card; with the `rage128-pci` card it shows no picture. The G4 (PCI Graphics) refuses that CD, which was made before the machine.
+- The Mac OS 9.0.4 CD starts the Blue & White G3 when the screen is the `anubus-gfx` card; with the `rage128-pci` card it shows no picture. The G4 (PCI Graphics) refuses that CD, which was made before the machine; a real one does too. Use the 9.2.2 CD there.
 
 Both machines need a display card: by default a `rage128-pci` card, which needs its Mac expansion ROM in `roms/PowerPC/expansion/`; the `anubus-gfx` card needs nothing. See [ROMs](ROMs#expansion-rom-files-for-pci-cards) and [Expansion Cards](Expansion-Cards).
 

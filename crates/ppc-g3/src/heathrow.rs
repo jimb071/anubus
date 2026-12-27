@@ -3,7 +3,8 @@
 //! little-endian word registers (the interrupt controller, the DBDMA
 //! channels, BMAC, feature control, the sound cell).
 
-use crate::dma::{clears_run, pulse, BusyDrive, SerialLine};
+use crate::ata::BusyDrive;
+use crate::dma::{clears_run, pulse, SerialLine};
 use crate::{
     irq, nvram, screamer, G3Bus, ATA_COMMAND_CYCLES, ROM_BASE, SCC_DMA_BASE, SOUND_BASE,
     SOUND_BOOST_CYCLES,
@@ -273,7 +274,9 @@ impl G3Bus {
                 let dev = &mut BusyDrive(&mut self.ata[ch]);
                 self.ata_dma[ch].write(o, v, &mut self.ram, dev);
             } else {
+                let waiting = self.ata[ch].irq();
                 self.ata_dma[ch].write(o, v, &mut self.ram, &mut self.ata[ch]);
+                self.ata_data_moved(ch, waiting);
             }
             self.pump_ata(ch);
             return;

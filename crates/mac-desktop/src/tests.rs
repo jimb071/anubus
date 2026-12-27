@@ -59,3 +59,5 @@ mod lciii_profile_tests;
 mod pm8500_tests;
 
 mod pdm_tests;
+
+mod mark_driver_tests;

@@ -252,6 +252,104 @@ fn the_ata_manager_s_dbdma_sequence_reads_a_disc() {
     assert_eq!(le_read(&mut bus, dma(reg::COMMAND_PTR_LO)), 0x1100);
 }
 
+/// A CD read that fills the ATA Manager's program (eight transfers), as Mac
+/// OS 8.5's Installer makes them. The channel's interrupt comes first; its
+/// acknowledge in Heathrow's clear register takes the level down, so that
+/// the driver's handler runs; the handler answers with an empty follow-up
+/// program, which interrupts too; and only then does the drive say it is
+/// done. When the drive's interrupt came with the data, the driver failed
+/// the read and the Installer stopped with "Problems were encountered
+/// reading the source file".
+#[test]
+fn a_full_dma_program_is_followed_up_before_the_drive_is_done() {
+    // The last data moves when the drive is ready, or inside the driver's
+    // own start of a second full program.
+    full_dma_programs(1);
+    full_dma_programs(2);
+}
+
+fn full_dma_programs(programs: u32) {
+    use crate::dbdma::{cmd, reg, status};
+    let mut bus = G3Bus::new(16);
+    let image: Vec<u8> = (0..64 * 2048)
+        .map(|i| (i / 2048 * 7 + i % 251) as u8)
+        .collect();
+    bus.attach_cdrom(1, 0, Some(image.clone()));
+    let dma = |r: u32| HEATHROW_BASE + ATA_DMA_BASE[1] + r;
+    let status_reg = HEATHROW_BASE + ATA_BASE[1] + 0x70;
+    let (channel, drive) = (1 << irq::ATA1_DMA, 1 << irq::ATA1);
+    let level = |bus: &mut G3Bus| le_read(bus, HEATHROW_BASE + 0x2C) & (channel | drive);
+    let acknowledge = |bus: &mut G3Bus| {
+        le_write(bus, HEATHROW_BASE + 0x28, 0x8000_0000);
+        le_write(bus, HEATHROW_BASE + 0x28, channel);
+    };
+    let go = |bus: &mut G3Bus| {
+        le_write(bus, dma(reg::COMMAND_PTR_LO), 0x1000);
+        let run = status::RUN | status::WAKE;
+        le_write(bus, dma(reg::CONTROL), run << 16 | run);
+    };
+    // `transfers` blocks to `at`, the NOP that interrupts, the STOP.
+    let program = |bus: &mut G3Bus, transfers: u32, at: u32| {
+        for i in 0..transfers {
+            desc(
+                bus,
+                0x1000 + 16 * i,
+                cmd::INPUT_MORE << 12,
+                2048,
+                at + 2048 * i,
+            );
+        }
+        let end = 0x1000 + 16 * transfers;
+        desc(bus, end, (cmd::NOP << 12) | 3 << 4, 0, 0);
+        desc(bus, end + 16, cmd::STOP << 12, 0, 0);
+    };
+    // Time passes in the machine's small steps.
+    let pass = |bus: &mut G3Bus, cycles: u32| {
+        for _ in 0..cycles / 8 {
+            advance_cycles(bus, 8);
+        }
+    };
+    // The first packet answers UNIT ATTENTION: a TEST UNIT READY.
+    packet_dma(&mut bus, [0; 12]);
+    drive_done(&mut bus);
+    bus.read8(status_reg);
+
+    program(&mut bus, 8, 0x8000);
+    go(&mut bus);
+    let blocks = 8 * programs;
+    packet_dma(
+        &mut bus,
+        [0xA8, 0, 0, 0, 0, 10, 0, 0, 0, blocks as u8, 0, 0],
+    );
+    pass(&mut bus, ATA_COMMAND_CYCLES + 200);
+    assert_eq!(level(&mut bus), channel, "the channel's interrupt alone");
+    for n in 1..programs {
+        acknowledge(&mut bus);
+        assert_eq!(level(&mut bus), 0);
+        program(&mut bus, 8, 0x8000 + n * 8 * 2048);
+        go(&mut bus);
+        assert_eq!(level(&mut bus), channel, "still not the drive's");
+    }
+    let end = 0x8000 + blocks as usize * 2048;
+    assert_eq!(
+        bus.ram[0x8000..end],
+        image[10 * 2048..(10 + blocks as usize) * 2048]
+    );
+    acknowledge(&mut bus);
+    assert_eq!(level(&mut bus), 0, "acknowledged: the line is down");
+    // The follow-up program with nothing left to move ends at once.
+    program(&mut bus, 0, 0);
+    go(&mut bus);
+    assert_eq!(level(&mut bus), channel, "its interrupt, the drive busy");
+    acknowledge(&mut bus);
+    pass(&mut bus, ATA_STATUS_CYCLES - 400);
+    assert_eq!(level(&mut bus), 0, "the drive takes its time");
+    pass(&mut bus, 600);
+    assert_eq!(level(&mut bus), drive, "and is done");
+    assert_eq!(bus.read8(status_reg) & 0x89, 0);
+    assert_eq!(level(&mut bus), 0);
+}
+
 fn ati_reg(n: usize) -> ati::Target {
     ati::Target::Reg(0x400 + n)
 }

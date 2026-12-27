@@ -1,7 +1,7 @@
 //! Heathrow's interrupt controller: two banks of 32 inputs, each with an
 //! event, an enable and a level register.
 
-use crate::G3Bus;
+use crate::{irq, G3Bus};
 
 impl G3Bus {
     /// Drive an interrupt input: a level source (SCC, VIA) or a pulse.
@@ -51,6 +51,20 @@ impl G3Bus {
         })
     }
 
+    /// The bits of `v` were written to bank 0's clear register: an ATA
+    /// channel's interrupt that is acknowledged there goes down. The Mac
+    /// OS's dispatcher works from the level register, so it came back for
+    /// a line that stayed up, and the driver's handler had to wait until
+    /// the pulse had run out.
+    fn ack_ata_dma(&mut self, v: u32) {
+        for (cell, n) in [irq::ATA0_DMA, irq::ATA1_DMA].into_iter().enumerate() {
+            if v & (1 << n) != 0 {
+                self.ata_dma_line[cell] = 0;
+                self.set_irq(n, false);
+            }
+        }
+    }
+
     pub(crate) fn int_write(&mut self, off: u32, v: u32) -> bool {
         let (bank, reg) = match off {
             0x10..=0x1F => (1, off - 0x10),
@@ -71,7 +85,12 @@ impl G3Bus {
             // 0x80000000 to both clear registers and then works from
             // `level & enable`, leaving the devices to the 68k handlers.
             0x8 if v & 0x8000_0000 != 0 => self.int_event[bank] = 0,
-            0x8 => self.int_event[bank] &= !v,
+            0x8 => {
+                self.int_event[bank] &= !v;
+                if bank == 0 {
+                    self.ack_ata_dma(v);
+                }
+            }
             _ => {}
         }
         true

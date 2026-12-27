@@ -109,6 +109,10 @@ System 6.0.8 on that floppy leaves almost no room in its system heap, so mountin
 
 Blank disks made by older versions of Anubus had a fault in their catalog that the Installer trips over. Disks created now are fine. For an old one, erase it in the Finder (**Special > Erase Disk**) before installing.
 
+### Mac OS Install 9.2.2 stops at "Big System Morsels"
+
+The message is "Problems were encountered reading the source file 'Big System Morsels'. Installation cannot continue." Neither the CD image nor the disk is damaged: Apple's Installer has run out of the memory it gives itself, which depends on the timing of the run. Quit it and run **Mac OS Install** again onto the same disk. If it stops again, start the app with another fixed speed (for example `MAC_MIPS=120`, see "Speed" below) for the install.
+
 ### A disk on the PCI SCSI card is not seen
 
 Disks on the ATTO SCSI card (53C875) need a SCSI Manager 4.3 driver: make a blank disk on the Expansion Slots page and initialize it with Drive Setup (from the Mac OS 9 CD). Disks prepared with HD SC Setup or by packing a folder do not work there. Only sparse images can go on the card.

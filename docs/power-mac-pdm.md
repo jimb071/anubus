@@ -12,7 +12,7 @@ The Power Macintoshes of 1994 (Apple's "PDM" family: the 6100, the 7100 "Carl Sa
 - **Start-ups after the first** (2026-12-20): with the PRAM the first start left, the 7100 and the 8100 start System 7.5.3 to the Finder again, from the disk and from the System 7.5.3 CD. The 8500's second-start bus error does not happen here ("Second start-ups and Cuda's I2C answers", last section).
 - **The TV probes** (2026-12-23): Gestalt `'tv  '` is `0x3B` on these boards (Cuda answers the probes of absent TV chips without an error); the video digitizers are asked at every start and none registers or stays open, and no video-input driver is opened. **The 6100** did not start as first modelled: this ROM knows it as ID `3011`, not `3010` (the two sections after the next).
 - **The 6100/60 runs** (2026-12-23, last section): with the ID `A55A 3011` and its one SIMM bank at `0x08000000` it starts System 7.5.3 to the Finder with 8 MB (the board's alone) to 264 MB, twice with the PRAM carried over, from the disk and from the CD; in the desktop app as `pm6100` (8, 16, 24, 40 or 72 MB).
-- **The Mac OS knows which machine it is on** (2026-12-23, last section): `BoxFlag` is 69, 106 and 59 (Gestalt `'mach'` 75, 112, 65: the 6100/60, 7100/66 and 8100/80). The ROM picks it from the processor clock it measures with the 601's decrementer, which now counts nanoseconds; before, the measurement overflowed and all three were taken for other machines.
+- **The Mac OS knows which machine it is on** (2026-12-23, last section): `BoxFlag` is 69, 106 and 59 (Gestalt `'mach'` 75, 112, 65, as a program in the Mac reads it: the 6100/60, 7100/66 and 8100/80). The ROM picks it from the processor clock it measures with the 601's decrementer, which now counts nanoseconds; before, the measurement overflowed and all three were taken for other machines.
 - **The clocks are exact** (2026-12-26, last section): the ROM measures 60, 66 and 80 MHz and stores a bus clock of 30, 33 and 40 MHz, and the 601's real-time clock keeps the emulated second the VIA and Cuda keep.
 - **System 7.5.3 installs from Apple's CD** (2026-12-23): on the 6100, the 7100 and the 8100, started from the System 7.5 Version 7.5.3 CD, Installer 4.0.3's Easy Install fills a blank disk, and that disk then starts the machine on its own, twice, with the PRAM carried over ("Installing System 7.5.3 from the CD", last section).
 - **Not modelled:** SWIM3 (no floppy), MACE Ethernet and the Ethernet address ROM, NuBus cards, the HPV video card, the L2 cache, AMIC's native interrupt mode, the serial DMA, sound input.
@@ -301,7 +301,7 @@ The bus clock (`+8` of the same block) is still 0: the routine after (`$40303764
 | 7100/66 | 66,000,000 Hz | 62.7 MHz | 33,000,000 Hz | 0 | 106 | 112 |
 | 8100/80 | 80,000,000 Hz | 76.6 MHz | 40,000,000 Hz | 0 | 59 | 65 |
 
-(`'mach'` is `BoxFlag` plus 6; it was not asked again.)
+(`'mach'` was worked out here as `BoxFlag` plus 6; a program in the Mac has asked for it since and got the same, last section.)
 
 **The time base.** Two things were missing: a divider that is not a whole number, and the 601's folded branch. The ROM's loop ("The clock", previous section) has nine instructions a turn and takes the 601 eight cycles; the constant allows 8,214 cycles for its 9,218 instructions. So the model runs more instructions a second than the clock has cycles, and the real-time clock ticks against that rate:
 - `Model::instructions_per_second` is the clock times 4,609 / 4,107 (`CYCLE` / `INSTRUCTION`, the loop's own ratio): 67.3, 74.1 and 89.8 million.
@@ -319,7 +319,7 @@ The price: 12% more instructions make up an emulated second, so the boards run t
 
 **Tests.** `ppc-core`: `the_time_base_can_tick_at_a_fraction_of_an_instruction`, and the random-block comparison with fractional steps. `ppc-pdm`: `the_clocks_agree_on_every_model`, `uncached_reads_wait_a_bus_clock_with_the_hmcs_slower_timing`. `rom_start`: `system_7_5_3_starts_to_the_finder` asks for the exact two clocks and `BoxFlag` on each model.
 
-**Not verified:** the 2 to 1 ratio on a real board (general knowledge of these models; the ROM accepts what it measures); what Apple calls the HMC's bits (the meaning of bit 8 is read from the ROM's two timings); the 601's real instruction timing outside the ROM's loop; Gestalt `'pclk'` and `'bclk'` read back in the Mac; the 6100/66, 7100/80 and 8100/100 and 110, which are not modelled.
+**Not verified:** the 2 to 1 ratio on a real board (general knowledge of these models; the ROM accepts what it measures); what Apple calls the HMC's bits (the meaning of bit 8 is read from the ROM's two timings); the 601's real instruction timing outside the ROM's loop; ~~Gestalt `'pclk'` and `'bclk'` read back in the Mac~~ (they are, last section); the 6100/66, 7100/80 and 8100/100 and 110, which are not modelled.
 
 ## 2026-12-26: half a pointer in motion
 
@@ -362,4 +362,25 @@ A display does not show this: its beam is in the blank then.
 
 **Tests.** `the_rom_runs_compiled_from_both_its_addresses`; `rom_start`'s `system_7_5_3_starts_to_the_finder` wants under a fiftieth of the instructions interpreted on each model.
 
-**Not verified:** the frame rate in the app's window; heavier software than the Finder.
+**In the app's window** (release, `pm6100` with 40 MB, the same day): 59 to 61 frames a second, 99 to 101% speed, the status bar's CPU at 15 to 19%, from the grey desktop to an idle Finder.
+
+**Not verified:** heavier software than the Finder; the 7100 and the 8100 in the window.
+
+## 2026-12-26: a program asks Gestalt
+
+The values of `'mach'` above were `BoxFlag` plus 6. Now a program in the Mac has asked: a 68k application of 13 instruction words on a second disk ("Questions", SCSI ID 1), opened from the Finder under System 7.5.3 with the keyboard (Q and Command-O for the disk, A and Command-O for the application), calls `_Gestalt` for each selector and keeps the error and the response in its own code segment, where the test reads them. Every call returned no error:
+
+| Selector | 6100/60 | 7100/66 | 8100/80 |
+|---|---|---|---|
+| `'mach'` | 75 | 112 | 65 |
+| `'sysv'` | `0x0753` | `0x0753` | `0x0753` |
+| `'cput'` | `0x0101` (the 601) | `0x0101` | `0x0101` |
+| `'pclk'` | 60,000,000 | 66,000,000 | 80,000,000 |
+| `'bclk'` | 30,000,000 | 33,000,000 | 40,000,000 |
+| `'tv  '` | `0x3B` | `0x3B` | `0x3B` |
+
+The clocks are those the ROM measured, and `'tv  '` is what the Gestalt table gave on 2026-12-23.
+
+**Tests.** `ppc-pdm` `--test gestalt` (`a_program_asks_gestalt_which_machine_it_is_on`; release; the ROM, the driver and the 7.5.3 volume): all but `'tv  '`, on the three models. It also covers the keyboard and a second disk under the Finder. `rom_start`'s alert sound is played on all three models now, not the 7100 alone; `mac-desktop`'s `pdm_tests` checks on each that the chime reaches the app and that its keys, pointer and button reach the Mac OS (`KeyMap`, `Mouse`, `MBState`).
+
+**Not verified:** a PowerPC program's call; other systems than 7.5.3.

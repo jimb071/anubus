@@ -2735,6 +2735,7 @@ version = "0.1.0"
 dependencies = [
  "mac-core",
  "mac-devices",
+ "mac-files",
  "postcard",
  "ppc-core",
  "serde",

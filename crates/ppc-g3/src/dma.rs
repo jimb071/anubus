@@ -4,7 +4,7 @@
 //! and the pumps that run a cell's channels and bring its interrupt inputs
 //! up to date.
 
-use crate::{ata, dbdma, irq, G3Bus, ATA_STEP_CYCLES, ROM_BASE};
+use crate::{dbdma, irq, G3Bus, ATA_STATUS_CYCLES, ATA_STEP_CYCLES, ROM_BASE};
 
 /// How long a DBDMA channel's interrupt pulse lasts, in device cycles
 /// (7.8 MHz): about 130 microseconds.
@@ -51,32 +51,6 @@ pub(crate) fn pulse_ends(line: &mut u32, cycles: u32) -> bool {
     *line == 0
 }
 
-/// A drive that is still working on its command, as its DBDMA channel
-/// sees it: nothing to give or take yet.
-pub(crate) struct BusyDrive<'a>(pub(crate) &'a mut ata::AtaChannel);
-
-impl dbdma::DmaDevice for BusyDrive<'_> {
-    fn dma_read(&mut self, _buf: &mut [u8]) -> usize {
-        0
-    }
-
-    fn dma_write(&mut self, _buf: &[u8]) -> usize {
-        0
-    }
-
-    fn dma_done(&self) -> bool {
-        false
-    }
-
-    fn dma_start(&mut self) {
-        self.0.dma_start();
-    }
-
-    fn dma_status(&self) -> u8 {
-        self.0.dma_status()
-    }
-}
-
 /// The serial line as a DBDMA device: what is transmitted goes nowhere and
 /// nothing is ever received. The channels exist because the Mac OS serial
 /// driver (`SerialDMA`) starts a receive program when a port is opened and,
@@ -117,11 +91,7 @@ impl G3Bus {
     /// bring the cell's two interrupt inputs up to date.
     pub(crate) fn pump_ata(&mut self, cell: usize) {
         self.dma_maybe = true;
-        let (drive_irq, dma_irq) = if cell == 0 {
-            (irq::ATA0, irq::ATA0_DMA)
-        } else {
-            (irq::ATA1, irq::ATA1_DMA)
-        };
+        let drive_irq = [irq::ATA0, irq::ATA1][cell];
         if self.ata_busy[cell] > 0 {
             // The drive is still at it: no data moves and its interrupt
             // is not out yet (one that the host has taken back by reading
@@ -131,9 +101,16 @@ impl G3Bus {
                 self.set_irq(drive_irq, false);
             }
             self.ata_step[cell] = false;
+            self.pulse_ata_dma(cell);
             return;
         }
+        let waiting = self.ata[cell].irq();
         self.ata_dma[cell].run(&mut self.ram, &mut self.ata[cell]);
+        self.ata_data_moved(cell, waiting);
+        if self.ata_busy[cell] > 0 {
+            self.ata_step[cell] = false;
+            return;
+        }
         let level = self.ata[cell].irq();
         if level && !self.ata_line[cell] && self.ata_step[cell] {
             // A new assertion in answer to the host's access (the next
@@ -151,8 +128,28 @@ impl G3Bus {
         // the ATA Manager's DMA handler, so a zero-width pulse is never
         // seen there (the manager then reports error -9336 because it
         // neither got the interrupt nor finds the line high).
+        self.pulse_ata_dma(cell);
+    }
+
+    /// The channel's own interrupt, if a descriptor asked for it.
+    fn pulse_ata_dma(&mut self, cell: usize) {
         let line = pulse(&mut self.ata_dma[cell], &mut self.ata_dma_line[cell]);
-        self.set_pulse(dma_irq, line);
+        self.set_pulse([irq::ATA0_DMA, irq::ATA1_DMA][cell], line);
+    }
+
+    /// The channel of `cell` has just run; `waiting` is whether the drive
+    /// had its interrupt up before. If the drive's command ended with the
+    /// data that moved, the channel's interrupt is out at once and the
+    /// drive's comes [`ATA_STATUS_CYCLES`] later. The Mac OS's ATA driver
+    /// builds programs of up to eight transfers and answers the interrupt
+    /// of a full one with a follow-up program, an empty one if all the data
+    /// is there; a drive that reports itself done before that has run
+    /// makes the driver fail the read (-9336, seen by programs as -36).
+    pub(crate) fn ata_data_moved(&mut self, cell: usize, waiting: bool) {
+        if !waiting && self.ata[cell].irq() {
+            self.ata_busy[cell] = ATA_STATUS_CYCLES;
+            self.pulse_ata_dma(cell);
+        }
     }
 
     /// Run the MESH cell's DBDMA channel and bring its two interrupt

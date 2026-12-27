@@ -15,3 +15,7 @@ mac-devices = { path = "../mac-devices" }
 mac-core = { path = "../mac-core" }
 serde = { version = "1", features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["use-std"] }
+
+[dev-dependencies]
+# The resource fork of the little application `tests/gestalt.rs` runs.
+mac-files = { path = "../mac-files" }

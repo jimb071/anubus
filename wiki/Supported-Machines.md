@@ -35,7 +35,7 @@ Anubus emulates thirty-one Macintosh models, from the 1984 Macintosh 128K to the
 | Power Macintosh 7100/66 (`pm7100`) | PowerPC 601 | `9FEB69B3` | 16 to 128 MB | System 7.5.3 |
 | Power Macintosh 8100/80 (`pm8100`) | PowerPC 601 | `9FEB69B3` | 16 to 128 MB | System 7.5.3 |
 | Power Macintosh 8500/120 (`pm8500`) | PowerPC 604 | `96CD923D` (or `9630C68B`) | 16 MB to 1 GB | System 7.5.3 |
-| Power Macintosh G3 (Beige) (`g3beige`) | PowerPC 750 | `79D68D63` (or `78F57389`, `78FDB784`) | 32 to 256 MB | Mac OS 8.5, 9.0.4, 9.2.2 |
+| Power Macintosh G3 (Beige) (`g3beige`) | PowerPC 750 | `79D68D63` (or `78F57389`, `78FDB784`) | 32 to 256 MB | Mac OS 8.5, 8.6, 9.0.4, 9.2.2 |
 | Power Macintosh G3 (Blue & White) (`g3bw`) | PowerPC 750 | Boot ROM 1.1f4, CRC32 `35C1363F` (from the firmware updater) | 64, 128, 256 MB | Mac OS 9.2.2 |
 | Power Macintosh G4 (PCI Graphics) (`g4yikes`) | PowerPC 7400 | The Blue & White G3's boot ROM 1.1f4 | 64, 128, 256 MB | Mac OS 9.2.2, Mac OS X 10.2 |
 | Power Macintosh G4 (AGP Graphics) (`g4sawtooth`) | PowerPC 7400 | Boot ROM 4.2.8f1, CRC32 `EF98482C` (from the firmware updater) | 64 MB to 2 GB | Mac OS 9.2.2, Mac OS X 10.2 |
@@ -374,7 +374,7 @@ Not emulated yet: the floppy drive (SWIM3), Ethernet (MACE), video input. Its Op
 | Sound | Screamer: the start-up chime and alert sounds |
 | Ethernet | Built-in, connected to the host's network through the NAT (DHCP gives the Mac 10.0.2.15) |
 | Accepted systems | Mac OS 8.0 to 9.2.2 |
-| Known to start | Mac OS 8.5, 9.0.4 and 9.2.2, from CD and from an ATA hard disk; Mac OS 9.2.2 also from a SCSI hard disk |
+| Known to start | Mac OS 8.5, 9.0.4 and 9.2.2, from CD and from an ATA hard disk; Mac OS 8.6 (the update to 8.5) from an ATA hard disk; Mac OS 8.5, 8.6 and 9.2.2 also from a SCSI hard disk |
 
 Limitations: the second ATA disk (the slave) is only seen with the later ROM, `78F57389`. 800K floppies (SWIM3), sound input, 1920x1080 and the Rage Pro are not supported. A USB card in a slot is found by Open Firmware, but Mac OS 9.2.2 has no USB support for this machine.
 

@@ -2139,6 +2139,8 @@ The Radeon 7500's 3D engine can draw on the host's GPU through wgpu (`mac_device
 
 **4. The "Big System Morsels" stop is the Installer running out of its own heap (not fixed).** At the stop the Installer's application zone (`ApplZone` at `$2AA`, about 800 KB) has 23,904 bytes free and `ResErr` (`$A60`) is -108, `memFullErr`, followed by -61. Runs that finish go as low as about 13,000 bytes free without an error. The two kinds of run read identical data. They differ in the sizes the Installer chooses for its buffers, which follow how its asynchronous reads and writes happen to interleave: after a flush a failing run re-acquired a 207,344-byte buffer where a passing one took 89,616, and the error followed a 12,400-byte allocation a little later.
 
+(2026-12-26: traced to the allocation, the last section. It is the Installer engine's heap, as said here, and not the fault that stopped Mac OS 8.5's Installer on the Beige G3 with the same words.)
+
 It does not depend on the card or on either fix:
 
 | Changed for the run | Stops |
@@ -2321,3 +2323,35 @@ Tests: `radeon_3d::tests::repeated_draws_reuse_their_lists` (the lists' capaciti
 - The file's last word is the Adler-32 of everything before it.
 
 `fw_update::binary_rom(file, Some("Sawtooth"))` builds the ROM and checks every sum; with the `Sawtooth` record the result is the known 4.2.8f1 image byte for byte (CRC32 `EF98482C`). `fw_update::firmware_in_update` finds the firmware file in a MacBinary or NDIF image, a StuffIt archive holding one, or a plain volume, and says when a `.smi`/`.img`/`.dmg` was copied without its resource fork. The command line is `mac-disk-manager extract-rom UPDATE [OUT.rom] [--model NAME] [--force]`: with no model on a file that has several, it lists them; it names the ROM from `rom_db` only when the CRC matches (the other models' images share the build but not the bytes) and never writes over a file without `--force`. Fixture test: `fw_update::tests::the_g4_update_gives_the_sawtooth_boot_rom`. **Not done:** the same action in the disk manager's window.
+
+## 2026-12-26: the ATA cells' interrupts in order; the "Big System Morsels" stop traced
+
+**The ATA cells.** They had the Beige G3's fault ([ppc-g3.md](ppc-g3.md), "Mac OS 8.5 installs"): a command that ended with a DMA transfer was done in the same instant as its last byte, so the drive's interrupt came with the channel's. They also let a channel started while the drive was still working on its command move the data at once. Now (`ppc-g4` `ata.rs`):
+- the channel's interrupt is out with the last byte, and the drive's comes `ATA_STATUS_CYCLES` (0.5 ms) later (`AtaCell::data_moved`);
+- a channel started while the drive is busy waits for it (`mac_devices::ata::BusyDrive`, moved there from `ppc-g3`).
+
+The G3's other half, an acknowledge that did not take the line down, has no counterpart here. Heathrow has a clear register; the OpenPIC takes the channel's interrupt as one edge and forgets it when the processor acknowledges it (`Mpic::acknowledge`, and `the_openpic_latches_an_edge_until_it_is_acknowledged`).
+
+**It does not cure "Big System Morsels".** Mac OS Install 9.2.2 from its CD onto a blank disk on the ATA cell, 128 MB, 20 instruction rates from 60 to 400 MIPS:
+
+| | Installed | Stopped |
+|---|---|---|
+| Before | 18 | 2 (60 and 400 MIPS) |
+| With the change | 18 | 2 (80 and 100 MIPS) |
+
+So the change only moves which rates stop. It stays because it is the order a real drive and channel have, and the one 8.5's driver needs.
+
+**What the stop is.** Traced from a state just before it (80 MIPS), every negative result up to the engine's error 2232, the one that shows this alert:
+1. The engine ("Installer Engine", its own program with a 2,048,000-byte partition) reads the source ahead into handles and queues them, up to 250, for writing. It asks for one more and gets -108, `memFullErr`. No read failed.
+2. It is prepared for that: it writes the queue out to free the memory, and tries again.
+3. But writing begins with opening a resource file, and that open gets -108 too, for there is no memory left for it. The engine gives up, and names the file it was reading.
+
+How far reading runs ahead of writing decides whether it gets there, hence the dependence on timing.
+
+**Checked by giving it memory.** On a scratch copy of the CD's image with only the engine's `SIZE` raised by 4 MB (both copies of it), all five configurations that had stopped install (the four above and 70 MIPS onto the SCSI card's disk), and so do 35 more runs at rates from 62 to 266 MIPS. None stops. **So this is a limit of Apple's Installer, not a fault found in the emulator.** Installing again, or at another speed, gets past it.
+
+This replaces two statements above: the zone with some 24,000 bytes free belonged to "Mac OS Install", the front end, not to the engine; and the allocation that fails is now known.
+
+**Tests.** `ata::tests::the_channel_interrupts_before_the_drive_says_it_is_done` (no files). The installs above were made by a temporary program, not kept: the kept one is `mac_os_starts_from_a_disk_on_a_pci_scsi_card`.
+
+**Not verified:** whether a real G4 with a fast drive meets the same stop; the 0.5 ms against a real drive.

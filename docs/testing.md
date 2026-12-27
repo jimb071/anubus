@@ -8,7 +8,7 @@ system software, and how those tests find their files and are run.
 - A fresh clone has no ROMs, disks or CD images (the repository cannot
   ship Apple's files; `.gitignore` keeps `roms/`, `disks/` and the image
   extensions out). On it, `cargo test --workspace` passes in a debug build
-  (1,814 tests on 2026-12-26, 0 failures) and with `--release` / `--profile fast`. Every
+  (1,822 tests on 2026-12-26, 0 failures) and with `--release` / `--profile fast`. Every
   test that needs a missing file passes without checking anything and prints
   one `skipped: missing <file>` line on standard error.
 - With the files present, `sh scripts/fixture-tests.sh` runs the whole
@@ -169,6 +169,7 @@ reported `missing`:
 | `disks/Macintosh/System Software (extracted)/Installed Base Images/System 7.5.3 - IIci 80MB.hda` | 80.0 |
 | `disks/Macintosh/System Software (extracted)/Installed Base Images/System 7.5.5 - IIci 80MB.hda` | 80.0 |
 | `disks/Macintosh/System Software (extracted)/Performa 580CD/Performa CD.toast` | 300.6 |
+| `disks/Macintosh/System Software (extracted)/System 8.6 Update/Mac OS 8.6 Update.hfv` | 70.0 |
 | `disks/Macintosh/System Software/Apple Mac OS 7.1 (3.5-1.44mb)/Disk Tools.img` | 1.4 |
 | `disks/Macintosh/System Software/Apple Mac OS 7.5 (3.5-1.44mb)/SSW750_DiskTools.img` | 1.4 |
 | `disks/Macintosh/System Software/Apple Mac OS 7.5.3/System753.iso` | 255.0 |
@@ -281,6 +282,7 @@ and skipped without their files (strict mode fails instead):
 
 - the `mac-classic` `boot_*`, `screen_buffer` and `scsi_probe` suites (149 since 2026-12-20, with `boot_lc580`'s `system_7_5_3_starts_the_lc_580_again_with_the_pram_it_left`: two start-ups each from the IIci's System 7.5.3 image and the System 7.5.3 CD with the PRAM the first left);
 - `ppc-g3` `blue_white`, `mac_os`, `mac_os_hd`, `open_firmware` (45 since 2026-12-18) and `install_yosemite` (2 since 2026-12-23: Mac OS 9.2.2 installed from its CD on the Blue and White G3 and on the Power Mac G4 (PCI Graphics), then two starts from the new disk; about five minutes for the pair);
+- `ppc-g3` `install_8_5` (2, 2026-12-26): `mac_os_8_5_installs_starts_and_takes_the_8_6_update` and `..._on_a_scsi_disk`: Mac OS 8.5 installed from its CD on the Beige G3 onto a blank ATA or SCSI disk, a start from it, the Mac OS 8.6 Update and a start of 8.6; about five minutes for the pair. The ATA disk's driver comes from `disks/G3_9.2.2_Sparse_2047MB_ID0.hda`, the SCSI disk's is `disks/apple_scsi_driver.bin`;
 - `ppc-g3` `mac_os_x` (2, 2026-12-26): `mac_os_x_10_2s_installer_writes_to_the_disk_on_the_blue_and_white_g3` and `mac_os_x_10_2s_installer_writes_to_the_disk_on_the_power_mac_g4_pci`: Mac OS X 10.2's Installer from disc 1 (`disks/Apple Mac OS X 10.2.0 (Build 6C115)/disk1.iso`) to its first 20,000 blocks on a scratch copy of `disks/G4_OSX_10.2_Setup.hda`, a state restored on the way; also the Blue and White's boot ROM and the Rage 128 PCI card's ROM. About two minutes for the pair;
 - `ppc-g4` `anubus`, `big_disk`, `mac_os`, `mac_os_hd`, `mac_os_x`,
   `open_firmware`, `two_gigabytes`, `voodoo` (42);
@@ -304,9 +306,11 @@ and skipped without their files (strict mode fails instead):
   grey desktop and the "?" disk with RAM sizing and no stray accesses,
   and System 7.5.3 to the Finder on the 7100, through a saved state, and
   the 8100, which also needs `disks/apple_scsi_driver.bin` and `Startup
-  7.5.3.hfv` (or its copy `disks/Startup_7.5.3.hfv`); on the 7100 the
-  Finder's alert sound, whole and unclipped; the board's 18 other tests
+  7.5.3.hfv` (or its copy `disks/Startup_7.5.3.hfv`); on each the
+  Finder's alert sound, whole and unclipped (all three since 2026-12-26); the board's 18 other tests
   and the 601's 12 in `ppc-core` need no file);
+- `ppc-pdm` `gestalt` (1, 2026-12-26): `a_program_asks_gestalt_which_machine_it_is_on` takes the same ROM, driver and volume as `rom_start`; the disk with the application is made in the test;
+- `mac-desktop` `mark_driver_tests` (2, 2026-12-26): a scratch copy of `disks/20MB_Test.hda`, unmarked and then repaired, beside `Startup 7.5.3.hfv` on the 8500 (its ROM, `disks/apple_scsi_driver.bin`) and beside a scratch copy of `disks/G3_9.2.2_Sparse_2047MB_ID0.hda` on the Beige G3;
 - the machine tests in mac-desktop's `tests.rs`, which build and boot
   profiles (the 8500's,
   `the_8500_default_profile_boots_7_5_3_to_the_finder_and_quick_saves`,

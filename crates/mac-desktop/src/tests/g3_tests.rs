@@ -1,6 +1,6 @@
 use crate::*;
 
-fn g3_profile() -> Profile {
+pub(super) fn g3_profile() -> Profile {
     config::default_profiles()
         .into_iter()
         .find(|(f, _)| *f == "g3beige.toml")
@@ -435,10 +435,25 @@ fn the_g3_profile_starts_mac_os_9_2_2_from_a_scsi_disk() {
     assert!(mac.fault().is_none());
 }
 
-/// The volumes the File Manager has mounted, by name (the VCB queue at
-/// `$356`, read through the processor's translation once data translation
-/// is on, as `ppc-g3`'s own tests read it).
-fn g3_volumes(mac: &mut Mac) -> Vec<String> {
+/// The volumes the File Manager has mounted, by name: the VCB queue at
+/// `$356`, read through `byte` (a byte of the Mac's logical memory).
+pub(super) fn volume_queue(byte: impl Fn(u32) -> u8) -> Vec<String> {
+    let long = |ea: u32| (0..4).fold(0u32, |v, k| v << 8 | u32::from(byte(ea + k)));
+    let mut out = Vec::new();
+    let mut vcb = long(0x358);
+    while vcb != 0 && out.len() < 16 {
+        let len = byte(vcb + 44).min(27);
+        let name: Vec<u8> = (0..u32::from(len)).map(|k| byte(vcb + 45 + k)).collect();
+        out.push(mac_core::hfs_read::mac_roman(&name));
+        vcb = long(vcb);
+    }
+    out
+}
+
+/// The G3's mounted volumes ([`volume_queue`]), read through the
+/// processor's translation once data translation is on, as `ppc-g3`'s own
+/// tests read it.
+pub(super) fn g3_volumes(mac: &mut Mac) -> Vec<String> {
     let Mac::G3(g) = mac else {
         panic!("not the G3");
     };
@@ -460,16 +475,7 @@ fn g3_volumes(mac: &mut Mac) -> Vec<String> {
             .and_then(|pa| m.bus.peek8(pa))
             .unwrap_or(0)
     };
-    let long = |ea: u32| (0..4).fold(0u32, |v, k| v << 8 | u32::from(byte(ea + k)));
-    let mut out = Vec::new();
-    let mut vcb = long(0x358);
-    while vcb != 0 && out.len() < 16 {
-        let len = byte(vcb + 44).min(27);
-        let name: Vec<u8> = (0..u32::from(len)).map(|k| byte(vcb + 45 + k)).collect();
-        out.push(mac_core::hfs_read::mac_roman(&name));
-        vcb = long(vcb);
-    }
-    out
+    volume_queue(byte)
 }
 
 /// The Drives page's rows as a person fills them on a Beige G3: the Mac OS
@@ -592,9 +598,10 @@ fn the_beige_g3_mounts_scsi_disks_beside_its_ata_start_up_disk() {
 /// With a System on an ATA disk, on a SCSI disk and on a disk on a PCI SCSI
 /// card (at the same ID), and blank parameter RAM, the Beige G3 starts from
 /// the one the profile's Start-up disk names; the ROM alone takes the SCSI
-/// one (the test above). Told by which disk the system is read from
-/// (scratch copies; skipped without the files, and the card left out
-/// without its ROM).
+/// one (the test above). The same for a SCSI disk at the last ID and, when
+/// its image is there, the CD (Mac OS 9.0.4's). Told by which disk the
+/// system is read from (scratch copies; skipped without the files, and the
+/// card left out without its ROM).
 #[test]
 fn the_beige_g3_starts_from_the_disk_the_profile_names() {
     if cfg!(debug_assertions) {
@@ -619,7 +626,17 @@ fn the_beige_g3_starts_from_the_disk_the_profile_names() {
     };
     p.scsi_hd = Some(copy(&ata, "ata.hda"));
     p.set_scsi_disk(2, Some(copy(&scsi, "scsi2.hda")));
-    let mut choices = vec![("hd", 0), ("scsi:2", 1)];
+    p.set_scsi_disk(6, Some(copy(&scsi, "scsi6.hda")));
+    let mut choices = vec![("hd", 0), ("scsi:2", 1), ("scsi:6", 3)];
+    let cd = config::resolve(
+        "disks/Macintosh/System Software/Installation CD/Mac_OS_9.0.4_English-International.iso",
+    );
+    if mac_core::fixtures::exists(&cd) {
+        let cd = mac_core::fixtures::locate(&cd);
+        p.scsi_cd
+            .insert("3".into(), cd.to_string_lossy().into_owned());
+        choices.push(("cd", 4));
+    }
     p.slots.pci.insert("B1".into(), "scsi-53c875".into());
     if config::pci_card_rom(&p, "B1").is_ok() {
         let disks = [("2".to_string(), copy(&scsi, "card2.hda"))].into();
@@ -634,31 +651,44 @@ fn the_beige_g3_starts_from_the_disk_the_profile_names() {
         // be checked, which reads as much as starting from it.
         copy(&ata, "ata.hda");
         copy(&scsi, "scsi2.hda");
+        copy(&scsi, "scsi6.hda");
         if p.slots.pci.contains_key("B1") {
             copy(&scsi, "card2.hda");
         }
         p.boot_device = choice.into();
         let (mut mac, _, warn) = build_machine(&p).expect("builds");
         assert!(warn.is_empty(), "{warn:?}");
-        // Blocks read from ATA, commands to SCSI 2 and blocks read on the
-        // card, until one of them is far past what looking at the disk
-        // takes.
+        // Blocks read from ATA, commands to SCSI 2, blocks read on the
+        // card, commands to SCSI 6 and blocks read from the CD, until one
+        // of them is far past what looking at the disk takes.
         let counts = |mac: &mut Mac| {
             let Mac::G3(g) = mac else {
                 panic!("not the G3");
             };
             let ata = g.g3.bus.ata[0].drives[0].as_ref().expect("the ATA disk");
-            let (ata, mesh) = (ata.blocks_read, g.g3.bus.mesh.scsi_commands[2]);
+            let (ata, mesh) = (ata.blocks_read, g.g3.bus.mesh.scsi_commands);
+            let cd = g.g3.bus.ata[1].drives[0].as_ref();
+            let cd = cd.map_or(0, |d| d.blocks_read);
             let card = g.g3.pci_card("B1").and_then(|c| c.scsi());
             let card = card.map_or(0, |s| s.targets.blocks_read);
-            [ata >= 20_000, mesh >= 1_000, card >= 20_000]
+            [
+                ata >= 20_000,
+                mesh[2] >= 1_000,
+                card >= 20_000,
+                mesh[6] >= 1_000,
+                cd >= 5_000,
+            ]
         };
         let mut frames = 0;
-        while counts(&mut mac) == [false; 3] {
+        while counts(&mut mac) == [false; 5] {
             mac.step_frame();
             frames += 1;
             assert!(frames < 6_000, "{choice}: no start-up disk was read");
         }
-        assert_eq!(counts(&mut mac), [0, 1, 2].map(|k| k == disk), "{choice}");
+        assert_eq!(
+            counts(&mut mac),
+            [0, 1, 2, 3, 4].map(|k| k == disk),
+            "{choice}"
+        );
     }
 }

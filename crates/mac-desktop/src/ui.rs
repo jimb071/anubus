@@ -1756,6 +1756,56 @@ mod tests {
         }
     }
 
+    /// The rest of that list: with a disk at every SCSI ID the row can
+    /// take (3 is the CD-ROM drive's while a disc is in it) each is offered
+    /// under its own ID and gives the ROM's record; the CD does too; and a
+    /// disk chosen and then ejected stays in the list, so the choice shows,
+    /// but writes no record, until Automatic is picked.
+    #[test]
+    fn every_scsi_id_and_the_cd_can_start_the_beige_g3() {
+        let mut profile = crate::config::model_profile(
+            crate::config::model_info("g3beige").expect("the G3 is a model"),
+        );
+        let size = (900, 760);
+        let drives = crate::panel::Panel::select_drives_tab;
+        // The list's entry `n` clicked: the profile after it.
+        let pick = |profile: &Profile, n: usize| {
+            page_shot_draft(profile, drives, None, Vec::new(), "g3-ids.ppm", size);
+            let combo = widget_at("boot-device");
+            let open = click_at(combo.0, combo.1);
+            page_shot_draft(profile, drives, None, open.clone(), "g3-ids1.ppm", size);
+            let at = widget_at(&format!("boot-device.{n}"));
+            let mut events = open;
+            events.extend(click_at(at.0, at.1));
+            page_shot_draft(profile, drives, None, events, "g3-ids2.ppm", size)
+                .2
+                .unwrap()
+        };
+        let record = crate::config::startup_record;
+        for id in 2..=6u8 {
+            profile.set_scsi_disk(id, Some(format!("disks/{id}.hda")));
+        }
+        for id in 2..=6u8 {
+            let picked = pick(&profile, usize::from(id) + 1);
+            assert_eq!(picked.boot_device, format!("scsi:{id}"));
+            assert_eq!(record(&picked), Some([id << 3, 1, 0, 0]));
+        }
+        profile.set_scsi_disk(3, None);
+        profile
+            .scsi_cd
+            .insert("3".into(), "disks/install.iso".into());
+        let picked = pick(&profile, 2);
+        assert_eq!(picked.boot_device, "cd");
+        assert_eq!(record(&picked), Some([1, 0, 0x20, 0]));
+        // (Automatic, hard disk, CD, then IDs 2, 4, 5 and 6.)
+        let mut picked = pick(&profile, 6);
+        assert_eq!(picked.boot_device, "scsi:6");
+        picked.set_scsi_disk(6, None);
+        assert_eq!(record(&picked), None);
+        assert_eq!(pick(&picked, 6).boot_device, "scsi:6");
+        assert_eq!(pick(&picked, 0).boot_device, "");
+    }
+
     /// In a small window the panel shrinks to fit: it never extends past the
     /// viewport, so the footer with its buttons stays on screen.
     #[test]

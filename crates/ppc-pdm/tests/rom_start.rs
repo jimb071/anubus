@@ -2,7 +2,7 @@
 //! chime, RAM sizing, the grey desktop with the blinking "?" disk when
 //! there is no start-up disk, and System 7.5.3 from a SCSI disk to the
 //! Finder on the 7100 and the 8100 (with a saved state restored on the
-//! way), where the 7100's Finder plays the alert sound. Needs
+//! way), where the Finder plays the alert sound. Needs
 //! `roms/PowerPC/PowerMac6100-7100-8100_9FEB69B3.rom`; release only. The
 //! start-ups from disk also need `disks/apple_scsi_driver.bin` and the
 //! System 7.5.3 start-up volume (`Startup 7.5.3.hfv`, or its copy
@@ -201,9 +201,7 @@ fn system_7_5_3_starts_to_the_finder() {
             assert!(in_blocks > 50 * stepped, "{model:?}: {in_blocks} {stepped}");
         }
         a_moving_pointer_is_whole_in_every_frame(&mut m);
-        if model == Model::Pm7100 {
-            the_finder_beeps(&mut m);
-        }
+        the_finder_beeps(&mut m);
     }
 }
 

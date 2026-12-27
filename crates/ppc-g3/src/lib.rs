@@ -67,7 +67,7 @@ pub use machine::BeigeG3;
 
 // The I/O cells this machine shares with later Power Macs (KeyLargo has the
 // same ones) live in `mac-devices`; the old paths keep working.
-pub use mac_devices::ata::{ATA_COMMAND_CYCLES, ATA_STEP_CYCLES};
+pub use mac_devices::ata::{ATA_COMMAND_CYCLES, ATA_STATUS_CYCLES, ATA_STEP_CYCLES};
 pub(crate) use mac_devices::bytes;
 pub use mac_devices::console::plain_text;
 pub use mac_devices::{ata, dbdma, ddc, hid, ohci, pci, screamer, usb_card};

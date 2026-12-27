@@ -10,6 +10,7 @@ The sections are a chronological lab notebook: each phase records what was found
 - The on-board ATI can be left out (`G3Bus::ati` `None`; the desktop's `[slots] onboard_video = false`): Mac OS 9.2.2 then starts with a PCI display card as its only screen ([anubus-display.md](anubus-display.md), 2026-12-09).
 - In the desktop: runs as `g3beige` with save states (format 12, `G3BEIGEC`, since 2026-12-18: MESH's state gained a field, "SCSI disks on MESH" at the end; format 11, `G3BEIGEB`, from 2026-12-13; format 10, `G3BEIGEA`, from 2026-12-09: every older format is refused by its header, see [anubus-display.md](anubus-display.md), "Save-state formats"), disk write-back, and NVRAM and PRAM persistence (`pram/nvram-g3beige.bin`, `pram/pram-g3beige.bin`).
 - The Blue and White G3 and the Power Mac G4 (PCI Graphics) on their own board (`Board::Yosemite`, the section of 2026-12-13): Mac OS 9.2.2 installs from its CD onto a blank Ultra ATA disk (Drive Setup, Mac OS Install) and starts from it, on both (2026-12-23, the last section). The board's time base is 14 MHz of guest time since then: at 10 MHz Mac OS 9's clock ran 5.4 times slow. Mac OS X 10.2 installs from its two CDs and runs to the Finder on both since 2026-12-24 (the last section).
+- Mac OS 8.5 installs from its CD onto an ATA or a SCSI disk and starts from it, and the Mac OS 8.6 Update runs on either (2026-12-26, the last section).
 - Speed (2026-12-08, the last section): the devices are brought up to date every 80 device cycles unless one is in a timed exchange (Cuda, ATA, the DBDMA interrupt pulses, serial), then every 15 as before; 6 to 29 % more instructions a second headless.
 - The Blue and White G3 (`Board::Yosemite`, desktop model `g3bw`, 2026-12-13, the last section): Open Firmware 3.1.1, Mac OS 9.2.2 and Mac OS X 10.2 (to its window server) from a disk on the CMD646 Ultra ATA controller or on Paddington's cell, with a Rage 128 card as the screen; the card's 3D engine draws QuickDraw 3D under Mac OS 9.2.2, on the CPU or the host GPU; no FireWire.
 - The Power Mac G4 (PCI Graphics, "Yikes!", `PowerMac1,2`; desktop model `g4yikes`, 2026-12-13, the last section): the Blue and White's board with a 7400, on the Blue and White's firmware let onto that processor and renamed by `nvramrc` (no boot ROM of the machine itself is known here); Open Firmware 3.1.1 and Mac OS 9.2.2 to the Finder.
@@ -85,7 +86,7 @@ With ROM 79D68D63 (and 78F57389) and a Mac OS install CD image in the ATAPI driv
 
 *ATAPI additions* (`ata.rs`): READ CD for user data, READ TOC format 2 (the full TOC: points A0, A1, A2 and track 1; the format is also taken from byte 9 bits 7-6), SET CD SPEED `$BB`. (6)
 
-*The DBDMA interrupt has a width.* The disc's driver reads with DMA; the ATA Manager (native code in the ROM, `0xFFEE....`) enables Heathrow lines 3 and 14, programs `INPUT_MORE..., NOP (interrupt always), STOP`, and its DMA handler (`0xFFEE62BC`, reached through the level-4 dispatcher) only sets a flag; when the drive's interrupt comes without that flag it looks at the *level* register for line 3 (`0xFFEE634C`) and reports error -9336 if it is low, which made the driver mark every sector it read as bad and the ROM eject the disc. A zero-width pulse is seen by neither the nanokernel nor the dispatcher; a line held until the channel is stopped never lets the dispatcher's loop end (the handler touches no hardware). So the line is a pulse of `DMA_PULSE_CYCLES` = 1024 device cycles (about 130 microseconds), ended early when RUN is cleared; the real width is not known. (7)
+*The DBDMA interrupt has a width.* The disc's driver reads with DMA; the ATA Manager (native code in the ROM, `0xFFEE....`) enables Heathrow lines 3 and 14, programs `INPUT_MORE..., NOP (interrupt always), STOP`, and its DMA handler (`0xFFEE62BC`, reached through the level-4 dispatcher) only sets a flag; when the drive's interrupt comes without that flag it looks at the *level* register for line 3 (`0xFFEE634C`) and reports error -9336 if it is low, which made the driver mark every sector it read as bad and the ROM eject the disc. A zero-width pulse is seen by neither the nanokernel nor the dispatcher; a line held until the channel is stopped never lets the dispatcher's loop end (the handler touches no hardware). So the line is a pulse of `DMA_PULSE_CYCLES` = 1024 device cycles (about 130 microseconds), ended early when RUN is cleared or, on the ATA channels, when the line's own bit is written to the clear register (2026-12-26, the last section); the real width is not known. (7)
 
 *DBDMA command pointer.* For a long read the manager reloads `CommandPtrLo` and sets RUN|WAKE while the channel sits on a STOP with RUN still set; the pointer is now taken whenever the channel is not ACTIVE. (8)
 
@@ -733,7 +734,7 @@ The repeated ATA attach code of the G3, the G4 and the LC 580 is one helper (`bu
 - ROM 79D68D63 never looks at the ATA slave; 78F57389 does.
 - Tests: `ppc-g3` `the_start_up_record_is_put_in_when_the_rom_reads_it`; `mac-desktop` `config::tests`, `validate::tests` and `ui::tests` (`start_up`), and `g3_tests::the_beige_g3_...` with the real ROM.
 
-**Not verified:** why the unmarked volume mounted in the first start (which driver served it). A real Beige G3's choice between an ATA and a SCSI System with cleared PRAM was not looked up. ~~The record for a disk on a PCI SCSI card.~~ (Found 2026-12-26, last section.) Starting from ATA with a Drive Setup data disk (no System) on SCSI was not tried: no such image exists yet. An image made before the fix was not repaired or tried again (`mac-disk-manager mark-driver` adds the mark since 2026-12-26, [storage-and-hfs.md](storage-and-hfs.md)).
+**Not verified:** why the unmarked volume mounted in the first start (which driver served it). A real Beige G3's choice between an ATA and a SCSI System with cleared PRAM was not looked up. ~~The record for a disk on a PCI SCSI card.~~ (Found 2026-12-26, last section.) Starting from ATA with a Drive Setup data disk (no System) on SCSI was not tried: no such image exists yet. An image made before the fix mounts here once `mac-disk-manager mark-driver` has repaired it (2026-12-26, [storage-and-hfs.md](storage-and-hfs.md)).
 
 ## The crate in several files (2026-12-23)
 
@@ -862,3 +863,45 @@ Each starts from disc 1 with a scratch copy of `disks/G4_OSX_10.2_Setup.hda` on 
 A sparse disk's sectors are in its file and not in a state: the machine that loads one must have the disk attached first, as the app does. Without it the Installer said "There were errors installing the software".
 
 **Not verified:** two PCI SCSI cards at once, or a card other than the 53C875; a card's disk as the start-up disk through the app's own window; the Installer's test past its first 20,000 blocks (the runs of 2026-12-24 went to the end).
+
+**The rest of the start-up choices** (2026-12-26). `g3_tests::the_beige_g3_starts_from_the_disk_the_profile_names` also starts from SCSI ID 6 and from the CD-ROM drive (the Mac OS 9.0.4 CD) with a System on every drive; `ui::tests::every_scsi_id_and_the_cd_can_start_the_beige_g3` clicks every SCSI ID, the CD and Automatic in F12 > Drives, and a disk ejected after it was chosen. *Not verified:* the ATA slave as the start-up disk (ROM 79D68D63 never looks at it, and the list does not offer it).
+
+## Mac OS 8.6, a try that stopped at 8.5's Installer (2026-12-26; fixed, see the next section)
+
+There is no Mac OS 8.6 CD in the collection, but there is the Mac OS 8.6 Update, which needs an installed 8.5, and the Mac OS 8.5 CD. Tried on the Beige G3 with the runner: the 8.5 CD in the ATAPI drive, a blank 1,000 MB disk (`hda::create_sparse_hda`) at SCSI ID 0.
+
+- The CD starts to its Finder, the blank disk mounts, and Mac OS Install takes it as the destination (997 MB available). It says that the disk's driver "cannot be updated" because it is "not an Apple hard disk"; Continue goes on.
+- **It then stops with "Problems were encountered reading the source file ...", in all four runs:** "System Extras" at 100 and 150 MIPS (128 MB of RAM); "Courier New" at 266 MIPS (128 MB) and at 100 MIPS with 256 MB. By then between 40 and 110 MB of the sparse image's file were in use.
+- **Not the CD's image**, it seems: the file named changes with the timing. A fifth run, the last one repeated with the drives logged, ended with the ATAPI drive's error register at 0 and no selection time-out at SCSI ID 0; the status of each command was not seen.
+
+**All of this was one fault of the emulator's**, found the same day: the next section.
+
+## Mac OS 8.5 installs, and takes the 8.6 Update (2026-12-26)
+
+**The cause.** The Installer shows "Problems were encountered reading the source file" for any error of a read except -108. The error was -36 (`ioErr`) from a read of the CD: not memory (5.4 MB were free in its heap at one stop), and not the CD's image.
+
+Mac OS 8.5's ATA driver moves a read with DBDMA programs of at most eight data descriptors, then `NOP` (interrupt always) and `STOP`. When a read fills all eight (255 blocks do: seven of 65,520 bytes and one of 63,600), the driver answers the channel's interrupt with a follow-up program, an empty one if all the data is there, and only then counts the DMA as done. If it handles the drive's own interrupt before that, it reports -9336, which programs see as -36. Two things in the model let the drive's interrupt overtake:
+
+1. *The drive was done in the same instant as the last byte.* It reported its status with the DMA's end, with no time between them.
+2. *The channel's interrupt stayed up after its acknowledge.* The Mac OS's dispatcher writes the line's bit to Heathrow's clear register (`+0x28`) and works from the level register. The model cleared the event but held the level for the rest of its 1,024-cycle pulse, so the dispatcher took the same interrupt again and again, and the driver's handler ran 13,000 to 20,000 instructions late.
+
+Which read filled a program depended on the Installer's buffers, so on the memory and on the instruction rate: hence the changing file names.
+
+**The fix** (`ppc-g3`: `dma.rs`, `heathrow.rs`, `interrupts.rs`; `mac-devices`: `ata.rs`):
+- A command that ends with the data a channel moved interrupts `ATA_STATUS_CYCLES` (0.5 ms) after the last byte; the drive is busy until then. The channel's interrupt is out at once.
+- A write of an ATA channel's bit to bank 0's clear register ends its pulse. The nanokernel's `$80000000` clears the events only, as before, and so the pulse still has its width for it. Other channels' lines are unchanged.
+
+Both halves are needed: with the acknowledge alone the install still failed; with a status time of 50 microseconds it hung, and with 200 it hung once. The 0.5 ms is the time that worked in every run (and the ATA drives' command time here), not a measurement of a real drive.
+
+**What was ruled out.** *The image:* every file of the CD lies within it, every resource map parses, and 1,605 files are the same as in a separately extracted 8.5 volume. *The data:* 340 reads compared with the image byte for byte, none different, no ATAPI error. *The JIT:* the interpreter stopped at the same place. *Extensions* off, and a SCSI or an ATA disk to install on: the same stop. *The Installer's memory:* 4 MB more for its engine only moved it.
+
+**Results** (ROM 79D68D63, the 8.5 CD, a blank 1,000 MB disk):
+- Before, every install tried stopped. With the fix twelve of twelve finished: 60 to 266 MIPS, 64, 128 and 256 MB, on SCSI (ID 0 of MESH) and on ATA; 330,142 to 332,921 blocks written.
+- The new disk starts on its own to the Setup Assistant, `SysVersion` `$0850`, from either bus. The SCSI disk was one of `hda::create_sparse_hda`; the Installer cannot update its driver and says so, and Continue goes on.
+- **The Mac OS 8.6 Update runs on it**, on the ATA disk and on the SCSI disk (the update's volume on another SCSI disk): it finds 8.5, writes some 140,000 blocks and restarts to the Finder with `SysVersion` `$0860`. It too shows the driver notice, for the disk it is on and for the SCSI system disk.
+
+**Tests.**
+- `tests_macos::a_full_dma_program_is_followed_up_before_the_drive_is_done` and `tests::a_second_dma_program_interrupts_again_within_the_first_ones_pulse` (no files); both fail without the fix.
+- `cargo test --release -p ppc-g3 --test install_8_5` (2): 8.5 from its CD onto a blank disk, a start from it, the 8.6 Update and a start of 8.6, once on ATA and once on SCSI; about five minutes for the pair.
+
+**Not verified:** an install by hand in the app's window; the USB card under 8.6; a real drive's time between its last byte and its interrupt, and whether a real Heathrow's level register drops with the acknowledge. The Sawtooth's ATA cells have the same order since 2026-12-26; its rare "Big System Morsels" stop is another matter, the Installer's own memory ([ppc-g4.md](ppc-g4.md), the last section). A state reopens a SCSI sparse disk by its path: a copy put over that file before the state is loaded is what the Mac then sees.

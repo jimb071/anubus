@@ -2,8 +2,11 @@
 //! G3's devices (`mac_devices::ata::AtaChannel`, `mac_devices::dbdma::Channel`); what
 //! is here is only the glue the G3's `G3Bus::pump_ata` does for Heathrow:
 //! the drive is busy for a while after a command, the next PIO block's
-//! interrupt comes a moment after the host's access, and a descriptor's
-//! interrupt is a pulse with a width.
+//! interrupt comes a moment after the host's access, a DMA transfer's
+//! command ends a while after its last byte, and a descriptor's interrupt
+//! is a pulse with a width. (Heathrow's clear register has no counterpart
+//! here: the OpenPIC takes the channel's interrupt as one edge, gone when
+//! the processor acknowledges it.)
 //!
 //! From Open Firmware 4.2.8f1's device tree:
 //!
@@ -19,7 +22,7 @@
 //! word that is latched; `+0x300` the interrupt register, read only).
 
 use mac_devices::ata::{AtaChannel, Drive};
-use mac_devices::ata::{ATA_COMMAND_CYCLES, ATA_STEP_CYCLES};
+use mac_devices::ata::{BusyDrive, ATA_COMMAND_CYCLES, ATA_STATUS_CYCLES, ATA_STEP_CYCLES};
 use mac_devices::dbdma::Channel;
 
 /// Register windows, as KeyLargo offsets.
@@ -160,7 +163,15 @@ impl AtaCell {
             // RUN cleared: the channel's interrupt goes away.
             self.dma_line = 0;
         }
-        self.dma.write(o, le, ram, &mut self.ata);
+        if self.busy > 0 {
+            // The drive is still at work: the channel can start, but no
+            // data moves yet.
+            self.dma.write(o, le, ram, &mut BusyDrive(&mut self.ata));
+        } else {
+            let waiting = self.ata.irq();
+            self.dma.write(o, le, ram, &mut self.ata);
+            self.data_moved(waiting);
+        }
         self.pump(ram);
     }
 
@@ -171,9 +182,16 @@ impl AtaCell {
                 self.line = false;
             }
             self.step = false;
+            self.pulse_dma();
             return;
         }
+        let waiting = self.ata.irq();
         self.dma.run(ram, &mut self.ata);
+        self.data_moved(waiting);
+        if self.busy > 0 {
+            self.step = false;
+            return;
+        }
         let level = self.ata.irq();
         if level && !self.line && self.step {
             self.step = false;
@@ -182,9 +200,26 @@ impl AtaCell {
         }
         self.step = false;
         self.line = level;
+        self.pulse_dma();
+    }
+
+    /// The channel's own interrupt, if a descriptor asked for it.
+    fn pulse_dma(&mut self) {
         if std::mem::take(&mut self.dma.irq) {
             self.dma_line = crate::keylargo::DMA_PULSE_CYCLES;
             self.dma_edges += 1;
+        }
+    }
+
+    /// The channel has just run; `waiting` is whether the drive had its
+    /// interrupt up before. If the command ended with the data that moved,
+    /// the channel's interrupt is out at once and the drive's comes
+    /// [`ATA_STATUS_CYCLES`] later, as on the G3s (see docs/ppc-g3.md,
+    /// "Mac OS 8.5 installs").
+    fn data_moved(&mut self, waiting: bool) {
+        if !waiting && self.ata.irq() {
+            self.busy = ATA_STATUS_CYCLES;
+            self.pulse_dma();
         }
     }
 
@@ -577,6 +612,47 @@ mod tests {
             assert!(image[..100 * SECTOR].iter().all(|&b| b == 0));
             assert!(image[140 * SECTOR..].iter().all(|&b| b == 0));
         }
+    }
+
+    /// The channel's interrupt comes before the drive's: for a read whose
+    /// program is full (eight pieces, as the Mac OS's ATA driver makes them)
+    /// the channel interrupts when the last byte is in RAM, the driver's
+    /// follow-up program (empty) runs while the drive is still busy, and
+    /// only then does the drive say it is done. On the Beige G3, Mac OS
+    /// 8.5's driver failed the read otherwise. A channel started while the
+    /// drive works on its command moves nothing before it is ready.
+    #[test]
+    fn the_channel_interrupts_before_the_drive_says_it_is_done() {
+        let mut c = AtaCell::new();
+        let image: Vec<u8> = (0..64 * SECTOR).map(|i| (i / 7) as u8).collect();
+        c.attach(0, Drive::disk(image.clone()));
+        let mut ram = vec![0u8; BUFFER + 64 * SECTOR];
+        let mut pieces: Vec<_> = (0..8)
+            .map(|k| (cmd::INPUT_MORE, 2 * SECTOR, BUFFER + 2 * SECTOR * k, false))
+            .collect();
+        pieces.push((cmd::NOP, 0, 0, true));
+        program(&mut ram, PROGRAM, &pieces);
+        task_file(&mut c, &mut ram, 8, 16, false, 0xC8);
+        c.dma_write(0x0C, (PROGRAM as u32).swap_bytes(), &mut ram);
+        control(&mut c, &mut ram, 0x8000, 0x8000);
+        assert!(ram[BUFFER..].iter().all(|&b| b == 0), "the drive is busy");
+        assert_eq!((c.lines(), c.dma_edges), ((false, false), 0));
+        c.advance(ATA_COMMAND_CYCLES, &mut ram);
+        assert!(ram[BUFFER..BUFFER + 16 * SECTOR] == image[8 * SECTOR..24 * SECTOR]);
+        assert_eq!(c.lines(), (false, true), "the channel's interrupt alone");
+        assert_eq!(std::mem::take(&mut c.dma_edges), 1);
+        // The follow-up program: one more interrupt, still before the drive's.
+        program(&mut ram, PROGRAM, &[(cmd::NOP, 0, 0, true)]);
+        c.advance(200, &mut ram);
+        c.dma_write(0x0C, (PROGRAM as u32).swap_bytes(), &mut ram);
+        control(&mut c, &mut ram, 0x9000, 0x9000);
+        assert_eq!(std::mem::take(&mut c.dma_edges), 1, "at once");
+        c.advance(ATA_STATUS_CYCLES - 201, &mut ram);
+        assert!(!c.lines().0, "the drive takes its time");
+        c.advance(1, &mut ram);
+        assert!(c.lines().0, "and is done");
+        assert_eq!(c.read(0x70, 1, &mut ram) & 0x89, 0);
+        assert_eq!((c.lines().0, c.dma_edges), (false, 0));
     }
 
     /// A DMA write cut off part-way by the driver's software reset (SRST in

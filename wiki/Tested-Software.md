@@ -125,6 +125,8 @@ System 7.5.3 has been installed from its CD onto a blank disk (Easy Install), an
 | Model | System | How it was started | Result | Checked by |
 |---|---|---|---|---|
 | Power Macintosh G3 (Beige) | Mac OS 8.5 | Its CD | Finder. | Automated test |
+| Power Macintosh G3 (Beige) | Mac OS 8.5 | ATA or SCSI hard disk, installed from the CD ([Installing Mac OS](Installing-Mac-OS)) | The Mac OS Setup Assistant and the Finder. | Automated test |
+| Power Macintosh G3 (Beige) | Mac OS 8.6 | The Mac OS 8.6 Update run on an installed 8.5, on an ATA and on a SCSI hard disk | Finder. | Automated test |
 | Power Macintosh G3 (Beige) | Mac OS 9.0.4 | Its CD; an ATA disk prepared beforehand | Finder. Resolution and depth changed in the Mac. | Automated test |
 | Power Macintosh G3 (Beige) | Mac OS 9.2.2 | Its CD | Finder. Drive Setup initialises a blank ATA disk. | Automated test |
 | Power Macintosh G3 (Beige) | Mac OS 9.2.2 | ATA hard disk, installed from the CD ([Installing Mac OS](Installing-Mac-OS)) | Finder, with virtual memory on and off. Monitors changed resolution and depth. The chime. A web page loaded. Restart came back to the same desktop; Shut Down switched the machine off. | Automated test, through the app |
@@ -136,7 +138,7 @@ System 7.5.3 has been installed from its CD onto a blank disk (Easy Install), an
 
 Also checked by automated tests on the Beige G3 under Mac OS 9: the alert sound, a 1.44 MB floppy, a monitor that offers the large modes, and a disk on a PCI SCSI card.
 
-Mac OS 9.2.2 has been installed from its CD on the Blue & White G3 and on the G4 (PCI Graphics) (Drive Setup, then Mac OS Install), and the new disk starts each twice: an automated test. The Mac OS 9.0.4 CD shows no picture on the Blue & White G3 with the Rage 128 card (the card's ROM file that is in circulation is incomplete and lacks the driver; use the Anubus Virtual Display), and Open Firmware refuses it on the G4 (PCI Graphics), which that CD does not support. Not yet tested: installing Mac OS 8.5 or 9.0.4 onto a disk; Mac OS 8.5.1 to 9.1 on those two apart from that; Ethernet and save states in the app on the Blue & White G3; Mac OS X on these two by hand in the app.
+Mac OS 9.2.2 has been installed from its CD on the Blue & White G3 and on the G4 (PCI Graphics) (Drive Setup, then Mac OS Install), and the new disk starts each twice: an automated test. The Mac OS 9.0.4 CD shows no picture on the Blue & White G3 with the Rage 128 card (the card's ROM file that is in circulation is incomplete and lacks the driver; use the Anubus Virtual Display), and Open Firmware refuses it on the G4 (PCI Graphics), which that CD does not support. Not yet tested: installing Mac OS 9.0.4 onto a disk; Mac OS 8.5.1 to 9.1 on those two apart from the 9.0.4 CD; Ethernet and save states in the app on the Blue & White G3; Mac OS X on these two by hand in the app.
 
 ## G4
 

@@ -384,10 +384,15 @@ The machines that had only been started from disks installed elsewhere, each ins
   6. Through the app: the default profile starts 7.5.3 to the Finder, F5 and F9.
 - **Boot tests:** `cargo test --release -p ppc-pdm --test rom_start`; through the app: `cargo test --release -p mac-desktop pdm`.
 
-## Not covered (no fixture on hand)
+## Not covered
+
+What has no configuration above, and why:
 
 - System 7.5.3 on a compact Mac.
-- Mac OS 8.5 and 9.0.4: no disk or CD in `disks/`.
+- Mac OS 9.0.4: started from its CD only (`ppc-g3` `mac_os`, `blue_white`), not installed.
+- Mac OS 8.5 and 8.6 have no configuration of their own here, but `ppc-g3` `install_8_5` installs 8.5 from its CD on the Beige G3 and runs the 8.6 Update on it, on an ATA and on a SCSI disk: **pass** (2026-12-26). There is no 8.6 CD, so 8.6 itself is not started from one. 8.5's Installer used to stop with "Problems were encountered reading the source file": a fault of the emulator's ATA interrupts (ppc-g3.md, last section).
+- Mac OS Install 9.2.2 on the Sawtooth G4 stops with the same words and "Big System Morsels" in about one run of ten, depending on the speed. That one is the Installer's own memory (ppc-g4.md, last section).
+- Mac OS 9.0.4 on the G4 (PCI Graphics): its CD does not list that machine and Open Firmware refuses it, as a real one would: a limit of that CD, not a fault. It needs a later 9.0.4 CD or an installed disk.
 - Mac OS 8.0 on the Quadra: from its CD only (quadra-700.md).
 
 ## Results

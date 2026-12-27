@@ -636,9 +636,15 @@ fn dma_transfers_run_through_the_cell_s_dbdma_channel() {
 /// One READ DMA moved by two DBDMA programs, the second started from the
 /// first one's interrupt without RUN being cleared, as Mac OS X's driver
 /// moves a transfer too long for its table: the second program's interrupt
-/// is an edge of its own, though the first one's pulse is still up.
+/// is an edge of its own. The first one's pulse is still up when all events
+/// are cleared at once (bit 31), and down when its own bit is written.
 #[test]
 fn a_second_dma_program_interrupts_again_within_the_first_ones_pulse() {
+    second_dma_program(0x8000_0000, true);
+    second_dma_program(1 << irq::ATA1_DMA, false);
+}
+
+fn second_dma_program(acknowledge: u32, still_up: bool) {
     use crate::dbdma::{cmd, reg, status};
     let mut bus = G3Bus::new(16);
     let image = disk(64);
@@ -679,9 +685,11 @@ fn a_second_dma_program_interrupts_again_within_the_first_ones_pulse() {
     assert_eq!(bus.ram[0x8000..0x8400], image[40 * 512..42 * 512]);
     assert_eq!(bus.ram[0x8400..0x8800], [0; 1024]);
     // Acknowledged, and the rest sent for at once.
-    le_write(&mut bus, HEATHROW_BASE + 0x28, dma);
+    le_write(&mut bus, HEATHROW_BASE + 0x28, acknowledge);
     assert_eq!(events(&mut bus) & dma, 0);
-    assert!(bus.ata_dma_line[1] > 0, "the first pulse is still up");
+    let level = le_read(&mut bus, HEATHROW_BASE + 0x2C) & dma != 0;
+    assert_eq!(level, still_up, "acknowledged with {acknowledge:08x}");
+    assert_eq!(bus.ata_dma_line[1] > 0, still_up);
     go(&mut bus, 0x1100);
     drive_done(&mut bus);
     assert_eq!(bus.ram[0x8400..0x8800], image[42 * 512..44 * 512]);

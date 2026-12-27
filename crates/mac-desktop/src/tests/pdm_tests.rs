@@ -166,11 +166,16 @@ fn the_7100_and_8100_default_profiles_boot_7_5_3_to_the_finder_and_quick_save() 
             a.title()
         );
         let mut at = 0;
+        let mut pcm = Vec::new();
         while !a.mac.finder_running() {
             a.mac.step_frame();
+            a.mac.drain_audio(&mut pcm);
             at += 1;
             assert!(at < 6000, "{id}: no Finder");
         }
+        // The chime reached the app: over half a second of loud sound.
+        let loud = pcm.iter().filter(|s| s.unsigned_abs() > 2000).count() / 2;
+        assert!(loud > 22_050, "{id}: {loud} loud frames");
         a.run_frames(300);
         let Mac::Pdm(m) = &mut a.mac else {
             panic!("not a PDM Power Mac");
@@ -186,9 +191,31 @@ fn the_7100_and_8100_default_profiles_boot_7_5_3_to_the_finder_and_quick_save() 
         assert_eq!(other.blocks_read, 0, "{id}");
         assert!(m.pm.bus.cuda.autopoll, "Cuda polls the Apple Desktop Bus");
         assert_ne!(m.low_memory(), 0, "low memory is mapped away from 0");
+        // The app's keyboard and mouse reach the Mac OS: a key goes down
+        // and up in `KeyMap` (`$174`), the pointer moves right and down,
+        // and the button shows in `MBState` (`$172`, bit 7 set while up).
+        const J: u8 = 0x26;
+        let low = |a: &App, at: u32| {
+            let Mac::Pdm(m) = &a.mac else { unreachable!() };
+            m.pm.peek_logical(at).expect("low memory")
+        };
+        let key_down = |a: &App| low(a, 0x174 + u32::from(J / 8)) >> (J % 8) & 1 != 0;
         let clock = i64::from(m.pm.bus.cuda.seconds);
         let time = i64::from(a.mac.low_time().expect("Time"));
         assert!((time - clock).abs() < 5, "{id}: Time {time}, clock {clock}");
+        let was = pointer(&a);
+        for (down, amount) in [(true, 3), (false, 3)] {
+            a.mac.key_event(J, down);
+            a.mac.mouse_button(down);
+            for _ in 0..10 {
+                a.mac.mouse_move(amount, amount);
+                a.run_frames(1);
+            }
+            assert_eq!(key_down(&a), down, "{id}: the key");
+            assert_eq!(low(&a, 0x172) & 0x80 == 0, down, "{id}: the button");
+        }
+        let now = pointer(&a);
+        assert!(now.0 > was.0 && now.1 > was.1, "{id}: {was:?} to {now:?}");
         assert_eq!(a.mac.screen_size(), (640, 480));
         let lit = |a: &App| {
             let f = a.mac.framebuffer();
@@ -207,4 +234,12 @@ fn the_7100_and_8100_default_profiles_boot_7_5_3_to_the_finder_and_quick_save() 
         let _ = std::fs::remove_file(saved);
         eprintln!("{id}: the Finder at frame {at}");
     }
+}
+
+/// Where the Mac OS of a PDM machine has the pointer.
+fn pointer(a: &App) -> (i32, i32) {
+    let Mac::Pdm(m) = &a.mac else {
+        panic!("not a PDM Power Mac");
+    };
+    m.pm.pointer()
 }

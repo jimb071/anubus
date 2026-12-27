@@ -25,6 +25,13 @@ pub const ATA_COMMAND_CYCLES: u32 = 3_917;
 /// transfer, an ATAPI packet's data): 50 microseconds.
 pub const ATA_STEP_CYCLES: u32 = 392;
 
+/// How long a drive takes over its status after the last byte of a DMA
+/// transfer, before it interrupts: half a millisecond. The host's DBDMA
+/// channel is done, and says so, before the drive is. Mac OS 8.5's ATA
+/// driver fails a read whose completion overtakes the channel's interrupt
+/// (see docs/ppc-g3.md, "Mac OS 8.5 installs").
+pub const ATA_STATUS_CYCLES: u32 = 3_917;
+
 /// Status register bits.
 pub mod st {
     pub const BSY: u8 = 0x80;
@@ -1449,6 +1456,32 @@ impl DmaDevice for AtaChannel {
     fn dma_done(&self) -> bool {
         // A channel started before the drive's command waits for it.
         self.dma_finished
+    }
+}
+
+/// A drive that is still working on its command, as its DBDMA channel
+/// sees it: nothing to give or take yet (the G3's and the G4's cells).
+pub struct BusyDrive<'a>(pub &'a mut AtaChannel);
+
+impl DmaDevice for BusyDrive<'_> {
+    fn dma_read(&mut self, _buf: &mut [u8]) -> usize {
+        0
+    }
+
+    fn dma_write(&mut self, _buf: &[u8]) -> usize {
+        0
+    }
+
+    fn dma_done(&self) -> bool {
+        false
+    }
+
+    fn dma_start(&mut self) {
+        self.0.dma_start();
+    }
+
+    fn dma_status(&self) -> u8 {
+        self.0.dma_status()
     }
 }
 

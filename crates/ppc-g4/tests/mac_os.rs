@@ -66,6 +66,19 @@ fn changed(a: &[u32], b: &[u32], w: u32, (x0, y0, x1, y1): (u32, u32, u32, u32))
         .count()
 }
 
+/// Run on until data translation is on. Low memory is read through the
+/// processor's address translation: with the machine stopped inside the
+/// nanokernel (`MSR[DR]` clear) the same addresses are physical ones, and
+/// the Mac OS's globals there read as 0.
+fn out_of_the_nanokernel(m: &mut ppc_g4::Sawtooth) {
+    for _ in 0..1_000_000 {
+        if m.cpu.msr & 0x10 != 0 {
+            break;
+        }
+        m.run(100);
+    }
+}
+
 #[test]
 fn mac_os_9_2_2_starts_from_the_cd_to_the_finder_with_usb_input() {
     if cfg!(debug_assertions) {
@@ -104,6 +117,7 @@ fn mac_os_9_2_2_starts_from_the_cd_to_the_finder_with_usb_input() {
     // Open Firmware started the Mac OS by itself: no prompt, nothing on the
     // serial port (its console is the screen).
     assert!(!m.console_text().contains("0 >"), "{}", m.console_text());
+    out_of_the_nanokernel(&mut m);
     let low = m.read_logical(0, 0x3000);
     assert_eq!(low[0x2408] & 0x04, 0x04, "the USB hardware flag");
     assert_ne!(
@@ -114,6 +128,7 @@ fn mac_os_9_2_2_starts_from_the_cd_to_the_finder_with_usb_input() {
     // The 60.15 Hz heartbeat: 10 guest seconds (1 billion instructions at
     // 100 MIPS) give about 600 ticks.
     let ticks = |m: &mut ppc_g4::Sawtooth| {
+        out_of_the_nanokernel(m);
         let t = m.read_logical(0x16A, 4);
         u32::from_be_bytes([t[0], t[1], t[2], t[3]])
     };
@@ -319,18 +334,9 @@ fn a_usb_mouse_on_a_pci_card_moves_the_pointer() {
 
 /// The volumes the File Manager has mounted: the names in its volume
 /// control block queue (`VCBQHdr` at `$356`, the head at `$358`; a VCB's
-/// name, `vcbVN`, is a Pascal string at offset 44). Low memory is read
-/// through the processor's address translation, so the machine is first
-/// run on until data translation is on: stopped inside the nanokernel
-/// (`MSR[DR]` clear) the same addresses are physical ones and the queue
-/// reads as empty.
+/// name, `vcbVN`, is a Pascal string at offset 44).
 fn volumes(m: &mut ppc_g4::Sawtooth) -> Vec<String> {
-    for _ in 0..1_000_000 {
-        if m.cpu.msr & 0x10 != 0 {
-            break;
-        }
-        m.run(100);
-    }
+    out_of_the_nanokernel(m);
     let m = &*m;
     let byte = |ea: u32| -> u8 {
         m.cpu
@@ -623,10 +629,9 @@ fn mac_os_starts_from_a_disk_on_a_pci_scsi_card() {
         );
         // A full installation writes about 680,000 blocks. One that stops
         // near 231,000 is the Installer's own stop ("Problems were
-        // encountered reading the source file "Big System Morsels""): it
-        // ran out of its heap (`ResErr` -108), which happens for some
-        // timings on any destination disk (docs/ppc-g4.md, "The 53C875's
-        // commands take time"). Said here, not by the start-up below
+        // encountered reading the source file "Big System Morsels""): its
+        // engine ran out of memory (-108), which happens for some timings
+        // on any destination disk (docs/ppc-g4.md, the last section). Said here, not by the start-up below
         // failing on the disk it left.
         assert!(
             scsi.targets.blocks_written > 600_000,
