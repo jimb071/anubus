@@ -89,9 +89,14 @@ impl App {
     }
 
     pub(crate) fn flush_media(&mut self) {
-        self.flush_slot(0);
-        self.flush_slot(1);
-        self.flush_hd();
+        // A Mac that has not been started has written nothing: its disks are
+        // not read again and its shared folders not listed, which waits for
+        // a hard disk that is asleep.
+        if !(self.choosing && self.stopped.is_some()) {
+            self.flush_slot(0);
+            self.flush_slot(1);
+            self.flush_hd();
+        }
         let nvram = match &self.mac {
             Mac::G3(m) => Some((
                 m.nvram_image(),

@@ -10,7 +10,7 @@ use mac_devices::dbdma::{Channel, DmaDevice};
 use mac_devices::ncr53c96::Ncr53c96;
 use mac_devices::Ncr5380;
 
-use crate::{irq, TntBus};
+use crate::{irq, TntBus, DMA_PULSE_CYCLES};
 
 /// MESH's registers.
 pub const MESH: u32 = 0x18000;
@@ -23,10 +23,6 @@ pub const CURIO_DMA: u32 = DMA_BASE;
 
 /// The 53C94's DMA request in its channel's status (device bit `s5`).
 pub const CURIO_DREQ: u8 = 0x20;
-
-/// VIA cycles a DMA channel's interrupt stays raised (a pulse, as on the
-/// Beige G3's Heathrow).
-const DMA_PULSE_CYCLES: u32 = 1024;
 
 /// The 53C94 with its bus's targets, as its DBDMA channel sees it: bytes
 /// through its DMA port while it asks for them (DREQ).
@@ -179,18 +175,22 @@ impl TntBus {
                 targets: &mut self.external,
             },
         );
-        if std::mem::take(&mut s.mesh_dma.irq) {
+        let mesh = std::mem::take(&mut s.mesh_dma.irq);
+        if mesh {
             s.mesh_dma_line = DMA_PULSE_CYCLES;
         }
-        if std::mem::take(&mut s.curio_dma.irq) {
+        let curio = std::mem::take(&mut s.curio_dma.irq);
+        if curio {
             s.curio_dma_line = DMA_PULSE_CYCLES;
         }
-        let lines = [
-            (irq::MESH_DMA, s.mesh_dma_line > 0),
-            (irq::CURIO_DMA, s.curio_dma_line > 0),
-            (irq::MESH, s.mesh.irq()),
-            (irq::CURIO, s.curio.irq()),
+        let pulses = [
+            (irq::MESH_DMA, mesh, s.mesh_dma_line),
+            (irq::CURIO_DMA, curio, s.curio_dma_line),
         ];
+        let lines = [(irq::MESH, s.mesh.irq()), (irq::CURIO, s.curio.irq())];
+        for (n, asked, line) in pulses {
+            self.pulse_irq(n, asked, line);
+        }
         for (n, level) in lines {
             self.set_irq(n, level);
         }

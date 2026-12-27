@@ -4,7 +4,9 @@ Each `.toml` file here is one machine: model, RAM, ROM, drives, display and app 
 
 Only these profiles are part of the repository:
 - `se-6.0.3.toml`, `classic-6.0.8.toml` and `classic-7.0.1.toml`, the base profiles.
-- `matrix-*.toml`, the test matrix ([docs/test-matrix.md](../docs/test-matrix.md)).
+- `matrix/matrix-*.toml`, the test matrix ([docs/test-matrix.md](../docs/test-matrix.md)). The app does not list what is in a folder here, so these are not offered as configurations; `--profile matrix-05-quadra700-7.5.3` starts one.
+
+`test/` is for profiles that try one thing (git-ignored, not listed, `--profile` finds them). F12 > Quickstart offers the app's own configurations as they ship, not these files; F12 > Configurations lists the files.
 
 On first start the app also writes a default profile for each runnable model, and one for each runnable preset (`mac-iici-25.toml`, `g3-blue-white.toml`, `g4-sawtooth-450.toml`, ...). It also writes its own state here: the last profile used (`.last`) and the list of profiles it seeded (`.seeded`). A default profile that is deleted is not written again. All of these, and any profile you make, are ignored by git. PRAM and NVRAM (`pram-*.bin`, `nvram-*.bin`) go in [`pram/`](../pram/README.md); files older builds kept here are moved there on first start.
 
@@ -104,7 +106,7 @@ Disk images go under `disks/` (or anywhere: a profile names them by path). Suppo
 
 **A boot writes to a raw image.** Point a profile at a copy, not at your only copy. Disk Copy and MacBinary images are never written back.
 
-The test matrix's profiles expect these names. Make your own images with these names, or edit the paths:
+The test matrix's profiles (in `matrix/`) expect these names. Make your own images with these names, or edit the paths:
 
 | Profile | Disks |
 |---|---|

@@ -115,6 +115,47 @@ fn a_reset_leaves_the_signature_of_each_kind_of_drive() {
     assert_eq!((c.read(7), c.read(3)), (st::DRDY | st::DSC, 1));
 }
 
+/// A CD-ROM drive and a hard disk on one cable each show their own type
+/// after a reset, and a command to one leaves the other's: Mac OS X's ATA
+/// driver looks there to choose IDENTIFY DEVICE or IDENTIFY PACKET DEVICE,
+/// and never found a disk behind a CD-ROM drive while the two shared one
+/// set of registers.
+#[test]
+fn each_drive_on_a_cable_keeps_its_own_signature() {
+    let types = |c: &mut AtaChannel| {
+        [0xA0, 0xB0].map(|unit| {
+            c.write(6, unit);
+            (c.read(4), c.read(5))
+        })
+    };
+    let mut c = cd_channel();
+    c.attach(1, Drive::disk(disk_image()));
+    let (cd, disk) = ((0x14, 0xEB), (0, 0));
+    assert_eq!(types(&mut c), [cd, disk]);
+    c.write(0x16, 0x0C);
+    c.write(0x16, 0x08);
+    assert_eq!(types(&mut c), [cd, disk], "after a software reset");
+    // The drive is asked who it is; the disk's registers are untouched.
+    c.write(6, 0xA0);
+    c.write(7, 0xA1);
+    c.read(7);
+    read_data(&mut c, 512);
+    assert_eq!(types(&mut c), [cd, disk], "after a command");
+    // An error is its drive's own.
+    c.write(6, 0xB0);
+    c.write(7, 0xA1);
+    assert_eq!(c.read(1), ABRT, "the disk is no packet device");
+    c.write(6, 0xA0);
+    assert_ne!(c.read(1), ABRT);
+    // What the host writes reaches both.
+    c.write(4, 0x55);
+    assert_eq!(types(&mut c), [(0x55, 0xEB), (0x55, 0)]);
+    // The diagnostic is for both, whichever is selected.
+    c.write(6, 0xB0);
+    c.write(7, 0x90);
+    assert_eq!(types(&mut c), [cd, disk], "after the diagnostic");
+}
+
 #[test]
 fn identify_describes_the_disk() {
     let mut c = disk_channel();

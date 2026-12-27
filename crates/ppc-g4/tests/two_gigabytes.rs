@@ -86,7 +86,7 @@ fn symbols(macho: &[u8], names: &[&str]) -> Vec<Option<u32>> {
 
 /// `/mach_kernel` from the disk's HFS Plus volume.
 fn kernel(disk: &std::path::Path) -> Vec<u8> {
-    let image: Box<dyn Disk> = match mac_core::sparse::SparseImage::open(disk) {
+    let image: Box<dyn Disk> = match mac_core::sparse::SparseImage::open_read_only(disk) {
         Ok(s) => Box::new(s),
         Err(_) => Box::new(mac_core::hfs_read::FileDisk::open(disk).expect("the disk")),
     };

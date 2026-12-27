@@ -212,3 +212,7 @@ Tests: `mac2::tests::the_lc_iis_v8_has_its_board_ram_video_ram_and_monitor_sense
 **The LC (`350EACF0`) was tried and dropped for now.** On the same board with 2 MB on it and a 68020 it passed the ROM's tests and then failed in two ways. First, the LC's ROM runs at its 24-bit address (`$A1_524E`, not `$40A1_524E`), so the Egret parameter RAM hook, which compares the whole PC, never fired, and the system heap went to `$3800_0000`; comparing the low 24 bits on the V8 boards fixed that. Then, with 2 or 4 MB, a resource decompression loop (`$3C0FE`) wrote through a handle whose master pointer was nil and cleared the vectors, and the next interrupt jumped to 0. With a 68030 in its place the vectors were set but the ROM later took an address error. The cause (the board's RAM layout for box 13 with 2 MB on the board is the first suspect) was not found; the board variant was taken out again.
 
 **Not verified:** the machine in the app's own window; 256 KB of video RAM; thousands of colours at 512x384 (the ROM offers them; the depth was not switched); the Apple IIe card's 560x384 mode; Shut Down and Restart (the LC II has no soft power; what Egret is asked was not checked); System 7.1 and later than 7.5.3; the chime by ear.
+
+## 2026-12-27: a state stays on its board
+
+The SE/30, IIx and IIcx share a ROM, so a state of one loaded into another and changed the running machine's board. `MacIIci::load_state` now refuses a state of another board and names both. The Quadra 700 and 900 share theirs too; `Quadra700::load_state` does the same.

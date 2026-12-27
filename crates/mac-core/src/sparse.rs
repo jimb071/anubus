@@ -384,7 +384,7 @@ fn write_converted(
 /// Whether the sparse image at `sparse` reads back exactly as the flat
 /// image at `raw`, compared a chunk at a time.
 pub fn same_as_raw(raw: &Path, sparse: &Path) -> io::Result<bool> {
-    let image = SparseImage::open(sparse)?;
+    let image = SparseImage::open_read_only(sparse)?;
     let mut input = File::open(raw)?;
     let size = input.metadata()?.len();
     if size != image.len() {

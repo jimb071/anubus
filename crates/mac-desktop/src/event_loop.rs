@@ -89,6 +89,9 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        if matches!(event, WindowEvent::RedrawRequested) {
+            self.dialog_gate.painted();
+        }
         // The second screen's window: drawn, closed, and nothing else (the
         // input stays with the main window).
         if self.second.as_ref().is_some_and(|s| s.id() == id) {
@@ -129,7 +132,7 @@ impl ApplicationHandler<UserEvent> for App {
                             || (ui.wants_keyboard() && typed_into_ui(&event))
                     }) => {}
             WindowEvent::Focused(false) => self.release(),
-            WindowEvent::DroppedFile(path) => self.dropped(&path),
+            WindowEvent::DroppedFile(path) => self.drops.push(path),
             WindowEvent::KeyboardInput { event, .. } => {
                 let PhysicalKey::Code(code) = event.physical_key else {
                     return;
@@ -208,11 +211,28 @@ impl ApplicationHandler<UserEvent> for App {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let now = Instant::now();
+        // A command may open a dialog, and a notice is one: both wait until
+        // no repaint does (`mac_ui::dialog_gate`).
+        #[cfg(not(test))]
+        if self.notice_waiting() || !self.ui_pending.is_empty() || !self.drops.is_empty() {
+            if !self.dialog_gate.ready(now) {
+                event_loop.set_control_flow(ControlFlow::Poll);
+                return;
+            }
+            if self.notice_waiting() {
+                self.show_notice();
+                event_loop.set_control_flow(ControlFlow::Poll);
+                return;
+            }
+        }
         if let Some(tm) = &mut self.timing {
             tm.tick(now);
         }
         self.refresh_panel_roms();
         self.step_cd_change();
+        for path in std::mem::take(&mut self.drops) {
+            self.dropped(&path);
+        }
         for id in std::mem::take(&mut self.ui_pending) {
             let before = self.loaded.as_ref().unwrap_or(&self.profile).clone();
             self.ui_command(event_loop, &id);
@@ -286,6 +306,7 @@ impl ApplicationHandler<UserEvent> for App {
         self.notice_guest_cd_ejects();
         self.collect_ejected();
         self.sync_second_screen(event_loop);
+        self.poll_load();
         self.poll_pack();
         if self.toast.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.toast = None;
@@ -304,7 +325,12 @@ impl ApplicationHandler<UserEvent> for App {
         }
         if self.stopped.is_some() {
             // Nothing runs; keep the window alive and the strip current.
-            event_loop.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(250)));
+            let ms = if self.loading_text().is_some() {
+                30
+            } else {
+                250
+            };
+            event_loop.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(ms)));
             return;
         }
         if self.warmup > 0 && now >= self.warmup_until {

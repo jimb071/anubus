@@ -24,7 +24,7 @@ Everything is on **F12 > Configurations** (see [Hardware Properties Window](Hard
 
 The window title shows `*` when the configuration has unsaved changes, and **Quit** asks whether to save them.
 
-**F12 > Quickstart** is a shortcut: choose a processor family, a model and one of that model's saved configurations.
+**F12 > Quickstart** is a shortcut: choose a processor family, a model and one of Anubus's own configurations for it. These are always as they ship, without your disks; **Save** asks for a new name. Your saved configurations are on **F12 > Configurations**. Before the first start, large disks and CDs are read in the background: the window says so at the bottom, and **Start** pressed meanwhile starts the Mac as soon as they are read.
 
 ## What happens at start-up
 

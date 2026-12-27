@@ -1469,9 +1469,13 @@ fn two_macs_over_the_udp_bridge_get_different_node_ids() {
         return;
     };
     // A range of ports of its own per test process, so two test runs at the
-    // same time cannot meet on the same cable.
-    let port = 47_330 + (std::process::id() % 1000) as u16 * 8;
-    let (Ok(mut ba), Ok(mut bb)) = (UdpBridge::open(port), UdpBridge::open(port)) else {
+    // same time cannot meet on the same cable. It stays below 49152, where
+    // Windows reserves whole blocks of ports, and moves on from a taken one.
+    let bridges = (0..10).find_map(|attempt| {
+        let port = 40_000 + ((std::process::id() + attempt * 101) % 1000) as u16 * 8;
+        Some((UdpBridge::open(port).ok()?, UdpBridge::open(port).ok()?))
+    });
+    let Some((mut ba, mut bb)) = bridges else {
         mac_core::fixtures::skip("loopback UDP ports unavailable");
         return;
     };

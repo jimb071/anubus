@@ -168,6 +168,20 @@ pub enum Board {
 }
 
 impl Board {
+    /// The machine, for a message.
+    fn name(self) -> &'static str {
+        match self {
+            Board::Iici => "Macintosh IIci",
+            Board::Se30 => "Macintosh SE/30",
+            Board::Iix => "Macintosh IIx",
+            Board::Iicx => "Macintosh IIcx",
+            Board::Iisi => "Macintosh IIsi",
+            Board::ClassicII => "Macintosh Classic II",
+            Board::LcIII => "Macintosh LC III",
+            Board::LcII => "Macintosh LC II",
+        }
+    }
+
     /// The processor clock.
     pub const fn hz(self) -> u32 {
         match self {
@@ -2021,7 +2035,7 @@ impl MacIIci {
     }
 
     /// Replace the machine with a state from [`MacIIci::save_state`] (same
-    /// ROM). Installed NuBus cards come back with their video RAM, CLUT and
+    /// board and ROM). Installed NuBus cards come back with their video RAM, CLUT and
     /// mode; cards the state does not have are removed.
     pub fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
         mac_core::state::strip_magic(data, STATE_MAGIC)?;
@@ -2038,6 +2052,13 @@ impl MacIIci {
             postcard::from_bytes(&data[16 + n..]).map_err(|e| format!("damaged state: {e}"))?;
         let mut new: MacIIci =
             postcard::from_bytes(body).map_err(|e| format!("damaged state: {e}"))?;
+        // (The SE/30, IIx and IIcx share a ROM.)
+        if new.bus.board != self.bus.board {
+            return Err(mac_core::state::wrong_machine(
+                new.bus.board.name(),
+                self.bus.board.name(),
+            ));
+        }
         new.bus.rom = std::mem::take(&mut self.bus.rom);
         // A state from a build that kept the traditional PRAM bytes at $00.
         mac_devices::rtc::migrate_pram(&mut new.bus.rtc.pram);

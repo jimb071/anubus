@@ -220,6 +220,8 @@ pub struct PanelCtx<'a> {
     /// restart if there is one, else the running one. Apply lights up when
     /// the draft differs from it.
     pub effective: &'a Profile,
+    /// The configuration's machine is still being built: what to say.
+    pub loading: Option<&'a str>,
     /// The configuration has changes that are not saved to its file.
     pub unsaved: bool,
     /// What draws each Voodoo2 of the running machine.
@@ -280,6 +282,10 @@ impl ViewStatus {
         )
     }
 }
+
+/// The footer's line on the chooser for a configuration without its ROM.
+const NO_ROM_NOTE: &str =
+    "This Mac's ROM file was not found: choose it on the Quickstart page, then press Start.";
 
 /// The cold-reboot note in the F12 window's footer.
 pub const COLD_NOTE: &str = "Some changes selected require a cold reboot before they will appear";
@@ -516,6 +522,20 @@ impl Panel {
                 });
                 if blocked {
                     ui.label("Fix the problems above to apply.");
+                }
+                if let Some(text) = pc.loading {
+                    let r = ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(text);
+                    });
+                    note_rect(ui, "footer.loading", r.response.rect);
+                }
+                if pc.idle
+                    && pc.loading.is_none()
+                    && pc.rom_check.status == mac_core::rom_db::RomStatus::Missing
+                {
+                    let r = ui.label(NO_ROM_NOTE);
+                    note_rect(ui, "footer.no_rom", r.rect);
                 }
                 // Settings that wait for a cold reboot: a note, never a
                 // question; the running Mac is left alone until the button.

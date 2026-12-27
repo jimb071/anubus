@@ -702,6 +702,14 @@ fn a_quadra_900_state_keeps_its_iops_egret_and_second_scsi_chip() {
     assert_eq!(back.bus.egret.one_second_mode, 3);
     assert_eq!(back.bus.esp_ext.read(7) & 0x1F, 1, "the second chip's FIFO");
     assert_eq!(back.save_state(), state);
+    // The Quadra 700 has the same ROM, and stays a Quadra 700.
+    let mut q700 = machine();
+    let e = q700.load_state(&state).unwrap_err();
+    assert!(
+        e.contains("a Quadra 900") && e.contains("a Quadra 700"),
+        "{e}"
+    );
+    assert!(!q700.is_quadra900());
     // A machine switched off stays off.
     m.powered_off = true;
     let off = m.save_state();

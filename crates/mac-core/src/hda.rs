@@ -378,7 +378,7 @@ pub fn ata_driver_head_of_file(path: &std::path::Path) -> Option<Vec<u8>> {
     use std::io::Read;
     let start = |blocks: usize| -> Option<Vec<u8>> {
         let want = (blocks * BLOCK) as u64;
-        match crate::sparse::SparseImage::open(path) {
+        match crate::sparse::SparseImage::open_read_only(path) {
             Ok(image) => {
                 let mut buf = vec![0u8; want.min(image.len()) as usize];
                 image.read_at(0, &mut buf).ok()?;

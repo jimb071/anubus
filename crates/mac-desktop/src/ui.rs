@@ -201,6 +201,7 @@ mod tests {
                 unsaved: false,
                 raster: &[],
                 radeon_3d: None,
+                loading: None,
                 cold: crate::builder::ColdSections::default(),
                 view: None,
             };
@@ -613,33 +614,30 @@ mod tests {
         }
     }
 
-    /// The Quickstart's Configuration list holds the saved configurations
-    /// of the model shown, no wider than its box; another model chosen
-    /// loads that model's first configuration, or, with none, the box
-    /// says "Custom" and the name is the model's.
+    /// The entries of the Quickstart's open Configuration list, as their
+    /// places in `config::builtin_profiles`.
+    fn configurations_listed() -> Vec<usize> {
+        let mut v: Vec<usize> = LAST_RECTS.with(|r| {
+            r.borrow()
+                .keys()
+                .filter_map(|k| k.strip_prefix("quick.config.")?.parse().ok())
+                .collect()
+        });
+        v.sort_unstable();
+        v
+    }
+
+    /// The Quickstart's Configuration box shows what is loaded, also a
+    /// user's own with a very long name; its list is no wider than the box
+    /// and inside the page. Another model chosen loads that model's own
+    /// default configuration.
     #[test]
     fn the_configuration_list_follows_the_model() {
         let select = crate::panel::Panel::select_quickstart_tab;
-        let long = "TEST: an LC III with a very long name that would push the list past \
+        let long = "An LC III with a very long name that would push the list past \
                     the edge of the window and over the sidebar's labels";
-        let row = |i: usize, name: &str, model: &str| crate::panel::PresetRow {
-            name: name.to_string(),
-            file: format!("{i}.toml"),
-            path: std::path::PathBuf::from(format!("configs/{i}.toml")),
-            description: String::new(),
-            model: model.to_string(),
-        };
-        let lciii = "Macintosh LC III (25 MHz, 4 MB, System 7.5)";
-        let presets = vec![
-            row(0, lciii, "lciii"),
-            row(1, long, "lciii"),
-            row(2, "Power Macintosh G4: Quake II", "g4sawtooth"),
-            row(3, "Quadra 700 (System 7.1)", "quadra700"),
-        ];
-        CHOOSER.with(|c| *c.borrow_mut() = presets);
-        LOADED.with(|l| *l.borrow_mut() = Some("configs/0.toml".into()));
         let mut profile = crate::defaults::default_profile("lciii", &Default::default()).unwrap();
-        profile.name = lciii.into();
+        profile.name = long.into();
         let shot = |profile: &Profile, events| {
             page_shot_draft(
                 profile,
@@ -651,57 +649,105 @@ mod tests {
             )
         };
         shot(&profile, Vec::new());
-        widget_at(&format!("quick.config.shows.{lciii}"));
-        // The list: the LC III's two, the long one cut to the box's width.
+        widget_at(&format!("quick.config.shows.{long}"));
         let combo = widget_at("quick.config");
         shot(&profile, click_at(combo.0, combo.1));
         let rects = LAST_RECTS.with(|r| r.borrow().clone());
-        let listed: Vec<&str> = rects
-            .keys()
-            .filter_map(|k| k.strip_prefix("quick.config."))
-            .filter(|k| k.parse::<usize>().is_ok())
-            .collect();
-        assert_eq!(listed, ["0", "1"]);
+        let listed = configurations_listed();
+        assert_eq!(listed.len(), 2, "the default and the preset");
         let boxed = rects["quick.config"][0];
-        for k in ["quick.config.0", "quick.config.1"] {
-            let r = rects[k][0];
+        for i in &listed {
+            let r = rects[&format!("quick.config.{i}")][0];
             assert!(
                 r.min.x >= boxed.min.x - 12.0 && r.max.x <= boxed.max.x + 12.0,
-                "{k} at {r:?}, the box at {boxed:?}"
+                "{i} at {r:?}, the box at {boxed:?}"
             );
             // Never past the page's right edge.
-            assert!(r.max.x <= 660.0, "{k} at {r:?}");
+            assert!(r.max.x <= 660.0, "{i} at {r:?}");
         }
         // The box grew for the long name as far as the page lets it,
         // wider than the other lists (at most 300 points).
         assert!(boxed.width() > 300.0, "the box at {boxed:?}");
-        // The CPU list to the 68040: its default model, the Quadra 700,
-        // has a configuration, which is loaded.
+        // One picked: the app's own is loaded, by its name.
+        let entry = widget_at(&format!("quick.config.{}", listed[1]));
+        let mut events = click_at(combo.0, combo.1);
+        events.extend(click_at(entry.0, entry.1));
+        let (_, chosen, _) = shot(&profile, events);
+        assert_eq!(chosen, ["quick.load.mac-lc-iii.toml"]);
+        // The CPU list to the 68040: its default model, the Quadra 700.
         let cpu = widget_at("quick.cpu");
         shot(&profile, click_at(cpu.0, cpu.1));
         let entry = widget_at("quick.cpu.68040");
         let mut events = click_at(cpu.0, cpu.1);
         events.extend(click_at(entry.0, entry.1));
         let (_, chosen, _) = shot(&profile, events);
-        assert!(chosen.contains(&"preset.load.3".to_string()), "{chosen:?}");
-        // The Model list to the LC 580, which has none: "Custom", and the
-        // name is the model's.
+        assert_eq!(chosen, ["quick.load.quadra700.toml"]);
+        // The Model list to the LC 580.
         let mut q = profile.clone();
         q.model = "quadra700".into();
         let (combo, entry) = model_entry(&q, "lc580");
         let mut events = click_at(combo.0, combo.1);
         events.extend(click_at(entry.0, entry.1));
         let (_, chosen, draft) = shot(&q, events);
-        let d = draft.expect("a draft");
-        assert_eq!(d.model, "lc580");
-        assert!(
-            !chosen.iter().any(|c| c.starts_with("preset.load")),
-            "{chosen:?}"
-        );
-        assert_eq!(d.name, crate::config::model_info("lc580").unwrap().name);
-        widget_at("quick.config.shows.Custom");
+        assert_eq!(draft.expect("a draft").model, "lc580");
+        assert_eq!(chosen, ["quick.load.lc580.toml"]);
+    }
+
+    /// The Quickstart's Configuration list, opened for every model beside
+    /// all the files in `configs/`, a user's own and test profiles, offers
+    /// the app's own configurations of that model and nothing else. The
+    /// Configurations page has the files.
+    #[test]
+    fn the_quickstart_offers_only_the_apps_own_configurations() {
+        let mut files: Vec<_> = crate::config::list_profiles()
+            .iter()
+            .map(|(path, p)| crate::panel::PresetRow::of(path, p))
+            .collect();
+        for m in crate::config::MODELS {
+            for name in ["My own Mac", "TEST: Quake II", "Matrix 05: a test"] {
+                files.push(crate::panel::PresetRow {
+                    name: name.into(),
+                    file: format!("{}-own.toml", m.id),
+                    path: format!("configs/{}-own.toml", m.id).into(),
+                    description: String::new(),
+                    model: m.id.into(),
+                });
+            }
+        }
+        CHOOSER.with(|c| *c.borrow_mut() = files);
+        let own = crate::config::builtin_profiles();
+        let mut offered = 0;
+        for m in crate::config::MODELS {
+            let profile = crate::defaults::default_profile(m.id, &Default::default()).unwrap();
+            let shot = |events| {
+                page_shot_draft(
+                    &profile,
+                    crate::panel::Panel::select_quickstart_tab,
+                    None,
+                    events,
+                    "quick.ppm",
+                    (660, 760),
+                );
+            };
+            shot(Vec::new());
+            let combo = widget_at("quick.config");
+            shot(click_at(combo.0, combo.1));
+            let listed = configurations_listed();
+            let want: Vec<usize> = (0..own.len()).filter(|&i| own[i].1.model == m.id).collect();
+            assert!(!want.is_empty(), "{} has none", m.id);
+            assert_eq!(listed, want, "{}", m.id);
+            offered += listed.len();
+        }
+        assert_eq!(offered, own.len(), "each is offered, under its model");
+        for (file, p) in own {
+            assert!(
+                !p.name.starts_with("TEST") && !p.name.starts_with("Matrix"),
+                "{file}: {}",
+                p.name
+            );
+            assert!(p.host_folders.is_empty() && p.scsi_cd.is_empty(), "{file}");
+        }
         CHOOSER.with(|c| c.borrow_mut().clear());
-        LOADED.with(|l| *l.borrow_mut() = None);
     }
 
     /// The Display page offers "2D acceleration on the video card" only on
@@ -732,15 +778,9 @@ mod tests {
     #[test]
     fn a_long_configuration_name_is_shown_whole() {
         let name = "Power Macintosh 8500/120 (120 MHz, 64 MB, 13-inch display)";
-        let row = |i: usize, name: &str| crate::panel::PresetRow {
-            name: name.to_string(),
-            file: format!("{i}.toml"),
-            path: std::path::PathBuf::from(format!("configs/{i}.toml")),
-            description: String::new(),
-            model: "pm8500".to_string(),
-        };
-        CHOOSER.with(|c| *c.borrow_mut() = vec![row(0, name), row(1, "Power Macintosh 8500")]);
-        LOADED.with(|l| *l.borrow_mut() = Some("configs/0.toml".into()));
+        LOADED.with(|l| {
+            *l.borrow_mut() = Some(crate::config::builtin_path("pmac-8500-120.toml"));
+        });
         let mut profile = crate::defaults::default_profile("pm8500", &Default::default()).unwrap();
         profile.name = name.into();
         let select = crate::panel::Panel::select_quickstart_tab;
@@ -751,19 +791,21 @@ mod tests {
         shot(click_at(combo.0, combo.1));
         let rects = LAST_RECTS.with(|r| r.borrow().clone());
         let boxed = rects["quick.config"][0];
-        let item = rects["quick.config.0"][0];
+        // The default (the short name), then the preset.
+        let listed = configurations_listed();
+        let entry = |n: usize| rects[&format!("quick.config.{}", listed[n])][0];
+        let item = entry(1);
         // The whole name at the button font's size is about 380 points:
         // the box and the entry are wider than the other lists' 300, and
         // the short entry is as wide as the long one.
         assert!(boxed.width() > 340.0, "the box at {boxed:?}");
         assert!(item.width() > 340.0, "the entry at {item:?}");
         assert!(item.max.x <= 760.0, "the entry at {item:?}");
-        let short = rects["quick.config.1"][0];
+        let short = entry(0);
         assert!(
             (short.width() - item.width()).abs() < 1.0,
             "{short:?} {item:?}"
         );
-        CHOOSER.with(|c| c.borrow_mut().clear());
         LOADED.with(|l| *l.borrow_mut() = None);
     }
 
@@ -1059,6 +1101,7 @@ mod tests {
                 unsaved: false,
                 raster,
                 radeon_3d: None,
+                loading: None,
                 cold: COLD.with(std::cell::Cell::get),
                 view: None,
             };
@@ -1874,6 +1917,7 @@ mod tests {
                 unsaved: false,
                 raster: &[],
                 radeon_3d: None,
+                loading: None,
                 cold: crate::builder::ColdSections::default(),
                 view: None,
             };
@@ -1958,6 +2002,7 @@ mod tests {
                 unsaved: false,
                 raster: &[],
                 radeon_3d: None,
+                loading: None,
                 cold: crate::builder::ColdSections::default(),
                 view: None,
             };
@@ -2030,6 +2075,7 @@ mod tests {
                 unsaved: false,
                 raster: &[],
                 radeon_3d: None,
+                loading: None,
                 cold: crate::builder::ColdSections::default(),
                 view: None,
             };

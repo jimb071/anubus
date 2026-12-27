@@ -318,12 +318,12 @@ fn the_stock_profiles_are_valid() {
     }
 }
 
-/// The test matrix's profiles (`configs/matrix-*.toml`, kept with the
-/// user's profiles and listed in docs/test-matrix.md) load and nothing
+/// The test matrix's profiles (`configs/matrix/`, listed in
+/// docs/test-matrix.md) load and nothing
 /// blocks them. Their ROMs and disks are not needed for this.
 #[test]
 fn the_test_matrix_profiles_load_and_are_valid() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../configs");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../configs/matrix");
     let mut paths: Vec<_> = std::fs::read_dir(&dir)
         .map(|rd| {
             rd.flatten()
@@ -337,7 +337,7 @@ fn the_test_matrix_profiles_load_and_are_valid() {
         })
         .unwrap_or_default();
     if paths.is_empty() {
-        mac_core::fixtures::skip("no configs/matrix-*.toml");
+        mac_core::fixtures::skip("no configs/matrix/matrix-*.toml");
         return;
     }
     paths.sort();

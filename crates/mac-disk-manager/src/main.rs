@@ -140,6 +140,10 @@ struct App {
     /// Where the pointer was across the window (for drops), if known.
     cursor_x: Option<f64>,
     dropped: Vec<PathBuf>,
+    /// Commands to run: some open a dialog, which waits until no repaint
+    /// does (`mac_ui::dialog_gate`).
+    pending: Vec<Cmd>,
+    dialog_gate: mac_ui::DialogGate,
     title: String,
     /// Where the file dialogs open.
     last_dir: PathBuf,
@@ -204,16 +208,16 @@ impl ApplicationHandler for App {
             .enumerate()
             .map(|(i, p)| Cmd::OpenPath(i, p))
             .collect();
-        self.run(cmds, event_loop);
+        self.pending = cmds;
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, _event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         let Some(win) = &mut self.win else {
             return;
         };
         match &event {
             WindowEvent::CloseRequested => {
-                self.run(vec![Cmd::Quit], event_loop);
+                self.pending.push(Cmd::Quit);
                 return;
             }
             WindowEvent::DroppedFile(p) => self.dropped.push(p.clone()),
@@ -225,7 +229,8 @@ impl ApplicationHandler for App {
                     view::keys(ui.ctx(), mgr, out);
                     view::show(ui, mgr, out);
                 });
-                self.run(cmds, event_loop);
+                self.pending.extend(cmds);
+                self.dialog_gate.painted();
                 return;
             }
             _ => {}
@@ -243,7 +248,15 @@ impl ApplicationHandler for App {
                 .cursor_x
                 .map_or(self.mgr.active, |x| view::pane_at(x, width));
             let paths = std::mem::take(&mut self.dropped);
-            self.run(vec![Cmd::Drop(pane, paths)], event_loop);
+            self.pending.push(Cmd::Drop(pane, paths));
+        }
+        if !self.pending.is_empty() {
+            if !self.dialog_gate.ready(Instant::now()) {
+                event_loop.set_control_flow(ControlFlow::Poll);
+                return;
+            }
+            let cmds = std::mem::take(&mut self.pending);
+            self.run(cmds, event_loop);
         }
         if let Some(w) = &self.win {
             w.tick();
@@ -299,6 +312,17 @@ usage: mac-disk-manager [LEFT [RIGHT]]  (disk images or folders to open)
         );
         return;
     }
+    // (An option is not a file to open: say so, not in a dialog later.)
+    if let Some(a) = start
+        .iter()
+        .find(|a| a.to_string_lossy().starts_with('-') && !a.exists())
+    {
+        eprintln!(
+            "mac-disk-manager: unknown option {} (--help lists them)",
+            a.display()
+        );
+        std::process::exit(2);
+    }
     let event_loop = match EventLoop::new() {
         Ok(l) => l,
         Err(e) => {
@@ -312,6 +336,8 @@ usage: mac-disk-manager [LEFT [RIGHT]]  (disk images or folders to open)
         start,
         cursor_x: None,
         dropped: Vec::new(),
+        pending: Vec::new(),
+        dialog_gate: Default::default(),
         title: String::new(),
         last_dir: std::env::current_dir().unwrap_or_default(),
     };

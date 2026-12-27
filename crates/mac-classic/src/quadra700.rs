@@ -542,6 +542,14 @@ impl Quadra700 {
         }
         let mut new: Quadra700 =
             postcard::from_bytes(body).map_err(|e| format!("damaged state: {e}"))?;
+        // (The Quadra 700 and 900 share a ROM.)
+        if new.bus.q900 != self.bus.q900 {
+            let name = |q900| if q900 { "Quadra 900" } else { "Quadra 700" };
+            return Err(mac_core::state::wrong_machine(
+                name(new.bus.q900),
+                name(self.bus.q900),
+            ));
+        }
         new.bus.wombat = wombat;
         new.bus.q950 = self.bus.q950;
         new.bus.set_dafb_version();

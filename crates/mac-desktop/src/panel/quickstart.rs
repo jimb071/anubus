@@ -1,7 +1,7 @@
 //! The Quickstart page: the model and a saved configuration, the disks it
 //! starts from, the ROM, and a summary of the machine.
 
-use super::{badge, cmd, group, image_label, note_rect, PanelCtx, PresetRow};
+use super::{badge, cmd, group, image_label, note_rect, PanelCtx};
 use crate::config::{self, Profile};
 
 /// The Quickstart page, WinUAE's way: the model and a saved
@@ -42,7 +42,7 @@ pub(super) fn quickstart_page(
                                     config::cpu_group_default(g),
                                     &matches,
                                 );
-                                follow_model(d, pc.presets, out);
+                                follow_model(d, out);
                             }
                         }
                     });
@@ -115,13 +115,12 @@ pub(super) fn quickstart_page(
                             if r.clicked() {
                                 // The model's default hardware, with the
                                 // ROM the last scan matched to it; another
-                                // model's saved configuration, if it has
-                                // one.
+                                // model's own configuration.
                                 let other = d.model != m.id;
                                 let matches = crate::defaults::matched_roms(pc.rom_rows);
                                 crate::defaults::switch_model(d, m.id, &matches);
                                 if other {
-                                    follow_model(d, pc.presets, out);
+                                    follow_model(d, out);
                                 }
                             }
                         }
@@ -129,11 +128,14 @@ pub(super) fn quickstart_page(
                     });
                 note_rect(ui, "quick.model", combo.response.rect);
                 ui.end_row();
-                // WinUAE's Quickstart "Configuration": a saved one for the
-                // model shown, taken into this window (Load) to start or
-                // change. "Custom" when what was loaded is another model's.
+                // WinUAE's Quickstart "Configuration": one of the app's own
+                // for the model shown, as it ships, taken into this window
+                // to start or change. The saved ones, the user's and the
+                // copies of these in `configs/`, are on the Configurations
+                // page. The box shows the name of what is loaded, whichever
+                // it is.
                 ui.label("Configuration:");
-                let text = config_shown(d, pc);
+                let text = d.name.clone();
                 // The box and its list are as wide as the longest name
                 // needs, but never past the page's right edge: the room
                 // from the box's left edge to the edge of the visible
@@ -141,7 +143,7 @@ pub(super) fn quickstart_page(
                 // the sidebar). A name longer still is cut with "..." and
                 // shown whole on hover.
                 let room = (ui.clip_rect().right() - ui.cursor().left() - CONFIG_EDGE).max(combo_w);
-                let names = presets_for(pc.presets, &d.model).map(|(_, r)| r.name.as_str());
+                let names = presets_for(&d.model).map(|(_, _, p)| p.name.as_str());
                 let config_w = config_width(ui, std::iter::once(text.as_str()).chain(names))
                     .clamp(combo_w, room);
                 let config = egui::ComboBox::from_id_salt("quick-config")
@@ -150,23 +152,15 @@ pub(super) fn quickstart_page(
                     .truncate()
                     .show_ui(ui, |ui| {
                         ui.set_max_width(room);
-                        let mut any = false;
-                        for (i, row) in presets_for(pc.presets, &d.model) {
-                            any = true;
-                            let on = pc.loaded == Some(row.path.as_path());
+                        for (i, file, p) in presets_for(&d.model) {
+                            let on = pc.loaded == Some(config::builtin_path(file).as_path());
                             let r = ui
-                                .add(egui::Button::selectable(on, row.name.as_str()).truncate())
-                                .on_hover_text(&row.name);
+                                .add(egui::Button::selectable(on, p.name.as_str()).truncate())
+                                .on_hover_text(&p.name);
                             note_rect(ui, &format!("quick.config.{i}"), r.rect);
                             if r.clicked() {
-                                out.push(format!("preset.load.{i}"));
+                                out.push(format!("quick.load.{file}"));
                             }
-                        }
-                        if !any {
-                            ui.label(
-                                egui::RichText::new("No saved configuration for this model.")
-                                    .weak(),
-                            );
                         }
                     });
                 note_rect(ui, "quick.config", config.response.rect);
@@ -188,11 +182,8 @@ pub(super) fn quickstart_page(
                 .on_hover_text(format!("ROM: {}", def.rom));
             note_rect(ui, "quick.defaults", r.rect);
         }
-        if let Some(r) = crate::compat::os_range(&d.model) {
-            ui.label(format!(
-                "Starts {} (a boot disk with another system is refused).",
-                crate::compat::range_text(&r)
-            ));
+        if let Some(text) = crate::compat::starts_text(&d.model) {
+            ui.label(text);
         }
         let reset = ui
             .button("Reset to Model Defaults")
@@ -378,39 +369,21 @@ fn config_width<'a>(ui: &egui::Ui, names: impl Iterator<Item = &'a str>) -> f32 
         + chrome
 }
 
-fn presets_for<'a>(
-    presets: &'a [PresetRow],
-    model: &'a str,
-) -> impl Iterator<Item = (usize, &'a PresetRow)> {
-    presets
+/// The app's own configurations of `model`, its default first: their place
+/// among all of them, file name and profile.
+fn presets_for(model: &str) -> impl Iterator<Item = (usize, &'static str, &'static Profile)> + '_ {
+    config::builtin_profiles()
         .iter()
         .enumerate()
-        .filter(move |(_, r)| r.model == model)
+        .filter(move |(_, (_, p))| p.model == model)
+        .map(|(i, (file, p))| (i, *file, p))
 }
 
-/// After the CPU or Model list gave the draft another model: the first
-/// saved configuration for it is loaded, so the Quickstart's three lists
-/// agree. With none, a name that was another model's configuration gives
-/// way to the model's own (the list then says "Custom").
-fn follow_model(d: &mut Profile, presets: &[PresetRow], out: &mut Vec<String>) {
-    if let Some((i, _)) = presets_for(presets, &d.model).next() {
-        out.push(format!("preset.load.{i}"));
-    } else if presets
-        .iter()
-        .any(|r| r.name == d.name && r.model != d.model)
-    {
-        d.name = model_name(&d.model);
-    }
-}
-
-/// What the Quickstart's Configuration box shows: the draft's name, or
-/// "Custom" while the configuration loaded is for another model.
-fn config_shown(d: &Profile, pc: &PanelCtx<'_>) -> String {
-    let loaded = pc
-        .loaded
-        .and_then(|p| pc.presets.iter().find(|r| r.path == p));
-    match loaded {
-        Some(r) if r.model != d.model => "Custom".to_string(),
-        _ => d.name.clone(),
+/// After the CPU or Model list gave the draft another model: that model's
+/// own default configuration is loaded, so the Quickstart's three lists
+/// agree.
+fn follow_model(d: &Profile, out: &mut Vec<String>) {
+    if let Some((_, file, _)) = presets_for(&d.model).next() {
+        out.push(format!("quick.load.{file}"));
     }
 }

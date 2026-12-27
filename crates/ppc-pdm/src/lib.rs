@@ -184,6 +184,14 @@ pub enum Model {
 }
 
 impl Model {
+    pub fn name(self) -> &'static str {
+        match self {
+            Model::Pm6100 => "Power Macintosh 6100",
+            Model::Pm7100 => "Power Macintosh 7100",
+            Model::Pm8100 => "Power Macintosh 8100",
+        }
+    }
+
     pub fn id_byte(self) -> u8 {
         match self {
             Model::Pm6100 => 0x11,
@@ -1090,7 +1098,8 @@ impl Pdm {
         out
     }
 
-    /// Restore a state [`Pdm::save_state`] made with the same ROM.
+    /// Restore a state [`Pdm::save_state`] made on the same model with the
+    /// same ROM; nothing changes when it is refused.
     pub fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
         let body = mac_core::state::strip_magic(data, STATE_MAGIC)?;
         let (sum, body) = body.split_at_checked(4).ok_or("the state is cut short")?;
@@ -1099,6 +1108,13 @@ impl Pdm {
         }
         let (mut cpu, mut bus): (Cpu, PdmBus) =
             postcard::from_bytes(body).map_err(|e| format!("the state does not load: {e}"))?;
+        // (One ROM serves all three models.)
+        if bus.model != self.bus.model {
+            return Err(mac_core::state::wrong_machine(
+                bus.model.name(),
+                self.bus.model.name(),
+            ));
+        }
         cpu.flush_tlb();
         cpu.use_jit = self.cpu.use_jit;
         // (The step is not saved, and states from before 2026-12-26 have a

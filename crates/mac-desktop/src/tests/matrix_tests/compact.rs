@@ -12,7 +12,7 @@ fn command(m: &mut Mac68k, adb: u8) {
     m.key_event(0x37, false);
 }
 
-/// M11: the Macintosh 512K profile (`configs/matrix-11-mac128k-1.1.toml`,
+/// M11: the Macintosh 512K profile (`configs/matrix/matrix-11-mac128k-1.1.toml`,
 /// its two 1984 floppies copied) through the app's builder.
 #[test]
 fn m11_mac_512k_system_1_1_two_floppies_macwrite_eject_state_and_restart() {
@@ -20,7 +20,7 @@ fn m11_mac_512k_system_1_1_two_floppies_macwrite_eject_state_and_restart() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-11-mac128k-1.1.toml");
+    let path = config::resolve("configs/matrix/matrix-11-mac128k-1.1.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }
@@ -179,7 +179,7 @@ fn m11_mac_512k_system_1_1_two_floppies_macwrite_eject_state_and_restart() {
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
-/// M01: the Macintosh SE profile (`configs/matrix-01-se-6.0.3.toml`,
+/// M01: the Macintosh SE profile (`configs/matrix/matrix-01-se-6.0.3.toml`,
 /// its floppy copied) through the app's builder, then its checklist:
 /// the startup chime and System 6.0.3 from the floppy to the Finder
 /// with 4 MB; the disk's window opened and dragged by its title; the
@@ -199,7 +199,7 @@ fn m01_se_system_6_0_3_floppy_finder_eject_initialize_restart_and_shut_down() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-01-se-6.0.3.toml");
+    let path = config::resolve("configs/matrix/matrix-01-se-6.0.3.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }
@@ -344,7 +344,7 @@ fn m01_se_system_6_0_3_floppy_finder_eject_initialize_restart_and_shut_down() {
 }
 
 /// M26: the Macintosh SE FDHD profile
-/// (`configs/matrix-26-sefdhd-6.0.8.toml`, its floppy copied) through
+/// (`configs/matrix/matrix-26-sefdhd-6.0.8.toml`, its floppy copied) through
 /// the app's builder: the ROM's own floppy driver on the SWIM. The
 /// startup chime and System 6.0.8 from the internal 1.44 MB drive to
 /// the Finder with 4 MB; an 800K disk in the external drive mounts
@@ -359,7 +359,7 @@ fn m26_se_fdhd_two_superdrives_800k_eject_initialize_state_and_shut_down() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-26-sefdhd-6.0.8.toml");
+    let path = config::resolve("configs/matrix/matrix-26-sefdhd-6.0.8.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }

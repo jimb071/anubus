@@ -969,3 +969,48 @@ fn the_data_folder_follows_the_executable_before_the_checkout() {
         portable
     );
 }
+
+/// The test matrix's profiles are in a folder of their own: the app's list
+/// of configurations leaves them out, and `--profile` still finds them.
+#[test]
+fn the_test_matrix_profiles_are_found_by_name_but_not_listed() {
+    let dir = configs_dir().join("matrix");
+    let matrix = dir.join("matrix-05-quadra700-7.5.3.toml");
+    for name in [
+        "matrix-05-quadra700-7.5.3",
+        "matrix-05-quadra700-7.5.3.toml",
+    ] {
+        assert_eq!(find_profile(name), Some(matrix.clone()), "{name}");
+    }
+    assert_eq!(
+        find_profile("classic-7.0.1"),
+        Some(configs_dir().join("classic-7.0.1.toml"))
+    );
+    assert_eq!(find_profile("no-such-profile"), None);
+    let listed = list_profiles();
+    assert!(listed
+        .iter()
+        .any(|(p, _)| p.ends_with("classic-7.0.1.toml")));
+    for (path, p) in listed {
+        assert!(!path.starts_with(&dir), "{path:?}");
+        assert!(!p.name.starts_with("Matrix "), "{path:?}: {}", p.name);
+    }
+}
+
+/// A built-in configuration is the one that ships, whatever the file of its
+/// name in `configs/` holds, survives as the last one used, and is not a
+/// file Save would write to.
+#[test]
+fn a_built_in_configuration_does_not_come_from_its_file() {
+    for (file, shipped) in builtin_profiles() {
+        let path = builtin_path(file);
+        let mut p = load(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
+        // (A ROM that is not there is left to the scan.)
+        p.rom.clone_from(&shipped.rom);
+        assert_eq!(p, *shipped, "{file}");
+        assert!(is_builtin(&path) && !path.starts_with(configs_dir()));
+        assert_eq!(resolve(&store_path(&path)), path, "{file}: as `.last`");
+    }
+    assert!(!is_builtin(&configs_dir().join("quadra700.toml")));
+    assert!(load(&builtin_path("G4_OSX_8GB.toml")).is_err());
+}

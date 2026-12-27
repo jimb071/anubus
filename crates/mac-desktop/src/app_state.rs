@@ -88,6 +88,11 @@ impl App {
     }
 
     pub(crate) fn read_state(&mut self, path: &Path) {
+        if self.loading_text().is_some() {
+            // It would be replaced by the machine being built.
+            self.show_toast("The configuration's disks are still being read".into());
+            return;
+        }
         if self.pack.is_some() {
             // The machine is a stand-in until its host folders are packed.
             self.show_toast("The host folder is still being packed".into());
@@ -156,27 +161,29 @@ impl App {
     /// (the chooser), the machine is rebuilt but keeps waiting, so several
     /// drives can be attached before Start.
     pub(crate) fn change(&mut self, edit: impl FnOnce(&mut Profile)) {
-        let mut p = self.loaded.clone().unwrap_or_else(|| self.profile.clone());
+        let old = match &self.loading {
+            Some(l) => l.profile.clone(),
+            None => self.loaded.as_ref().unwrap_or(&self.profile).clone(),
+        };
+        let mut p = old.clone();
         edit(&mut p);
         if !self.choosing {
             self.take(p);
             return;
         }
-        let old = self.profile.clone();
-        if self.rebuild(p, false) {
-            self.dirty = true;
-            // The panel's draft follows, unless it has edits of its own.
-            let new = self.profile.clone();
+        self.load_in_background(p.clone(), None, false);
+        // The panel's draft follows; one with edits of its own takes the
+        // drives.
+        if self.ui.as_ref().and_then(|u| u.panel.draft.as_ref()) == Some(&old) {
             if let Some(ui) = &mut self.ui {
-                if ui.panel.draft.as_ref() == Some(&old) {
-                    ui.panel.draft = Some(new);
-                    ui.panel.rom_dirty = true;
-                    ui.panel.rom_table_dirty = true;
-                }
+                ui.panel.draft = Some(p);
+                ui.panel.rom_table_dirty = true;
             }
-            self.show_toast("Added to the configuration; press Start to boot".into());
-            self.update_title();
+            self.rom_shown_changed();
+        } else {
+            self.follow_drives(&old, &p);
         }
+        self.show_toast("Added to the configuration; press Start to boot".into());
     }
 
     /// Make `new` the loaded configuration of a running (or stopped) Mac:

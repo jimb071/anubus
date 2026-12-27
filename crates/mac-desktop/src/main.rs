@@ -42,6 +42,7 @@
 mod actions;
 mod app_explorer;
 mod app_io;
+mod app_load;
 mod app_media;
 mod app_profile;
 mod app_state;
@@ -183,6 +184,8 @@ struct App {
     preset_names: Vec<panel::PresetRow>,
     /// Menu ids chosen in the last drawn frame, handled in `about_to_wait`.
     ui_pending: Vec<String>,
+    /// Files dropped on the window (an archive asks where to save its disk).
+    drops: Vec<PathBuf>,
     /// ROM scan table and the check of the panel's draft ROM.
     rom_rows: Vec<mac_core::rom_db::RomReport>,
     rom_check: mac_core::rom_db::RomReport,
@@ -234,10 +237,15 @@ struct App {
     pace: Pace,
     /// Why emulation was stopped (processor fault or restart loop).
     stopped: Option<String>,
+    /// The notices to show, in order (see `notice`).
+    #[cfg(not(test))]
+    notices: std::cell::RefCell<Vec<(MessageLevel, String)>>,
     /// The notices given, in order: the tests' stand-in for the message
-    /// boxes (see `notice`).
+    /// boxes.
     #[cfg(test)]
     notices: std::cell::RefCell<Vec<String>>,
+    /// Holds dialogs back until no repaint waits.
+    dialog_gate: mac_ui::DialogGate,
     /// A disc being changed in a running 68k Mac.
     cd_change: Option<CdChange>,
     /// Started on the configuration chooser: the machine waits, idle,
@@ -295,6 +303,12 @@ struct App {
     /// in `profile`: the machine is a stand-in without them, which does not
     /// run, until the worker is done (`poll_pack`).
     pack: Option<PendingPack>,
+    /// The configuration taken on the chooser, being built on a worker
+    /// thread (`app_load`); the machine is still the one before it.
+    loading: Option<app_load::Loading>,
+    /// Holds the next build back until told: a disk that is asleep.
+    #[cfg(test)]
+    load_gate: Option<std::sync::mpsc::Receiver<()>>,
 }
 
 /// A configuration waiting for its host folders to be packed.
@@ -350,7 +364,12 @@ impl App {
             )
         });
         if self.choosing {
-            return format!("{APP_NAME} — {machine} — choose a configuration to start{packing}");
+            let loading = self
+                .loading_text()
+                .map_or(String::new(), |t| format!(" [{t}]"));
+            return format!(
+                "{APP_NAME} — {machine} — choose a configuration to start{packing}{loading}"
+            );
         }
         let star = if self.dirty { "*" } else { "" };
         let pending = if self.loaded.is_some() {
@@ -407,13 +426,28 @@ impl App {
         }
     }
 
-    /// A message box with an OK button, which waits for the user.
+    /// A message box with an OK button. It opens from the event loop once
+    /// no repaint waits (`mac_ui::dialog_gate`: opened here, it could stay
+    /// out of sight with the window locked behind it), so what follows the
+    /// call runs before the user has read it.
     #[cfg(not(test))]
     fn notice(&self, level: MessageLevel, text: &str) {
+        self.notices.borrow_mut().push((level, text.to_string()));
+    }
+
+    /// Show the first notice that waits, and wait for the user.
+    #[cfg(not(test))]
+    fn show_notice(&self) {
+        let mut waiting = self.notices.borrow_mut();
+        if waiting.is_empty() {
+            return;
+        }
+        let (level, text) = waiting.remove(0);
+        drop(waiting);
         self.free_pointer_for_dialog();
         let mut d = MessageDialog::new()
             .set_title(APP_NAME)
-            .set_description(text)
+            .set_description(&text)
             .set_level(level);
         if let Some(w) = self.dialog_parent() {
             d = d.set_parent(w);
@@ -430,6 +464,14 @@ impl App {
         self.notices.borrow_mut().push(text.to_string());
     }
 
+    /// A notice was given that the user has not seen.
+    fn notice_waiting(&self) -> bool {
+        !self.notices.borrow().is_empty()
+    }
+
+    /// Ask, and wait for the answer. Like the file dialogs, only from a
+    /// command (`App::ui_command`), which the event loop runs when no
+    /// repaint waits.
     fn ask(&self, text: &str, buttons: MessageButtons) -> MessageDialogResult {
         self.free_pointer_for_dialog();
         let mut d = MessageDialog::new()
@@ -601,6 +643,8 @@ impl App {
     /// [`App::rebuild`] with the host folders a worker packed.
     fn rebuild_with(&mut self, new: Profile, start: bool, pre: builder::Prepacked) -> bool {
         let wait = !start && self.choosing;
+        // This machine, not the one being built for the chooser.
+        self.loading = None;
         self.flush_media();
         match builder::begin_build(&new, pre) {
             Ok(builder::Begun::Built(mac, media, warnings)) => {
@@ -685,6 +729,11 @@ impl App {
     /// when it is done, the machine built with its folders (and started,
     /// unless it waits on the chooser).
     fn poll_pack(&mut self) {
+        // The configuration it is for is about to be replaced (or to stay,
+        // when the new one cannot be built).
+        if self.loading.is_some() {
+            return;
+        }
         let Some(p) = &mut self.pack else {
             return;
         };
@@ -800,12 +849,10 @@ impl App {
             return;
         };
         if self.choosing {
-            if d != self.profile {
-                if !self.rebuild(d, start) {
-                    return;
-                }
-                self.dirty = true;
-            } else if start && self.pack.is_some() {
+            if self.take_on_chooser(d, start) {
+                return;
+            }
+            if start && self.pack.is_some() {
                 // The machine starts when its host folders are packed.
                 if let Some(p) = &mut self.pack {
                     p.start = true;
@@ -892,7 +939,12 @@ impl App {
     /// the panel's draft too, so a later Apply does not undo them. Other
     /// edits in the draft stay.
     fn sync_draft_drives(&mut self, before: &Profile) {
-        let now = self.loaded.as_ref().unwrap_or(&self.profile);
+        let now = self.loaded.as_ref().unwrap_or(&self.profile).clone();
+        self.follow_drives(before, &now);
+    }
+
+    /// The drives that differ between `before` and `now`, into the draft.
+    fn follow_drives(&mut self, before: &Profile, now: &Profile) {
         let Some(d) = self.ui.as_mut().and_then(|u| u.panel.draft.as_mut()) else {
             return;
         };
@@ -1077,13 +1129,7 @@ fn startup(cli: &Cli) -> (Option<PathBuf>, Profile) {
         (None, Profile::default())
     } else if let Some(name) = &cli.profile {
         config::seed_defaults();
-        let candidates = [
-            PathBuf::from(name),
-            config::configs_dir().join(name),
-            config::configs_dir().join(format!("{name}.toml")),
-        ];
-        let found = candidates.into_iter().find(|p| p.is_file());
-        let Some(path) = found else {
+        let Some(path) = config::find_profile(name) else {
             eprintln!(
                 "no such profile {name:?}; profiles are in {}",
                 config::configs_dir().display()
@@ -1153,6 +1199,7 @@ impl App {
                 .map(|(path, p)| panel::PresetRow::of(path, p))
                 .collect(),
             ui_pending: Vec::new(),
+            drops: Vec::new(),
             rom_rows: Vec::new(),
             rom_check,
             next_frame: Instant::now(),
@@ -1184,8 +1231,8 @@ impl App {
                     .and_then(|v| v.trim().parse().ok()),
             ),
             stopped: choosing.then(|| CHOOSE_TEXT.to_string()),
-            #[cfg(test)]
             notices: Default::default(),
+            dialog_gate: Default::default(),
             cd_change: None,
             choosing,
             loaded: None,
@@ -1211,6 +1258,9 @@ impl App {
             second_frame: 0,
             props: None,
             pack: None,
+            loading: None,
+            #[cfg(test)]
+            load_gate: None,
         }
     }
 }

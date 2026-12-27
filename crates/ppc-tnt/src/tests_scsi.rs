@@ -291,6 +291,43 @@ fn mesh_reads_and_writes_a_disk_through_its_dbdma_channel() {
     assert_eq!(mesh_finish(&mut bus), 0);
 }
 
+/// A driver that starts a channel's next program from the interrupt of the
+/// one before, without clearing RUN, gets an interrupt for that one too,
+/// though the first one's pulse is still up. (Until 2026-12-27 the second
+/// was lost, on all four channels.)
+#[test]
+fn a_second_program_interrupts_again_within_the_first_ones_pulse() {
+    for (channel, n) in [
+        (MESH_DMA, irq::MESH_DMA),
+        (CURIO_DMA, irq::CURIO_DMA),
+        (crate::sound::OUT_DMA, irq::SOUND_OUT_DMA),
+        (crate::sound::IN_DMA, irq::SOUND_IN_DMA),
+    ] {
+        let mut bus = TntBus::new(8);
+        bus.write32(GC_BASE + 0x24, le(1 << n));
+        for at in [0x1000, 0x1100] {
+            desc(&mut bus, at, cmd::NOP << 12 | INT_ALWAYS, 0, 0);
+            desc(&mut bus, at + 0x10, cmd::STOP << 12, 0, 0);
+        }
+        let go = |bus: &mut TntBus, at: u32| {
+            dma_w(bus, channel, dreg::COMMAND_PTR_LO, at);
+            let run = status::RUN | status::WAKE;
+            dma_w(bus, channel, dreg::CONTROL, run << 16 | run);
+        };
+        go(&mut bus, 0x1000);
+        assert!(line(&bus, n) && bus.irq_pending(), "input {n}");
+        // Every event cleared, as the nanokernel does: the level stays.
+        bus.write32(GC_BASE + 0x28, le(0x8000_0000));
+        assert!(line(&bus, n) && !bus.irq_pending(), "input {n}");
+        go(&mut bus, 0x1100);
+        assert!(line(&bus, n) && bus.irq_pending(), "input {n}, again");
+        // One interrupt each: nothing more comes while the pulse lasts.
+        bus.write32(GC_BASE + 0x28, le(0x8000_0000));
+        bus.advance(100_000);
+        assert!(!line(&bus, n) && !bus.irq_pending(), "input {n}, over");
+    }
+}
+
 /// A disk on the 53C94: INQUIRY and READ CAPACITY through the FIFO, READ
 /// (10) and WRITE (10) through DBDMA channel 0. A selection that sends its
 /// command bytes by DMA raises the chip's DMA request in the channel's

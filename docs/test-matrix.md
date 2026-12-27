@@ -1,8 +1,8 @@
 # Test matrix: Macintosh Classic to the G4 under Mac OS X 10.2
 
-One configuration at a time, each with its profile in `configs/` (named `matrix-NN-*.toml`, kept in the repository; `cargo test -p mac-desktop the_test_matrix` checks they load and that nothing blocks them). A run records its result in the table at the end, with the date. "Every run" steps apply to all of them.
+One configuration at a time, each with its profile in `configs/matrix/` (named `matrix-NN-*.toml`, kept in the repository; `cargo test -p mac-desktop the_test_matrix` checks they load and that nothing blocks them). A run records its result in the table at the end, with the date. "Every run" steps apply to all of them.
 
-**Every run.** Before: `cargo clippy --workspace --all-targets -- -D warnings` clean; the release build of `mac-desktop`. Boot the profile from the configuration chooser (`cargo run --release -p mac-desktop`, or `-- --profile matrix-NN-...`). A profile that names a user's disk writes to it: for a destructive run, copy the disk and point the profile at the copy. After: the machine's boot suites (below), and the result in the table.
+**Every run.** Before: `cargo clippy --workspace --all-targets -- -D warnings` clean; the release build of `mac-desktop`. Boot the profile with `cargo run --release -p mac-desktop -- --profile matrix-NN-...` (the app does not list these profiles). A profile that names a user's disk writes to it: for a destructive run, copy the disk and point the profile at the copy. After: the machine's boot suites (below), and the result in the table.
 
 Pass means every checklist step behaves as described, with no processor fault, no restart loop, nothing misdrawn and nothing the model refuses (Rage 128 `cce_unknown` empty where a G4 is run headlessly). Fail names the step and what happened.
 
@@ -133,7 +133,7 @@ Pass means every checklist step behaves as described, with no processor fault, n
 
 ## M10: G4 Sawtooth, Mac OS X 10.2 on an ATI Radeon 7500 (Quartz Extreme)
 
-- **Profile:** `configs/matrix-10-g4-osx-10.2-radeon.toml`. M08 with `[slots] gpu = "radeon7500"`: an ATI Radeon 7500 (RV200, `5157`, 64 MB) in the AGP slot, with an Open Firmware ROM of Anubus's own (no ATI ROM is used). The card has its command processor, the 2D engine and the 3D engine that Quartz Extreme draws with. The UniNorth bridge offers AGP 2x and 1x (the Sawtooth's AGP is 2x; the Radeon offers 4x too) with sideband addressing, and a GART (ppc-g4.md, 2026-12-11 (night), "the Radeon's command processor").
+- **Profile:** `configs/matrix/matrix-10-g4-osx-10.2-radeon.toml`. M08 with `[slots] gpu = "radeon7500"`: an ATI Radeon 7500 (RV200, `5157`, 64 MB) in the AGP slot, with an Open Firmware ROM of Anubus's own (no ATI ROM is used). The card has its command processor, the 2D engine and the 3D engine that Quartz Extreme draws with. The UniNorth bridge offers AGP 2x and 1x (the Sawtooth's AGP is 2x; the Radeon offers 4x too) with sideband addressing, and a GART (ppc-g4.md, 2026-12-11 (night), "the Radeon's command processor").
 - **Checklist:**
   1. Boot to the Finder: the Aqua desktop at 1600x1200 in millions, drawn by ATI's driver through the command processor (Quartz Extreme composites the windows, the menu bar and the Dock as textured triangles).
   2. Move windows and open menus: no missing tiles, no stripes, the right colours.
@@ -151,7 +151,7 @@ Pass means every checklist step behaves as described, with no processor fault, n
 
 ## M11: Macintosh 512K, System 1.1 from floppies
 
-- **Profile:** `configs/matrix-11-mac128k-1.1.toml`. The 512K (`mac512k`, 512 KB, the 64 KB ROM `28BA61CE`). The 1984 System Disk (System 1.1, Finder 1.1g) in the internal drive, the Write disk (MacWrite) in the external one. Both are 400K MFS disks, Disk Copy 4.2 in MacBinary, in `disks/New folder/`. There is no SCSI or ADB: the keyboard is on the VIA's shift register and the mouse on the SCC.
+- **Profile:** `configs/matrix/matrix-11-mac128k-1.1.toml`. The 512K (`mac512k`, 512 KB, the 64 KB ROM `28BA61CE`). The 1984 System Disk (System 1.1, Finder 1.1g) in the internal drive, the Write disk (MacWrite) in the external one. Both are 400K MFS disks, Disk Copy 4.2 in MacBinary, in `disks/New folder/`. There is no SCSI or ADB: the keyboard is on the VIA's shift register and the mouse on the SCC.
 - **Checklist:**
   1. The boot beep, then the Finder with 512 KB and both disks.
   2. The Write disk's window; Sample Memo opens MacWrite; typing at the insertion point; File > Quit, without saving.
@@ -313,7 +313,7 @@ These rows were written from the machines' boot suites, not from a run of the ap
 
 ## M24: Blue and White G3, Mac OS 9.2.2 and Mac OS X 10.2
 
-- **Target and OS:** model `g3bw` (preset `g3-blue-white`), boot ROM `roms/PowerPC/PowerMacG3_BlueWhite_1.1f4.rom` (Open Firmware 3.1.1, built from Apple's G3 Firmware Update 1.1). PowerPC 750. Mac OS 9.2.2; Mac OS X 10.2 (the kept test goes to its window server).
+- **Target and OS:** model `g3bw` (preset `g3-blue-white`), boot ROM `roms/PowerPC/PowerMacG3_BlueWhite_1.1f4.rom` (Open Firmware 3.1.1, built from Apple's G3 Firmware Update 1.1). PowerPC 750. Mac OS 9.2.2; Mac OS X 10.2.
 - **Storage:** a copy of `disks/G4_9.2.2_Sparse_2047MB_ID0.hda` on the CMD646 Ultra ATA controller or on Paddington's cell; `disks/G4_OSX_10.2_Setup.hda`.
 - **Cards, display, sound, network:** a Rage 128 card in the 66 MHz slot, Burgundy sound, ADB through Cuda.
 - **Checklist:**
@@ -321,8 +321,9 @@ These rows were written from the machines' boot suites, not from a run of the ap
   2. Mac OS 9.2.2 starts to the Finder from either ATA controller; the Ultra ATA slave mounts.
   3. Monitors switches the Rage 128's modes and depths; 640x480 is kept on a monitor without DDC.
   4. Sounds play through the Burgundy; QuickDraw 3D draws on the Rage 128 (CPU and host GPU).
-  5. Mac OS X 10.2 starts to its window server (kept tests, `mac_os_x_10_2_starts_from_the_ata_disk` and `mac_os_x_10_2_starts_from_the_ultra_ata_disk`); its CD's Installer writes to the Ultra ATA disk (kept test, `mac_os_x_10_2s_installer_writes_to_the_disk_on_the_blue_and_white_g3`); it installs from its two CDs and the Setup Assistant reaches the Finder (runs of 2026-12-24).
-  6. Ethernet, FireWire and a USB keyboard under Mac OS: not run.
+  5. Mac OS X 10.2 starts to its window server (kept tests, `mac_os_x_10_2_starts_from_the_ata_disk` and `mac_os_x_10_2_starts_from_the_ultra_ata_disk`); its CD's Installer writes to the Ultra ATA disk (kept test, `mac_os_x_10_2s_installer_writes_to_the_disk_on_the_blue_and_white_g3`); it installs from its two CDs and the Setup Assistant reaches the Finder (kept test since 2026-12-26, `mac_os_x_10_2_sets_up_to_the_finder_on_the_blue_and_white_g3`), where a second disk behind the CD-ROM drive and one on the SCSI bus are mounted.
+  6. Ethernet under Mac OS 9.2.2 and Mac OS X (kept tests).
+  7. FireWire and a USB keyboard under Mac OS: not run.
 - **Boot tests:** `cargo test --release -p ppc-g3 --test blue_white` and `--test mac_os_x`; through the app: `cargo test --release -p mac-desktop the_blue_and_white_g3`.
 
 ## M25: Power Mac G4 (PCI Graphics), Mac OS 9.2.2
@@ -339,7 +340,7 @@ These rows were written from the machines' boot suites, not from a run of the ap
 
 ## M26: Macintosh SE FDHD, System 6.0.8, two SuperDrives
 
-- **Target and OS:** `mac_classic::Model::SeFdhd` (model `sefdhd`), ROM `roms/68000/MacSEFDHD_B306E171.rom` (B306E171). 68000, 4 MB. System 6.0.8. Profile: `configs/matrix-26-sefdhd-6.0.8.toml`.
+- **Target and OS:** `mac_classic::Model::SeFdhd` (model `sefdhd`), ROM `roms/68000/MacSEFDHD_B306E171.rom` (B306E171). 68000, 4 MB. System 6.0.8. Profile: `configs/matrix/matrix-26-sefdhd-6.0.8.toml`.
 - **Storage:**
   - Internal SuperDrive: `disks/System_6.0.8.dsk` (1.44 MB).
   - External SuperDrive: `disks/System_6.0.3.dsk` (800K), then blank 800K and 1.44 MB images.
@@ -400,6 +401,7 @@ What has no configuration above, and why:
 | Run | Date | Result | Notes |
 |---|---|---|---|
 | M24, M25: Mac OS X 10.2 on the Blue and White G3 and the G4 (PCI Graphics) | 2026-12-26 | **Pass, after two fixes** | `ppc-g3` `mac_os_x`, both machines: the Setup Assistant to the Finder with sound, DHCP, the volume, a state, Connect to Server, a restart and Shut Down. Fixes: the Ethernet cell's chip ID; the G4's `compatible` list, without which it had no volume (ppc-g3.md, last section). |
+| M24, M25: more disks under Mac OS X 10.2 | 2026-12-27 | **Pass, after a fix** | `ppc-g3` `mac_os_x`, both machines: a disk as the slave behind the CD-ROM drive and one on the I/O chip's SCSI bus mount, stay mounted through a state and are unmounted by Shut Down. Fix: each drive on an ATA cable has its own registers (ppc-g3.md, last section). |
 | M24, M25: Ethernet under Mac OS 9.2.2 | 2026-12-26 | **Pass, after two fixes** | `ppc-g3` `blue_white`: Internet Explorer reads a page from the host on both. Fixes: the BMac+ transmit program; an interrupt storm (ppc-g3.md, last section). |
 | Mac OS 8.0, 8.5, 9.0.4 and 9.2.2 on the Power Macintosh 8500 | 2026-12-26 | **Pass / refused** | `ppc-tnt` `rom_start`, from the CDs: 8.0, 8.5 and 9.0.4 to the Finder. 9.2.2 refuses the machine with its own message, as on a real one. |
 | Mac OS 8.0, 8.5 and 9.0.4 on the Power Macintosh 6100, 7100 and 8100 | 2026-12-26 | **Pass, after one fix** | `ppc-pdm` `rom_start`, from the CDs: the Finder at the second start; at the first the System turns 32-bit addressing on, ejects the disc and restarts. That restart hung in Cuda's handshake (power-mac-pdm.md, last section). |

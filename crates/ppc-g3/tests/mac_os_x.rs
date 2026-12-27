@@ -17,7 +17,10 @@
 //! restart and Shut Down (`setup_assistant_to_the_finder`). Two faults
 //! those tests found: the Ethernet cell had the Beige G3's chip ID, for
 //! which Mac OS X has no driver on this board, and the G4 could not set
-//! its volume.
+//! its volume. Two more disks: one the slave behind the CD-ROM drive (Mac
+//! OS X never looked at one there until each drive on a cable had its own
+//! registers), one on the I/O chip's SCSI bus, whose data `AppleMesh` moves
+//! through the cell's DBDMA channel. Both mount.
 //!
 //! Needs the boot ROM (`G3BW_ROM`, default
 //! `roms/PowerPC/PowerMacG3_BlueWhite_1.1f4.rom`), the Rage 128 card's
@@ -327,6 +330,44 @@ fn finder(px: &[u32]) -> bool {
         && count(px, (395, 295, 405, 305), white) == 100
 }
 
+/// A small partitioned disk with one HFS volume, "Second".
+fn second_disk(scratch: &mac_core::fixtures::ScratchDir) -> Vec<u8> {
+    let folder = scratch.join("Second");
+    std::fs::create_dir_all(&folder).expect("the folder");
+    std::fs::write(folder.join("Read Me"), "On the second disk.").expect("its file");
+    mac_core::hostpack::pack_folder_disk(&folder, &[0; 512], None, 0)
+        .expect("the folder packs")
+        .hda
+}
+
+/// The master directory blocks of the two extra disks' volumes, as they are
+/// now: the one behind the CD-ROM drive and the one on the SCSI bus.
+fn extra_volumes(m: &BeigeG3) -> [Vec<u8>; 2] {
+    let slave = m.bus.ata[0].drives[1].as_ref();
+    let images = [
+        slave.and_then(|d| d.image.as_deref()),
+        m.bus.scsi.disk_at(SCSI_ID),
+    ];
+    images.map(|image| {
+        let image = image.expect("the disk").to_vec();
+        let part = mac_core::partition::volumes(&image)
+            .into_iter()
+            .find(|p| p.kind == "Apple_HFS")
+            .expect("its volume");
+        let at = part.start as usize + 1024;
+        image[at..at + 512].to_vec()
+    })
+}
+
+const SCSI_ID: u8 = 2;
+
+/// The volume was unmounted cleanly: the bit a system clears while it has
+/// the volume mounted.
+fn clean(mdb: &[u8]) -> bool {
+    assert_eq!(&mdb[..2], b"BD", "an HFS volume");
+    mdb[10] & 1 != 0
+}
+
 /// The installed system's Setup Assistant to the Finder, with what the
 /// Installer's test leaves open on these boards: the Assistant's music
 /// through the Screamer, an address from DHCP and a request to a server on
@@ -338,12 +379,15 @@ fn setup_assistant_to_the_finder(g4: bool, scratch: &str) {
     let scratch = mac_core::fixtures::ScratchDir::new(scratch);
     let copy: &Path = &scratch.join("disk.hda");
     mac_core::fixtures::copy(&f.disk, copy).expect("copy the disk image");
+    let second = second_disk(&scratch);
     let build = || {
         let mut m = machine(&f, g4);
         // Fewer instructions a second of the devices' time, as the
         // Sawtooth's tests have it: the film is that much shorter to run.
         m.bus.mips = 100;
         m.bus.attach_cdrom(0, 0, None);
+        m.bus.attach_disk(0, 1, second.clone());
+        m.bus.scsi.attach_disk(SCSI_ID, second.clone());
         let disk = SparseImage::open(copy).expect("a sparse image");
         m.bus.attach_sparse_disk(ppc_g3::ULTRA_ATA_CELL, 0, disk);
         let mut nat = mac_devices::slirp::Nat::new();
@@ -352,6 +396,7 @@ fn setup_assistant_to_the_finder(g4: bool, scratch: &str) {
         m
     };
     let mut m = build();
+    assert!(extra_volumes(&m).iter().all(|v| clean(v)), "as made");
     assert!(m.set_of_variables(&[("boot-device", ppc_g3::yosemite::BOOT_MASTER)]));
     let mut pcm = Vec::new();
     // Past the chime; the Assistant opens with a film and its music.
@@ -399,6 +444,17 @@ fn setup_assistant_to_the_finder(g4: bool, scratch: &str) {
     wait_for(&mut m, "finder", 300, finder);
     let stats = m.nat.as_ref().unwrap().stats.clone();
     assert!(stats.dhcp_acks >= 1, "no address from DHCP: {stats:?}");
+    let slave = m.bus.ata[0].drives[1].as_ref().expect("the second disk");
+    eprintln!(
+        "  the slave: {} blocks read, {} written; the SCSI disk: {} and {}, {} descriptors",
+        slave.blocks_read,
+        slave.blocks_written,
+        m.bus.scsi.blocks_read,
+        m.bus.scsi.blocks_written,
+        m.bus.mesh_dma.descriptors
+    );
+    let mounted = extra_volumes(&m).map(|v| !clean(&v));
+    assert_eq!(mounted, [true; 2], "the ATA and the SCSI disk");
 
     // The volume the driver set is in the codec (on the G4 the driver
     // found no outputs, and the volume stayed as it was at power-on).
@@ -412,6 +468,8 @@ fn setup_assistant_to_the_finder(g4: bool, scratch: &str) {
     m.load_state(&state).expect("the state loads");
     drop(state);
     assert!(picture(&mut m).is_some_and(|px| finder(&px)));
+    let mounted = extra_volumes(&m).map(|v| !clean(&v));
+    assert_eq!(mounted, [true; 2], "after the state");
 
     // Connect to Server, with a server on the host: it asks for the
     // address it was given.
@@ -494,6 +552,8 @@ fn setup_assistant_to_the_finder(g4: bool, scratch: &str) {
         steps += 1;
         assert!(steps < 200, "no power-off");
     }
+    let mounted = extra_volumes(&m).map(|v| !clean(&v));
+    assert_eq!(mounted, [false; 2], "after Shut Down");
     drop(m);
     let disk = mac_core::hfs_read::open_file(copy).expect("the disk opens");
     let v = mac_core::hfs_read::Volume::open(&*disk).expect("its volume");

@@ -31,6 +31,8 @@ mod host_folder_tests;
 
 mod load_tests;
 
+mod background_load_tests;
+
 mod three_state_tests;
 
 mod cd_eject_tests;

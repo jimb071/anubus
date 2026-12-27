@@ -23,9 +23,10 @@ mac-desktop [--profile NAME|PATH] [--no-profile] [--last]
             [--scsi ID=PATH] [--scsi-driver PATH] [--ram-kb N] [--speed N]
             [--fast-boot | --no-fast-boot] [--skip-chime]
             [--renderer auto|gpu|software]
+mac-desktop --help
 ```
 
-An unknown argument, or a flag missing its value, prints a message and the usage line and exits with status 2. There is no `--help`: an unknown flag shows the usage.
+An unknown argument, or a flag missing its value, prints a message and the list of flags and exits with status 2. `--help` (or `-h`) prints the list alone.
 
 ### Which configuration
 

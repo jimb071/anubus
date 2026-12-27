@@ -124,6 +124,9 @@ pub const FRAME_CYCLES: u32 = 130_560;
 
 /// VIA cycles of quiet on the serial line before the next typed byte.
 const SERIAL_QUIET_CYCLES: u32 = 6_000;
+/// Device cycles a DBDMA channel's interrupt stays raised at most (a pulse,
+/// about 130 microseconds, as on the Beige G3's Heathrow).
+pub(crate) const DMA_PULSE_CYCLES: u32 = 1024;
 
 /// An access to an address nothing answers: (address, size, written?).
 pub type Unmapped = (u32, u8, bool);
@@ -327,6 +330,19 @@ impl TntBus {
         } else {
             self.int_level &= !bit;
         }
+    }
+
+    /// Bring a DBDMA channel's interrupt up to date: a pulse of
+    /// [`DMA_PULSE_CYCLES`] at most, of which `line` is what is left.
+    /// `asked`: a descriptor asked for one just now. Each one that asks
+    /// gives an edge, also while the last pulse is up: a driver that
+    /// starts its next program from the interrupt of the one before waits
+    /// for each one's (as on the Beige G3, docs/ppc-g3.md).
+    pub(crate) fn pulse_irq(&mut self, n: u32, asked: bool, line: u32) {
+        if asked {
+            self.set_irq(n, false);
+        }
+        self.set_irq(n, line > 0);
     }
 
     pub fn irq_pending(&self) -> bool {

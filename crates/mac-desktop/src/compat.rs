@@ -81,6 +81,23 @@ pub fn range_text(r: &OsRange) -> String {
     format!("{} to {}", name(&r.min), name(&r.max))
 }
 
+/// Whether Mac OS X 10.2 has been installed on and started from by `model`
+/// here (docs/ppc-g3.md, docs/ppc-g4.md). Its disks are HFS Plus, which
+/// [`check`] takes on these models without looking for a version.
+fn runs_mac_os_x(model: &str) -> bool {
+    matches!(model, "g3bw" | "g4yikes" | "g4sawtooth")
+}
+
+/// The Quickstart's line about the systems `model` starts.
+pub fn starts_text(model: &str) -> Option<String> {
+    let range = range_text(&os_range(model)?);
+    Some(if runs_mac_os_x(model) {
+        format!("Starts {range}, and Mac OS X 10.2 (a boot disk with an older Mac OS is refused).")
+    } else {
+        format!("Starts {range} (a boot disk with another system is refused).")
+    })
+}
+
 /// What a newer system needs that older Macs lack.
 fn requirement(sys: Version) -> Option<&'static str> {
     if sys >= v(8, 5, 0) {
@@ -193,6 +210,23 @@ mod tests {
         // Too old.
         let e = check("se", sys(6, 0, 2)).unwrap_err();
         assert!(e.contains("too old"), "{e}");
+    }
+
+    #[test]
+    fn the_quickstart_names_mac_os_x_where_it_runs() {
+        let g4 = starts_text("g4sawtooth").unwrap();
+        assert!(
+            g4.contains("Mac OS 8.6 to Mac OS 9.2.2, and Mac OS X 10.2"),
+            "{g4}"
+        );
+        // What the line promises is what the check does.
+        assert_eq!(check("g4sawtooth", BootSystem::HfsPlus), Ok(()));
+        assert!(check("g4sawtooth", sys(8, 5, 0)).is_err());
+        for m in crate::config::MODELS {
+            let says = starts_text(m.id).is_some_and(|t| t.contains("Mac OS X"));
+            assert_eq!(says, runs_mac_os_x(m.id), "{}", m.id);
+        }
+        assert!(!runs_mac_os_x("g3beige"), "not tried there");
     }
 
     #[test]

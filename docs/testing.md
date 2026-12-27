@@ -8,7 +8,7 @@ system software, and how those tests find their files and are run.
 - A fresh clone has no ROMs, disks or CD images (the repository cannot
   ship Apple's files; `.gitignore` keeps `roms/`, `disks/` and the image
   extensions out). On it, `cargo test --workspace` passes in a debug build
-  (1,858 tests on 2026-12-27, 0 failures) and with `--release` / `--profile fast`. Every
+  (1,875 tests on 2026-12-27, 0 failures) and with `--release` / `--profile fast`. Every
   test that needs a missing file passes without checking anything and prints
   one `skipped: missing <file>` line on standard error.
 - With the files present, `sh scripts/fixture-tests.sh` runs the whole
@@ -405,3 +405,11 @@ without them.
   build and the main checkout's the same file names, and the main
   checkout's tests ran with the worktree's `CARGO_MANIFEST_DIR` (so
   `config::repo_root()` named the worktree).
+
+## Slow and flaky tests of the G3 and G4 (2026-12-27)
+
+- **A false "missing" disk.** `anubus`, `voodoo` and `two_gigabytes` opened the shared Mac OS disk for writing, though they only read it. While another test program copies that file Windows refuses the open, and the test skipped with "missing an installed Mac OS 9.2.2 disk" (a failure in strict mode). They, `hda::ata_driver_head_of_file` and `sparse::same_as_raw` use `SparseImage::open_read_only` now. A new test that reads a shared image must too.
+- **`voodoo`:** the Quake II tests on a Voodoo2 and on the Anubus display's engine stop after four pictures of the demo, not twelve (only the last one is checked; `G4_SHOTS` still saves twelve), and two tests run at a time, not one. A picture counts only when it is lit: at 1024x768 the game swaps while it still loads. The program took 330 seconds alone after this, and 811 before beside three other suites.
+- **`boot_floppy`'s UDP bridge test** took its ports from the process number, up to 55322, and skipped when they fell in a block that Windows reserves (49152 and up). It stays below that and tries ten ranges.
+- **Left as they are:** the installs (`install_8_5`, `install_yosemite`, `ppc-g4` `mac_os_starts_from_a_disk_on_a_pci_scsi_card`) and Mac OS X from the Setup Assistant to the Finder. Their time is the guest's own work, not waiting.
+- To time each test of a program: `RUSTC_BOOTSTRAP=1 PROGRAM -Z unstable-options --report-time`.

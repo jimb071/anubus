@@ -203,7 +203,7 @@ Many downloads, and the transfer floppies `mgftp` used to make, are a floppy hol
   - `binhex::tests`: a round trip with both forks and $90 bytes, and a corrupted file refused.
   - `mgftp`'s tests: a file that is not an archive is still packed as it is.
 - **Not verified**:
-  - The games run from the expanded floppies in the guest. The 1.44 MB HFS floppy itself is the kind the Classic already mounts (`boot_floppy` tests). A TEST profile for this is `configs/test-classic-capn-magneto-expanded.toml`.
+  - The games run from the expanded floppies in the guest. The 1.44 MB HFS floppy itself is the kind the Classic already mounts (`boot_floppy` tests). A TEST profile for this is `configs/test/test-classic-capn-magneto-expanded.toml`.
   - Classic-format archives with methods 1, 2, 3 and 13, since no such archive is in the fixtures: the decoders were checked only by the unit tests above.
   - StuffIt X (`.sitx`) is not read at all.
 

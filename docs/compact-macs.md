@@ -60,7 +60,7 @@ The pointer followed every time; the transceiver's `repeats` never built up with
 
 ## 2026-12-11: the test matrix's M01 (SE, System 6.0.3); a blank floppy initialised as 400K MFS; an uncounted restart
 
-The SE profile of the test matrix ([test-matrix.md](test-matrix.md), M01: `configs/matrix-01-se-6.0.3.toml`, 4 MB) walked through its checklist, headless, through the app's builder: `mac-desktop` `tests::matrix_tests::m01_se_system_6_0_3_floppy_finder_eject_initialize_restart_and_shut_down`. Two faults turned up, both fixed.
+The SE profile of the test matrix ([test-matrix.md](test-matrix.md), M01: `configs/matrix/matrix-01-se-6.0.3.toml`, 4 MB) walked through its checklist, headless, through the app's builder: `mac-desktop` `tests::matrix_tests::m01_se_system_6_0_3_floppy_finder_eject_initialize_restart_and_shut_down`. Two faults turned up, both fixed.
 
 **A two-sided floppy initialised as a 400K MFS volume.** A blank 800K disk got System 6's "This is not a Macintosh disk: Do you want to initialize it?" (Eject, One-Sided, Two-Sided). Two-Sided, Erase and the name's OK left a volume with signature `$D2D7` (MFS) and 391 blocks of 1 KB (400K) on it.
 - What the package does. The Disk Initialization package formats (control code 6, `csParam` 2, two-sided), verifies (5), then asks the driver for its format list (status code 6). The SE's ROM driver has none: its Status routine (`$4349BE`, no patch vector; `moveq #-18,d0; cmpi.w #8,26(a0)`) answers only DriveStatus (code 8). The package then falls back on the drive's own state.
@@ -79,7 +79,7 @@ The SE profile of the test matrix ([test-matrix.md](test-matrix.md), M01: `confi
 
 ## 2026-12-11: the test matrix's M02 (Classic, System 6.0.8)
 
-The Classic profile ([test-matrix.md](test-matrix.md), M02: `configs/matrix-02-classic-6.0.8.toml`) walked through its checklist inside the app (`App`, so F5 and F9 are the app's keys): `mac-desktop` `tests::matrix_tests::m02_classic_system_6_0_8_floppy_control_panel_quick_state_and_shut_down`. No fault found.
+The Classic profile ([test-matrix.md](test-matrix.md), M02: `configs/matrix/matrix-02-classic-6.0.8.toml`) walked through its checklist inside the app (`App`, so F5 and F9 are the app's keys): `mac-desktop` `tests::matrix_tests::m02_classic_system_6_0_8_floppy_control_panel_quick_state_and_shut_down`. No fault found.
 - System 6.0.8 starts from its 1.44 MB floppy (volume "System Startup") on the SuperDrive.
 - The General control panel's desktop pattern changes, and the System writes it to the floppy.
 - A quick state saved and loaded brings back the exact screen.

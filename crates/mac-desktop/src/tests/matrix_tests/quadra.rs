@@ -88,7 +88,7 @@ fn m05_quadra_700_system_7_5_3_32_bit_monitors_scsi_restart_and_shut_down() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-05-quadra700-7.5.3.toml");
+    let path = config::resolve("configs/matrix/matrix-05-quadra700-7.5.3.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }

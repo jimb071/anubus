@@ -128,6 +128,7 @@ cargo run --release -p mac-desktop -- --profile quadra700 --speed 0
 | `--speed N` | Speed limit; 0 is unthrottled. |
 | `--renderer auto\|gpu\|software` | Presentation through wgpu or a software surface. |
 | `--no-fast-boot`, `--skip-chime` | Start-up pacing. |
+| `--help` | The whole list. |
 
 There is also a WebAssembly frontend for the compact Macs: `sh scripts/build_web.sh`, then serve `crates/mac-web/web`.
 

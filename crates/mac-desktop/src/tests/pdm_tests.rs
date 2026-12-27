@@ -243,3 +243,53 @@ fn pointer(a: &App) -> (i32, i32) {
     };
     m.pm.pointer()
 }
+
+/// F9 with a state from before the format changed, or from a sibling model
+/// on the same ROM: a message that says why and what to do, and the Mac
+/// goes on as it was. (Until 2026-12-27 the first was called "not a save
+/// state of this emulator", and the second turned a 7100 into an 8100.)
+#[test]
+fn quick_load_explains_a_state_it_cannot_load() {
+    let dir = mac_core::fixtures::ScratchDir::new("pdm-old-state");
+    let rom = dir.join("blank.rom");
+    std::fs::write(&rom, vec![0u8; ppc_pdm::ROM_SIZE]).unwrap();
+    let app = |id: &str| {
+        let mut p = crate::defaults::default_profile(id, &Default::default()).unwrap();
+        p.rom = Some(rom.to_string_lossy().into_owned());
+        p.scsi_hd = None;
+        p.scsi_cd.clear();
+        p.name = format!("test-old-state-{id}-{}", std::process::id());
+        let (mac, media, _) = build_machine(&p).expect("builds");
+        App::new(mac, media, p, None, false, "software".into(), None)
+    };
+    for (id, sibling) in [
+        ("pm6100", "pm7100"),
+        ("pm7100", "pm8100"),
+        ("pm8100", "pm6100"),
+    ] {
+        let mut a = app(id);
+        a.run_frames(2);
+        let now = a.mac.save_state();
+        let mut old = now.clone();
+        old[6] = b'C';
+        let foreign = app(sibling).mac.save_state();
+        let sibling = format!("Power Macintosh {}", &sibling[2..]);
+        for (state, says) in [
+            (&old, "another version of the emulator"),
+            (&foreign, &sibling),
+        ] {
+            std::fs::create_dir_all(a.quick_path().parent().unwrap()).unwrap();
+            std::fs::write(a.quick_path(), state).unwrap();
+            a.notices.borrow_mut().clear();
+            a.quick_load();
+            let _ = std::fs::remove_file(a.quick_path());
+            let said = a.notices.borrow().join("\n");
+            assert!(
+                said.starts_with("Cannot load the state: ") && said.contains(says),
+                "{id}: {said}"
+            );
+            assert!(a.stopped.is_none());
+            assert!(a.mac.save_state() == now, "{id}: the Mac goes on");
+        }
+    }
+}

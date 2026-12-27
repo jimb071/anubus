@@ -48,8 +48,8 @@ There is no menu bar: every command is a button on one of these pages. **F12** o
 
 1. Open **Quickstart**.
 2. In **Emulated Hardware**, choose the **CPU** family (68000, 68030, 68040 or PowerPC), then the **Model**. Choosing a model switches the draft to that model's default hardware (memory, ROM, screen, FPU, network) and loads the first saved configuration for it, if there is one. A line under the Model list shows the model's defaults and the range of systems it starts.
-3. The **Configuration** list shows the saved configurations for that model; pick one, or keep "Custom".
-4. In **ROM**, check the badge. "Verified official ROM" means the right ROM was found. Otherwise click **Choose...** and pick the file, or **Default** to use the best ROM the scan found for the model.
+3. The **Configuration** list shows Anubus's own configurations for that model; pick one. Those you save are on **Configurations**.
+4. In **ROM**, check the badge. "Verified official ROM" means the right ROM was found. Otherwise click **Choose...** and pick the file, or **Default** to use the best ROM the scan found for the model. "Missing" means the model has no ROM yet: the Mac cannot start until you choose one.
 5. In **Start-up Disks**, use **Insert...** (floppy 1), **Mount...** (the hard disk at ID 0) or the CD-ROM line's **Mount...** to attach a disk. More drives, and new blank disks, are on the **Drives** and **Removable Media** pages.
 6. Check **Summary** (model, processor, memory, disks, cards, sound, network).
 7. Press **Start**.

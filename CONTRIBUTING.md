@@ -100,7 +100,7 @@ The app finds `configs/`, `roms/`, `pram/` and `disks/` through `config::repo_ro
 | [ppc-g4.md](docs/ppc-g4.md) | Sawtooth G4: UniNorth, KeyLargo, PMU, OpenPIC, USB, Rage 128, Mac OS 9.2.2 and Mac OS X 10.2 bring-up. |
 | [storage-and-hfs.md](docs/storage-and-hfs.md) | Disk images, SCSI CD-ROM and live disc changes, HFS/HFS Plus, MacBinary, host folder disks, StuffIt/BinHex expansion. |
 | [testing.md](docs/testing.md) | Tests and their fixtures: what runs on a fresh clone, `mac_core::fixtures` and strict mode, the inventory of tests that need Apple's files and what runs without them. |
-| [test-matrix.md](docs/test-matrix.md) | The per-machine test matrix (Classic to the G4 under Mac OS X): each configuration's profile (`configs/matrix-*.toml`), checklist and results. |
+| [test-matrix.md](docs/test-matrix.md) | The per-machine test matrix (Classic to the G4 under Mac OS X): each configuration's profile (`configs/matrix/matrix-*.toml`), checklist and results. |
 | [desktop-app.md](docs/desktop-app.md) | Desktop app: the F12 window and its menus, screenshots and video, profiles, presets, validation, ROM discovery, rendering, flags; web frontend. |
 
 The machine docs are chronological notebooks: a later section corrects an earlier one, and each file opens with the current status. Many sections end with what was **not verified**; treat those as open.

@@ -44,7 +44,7 @@ fn system_disk() -> Option<Vec<u8>> {
     if !mac_core::fixtures::exists(&src) {
         return None;
     }
-    let image = mac_core::sparse::SparseImage::open(&src).ok()?;
+    let image = mac_core::sparse::SparseImage::open_read_only(&src).ok()?;
     let vol = mac_core::hfs_read::Volume::open(&image).ok()?;
     let id = vol.children(2).find(|e| e.name == "System Folder")?.id;
     // A folder of this test's own: the tests run at once, and a shared one

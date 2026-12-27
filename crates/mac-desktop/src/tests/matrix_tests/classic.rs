@@ -11,7 +11,7 @@ fn compact(a: &mut App) -> &mut Mac68k {
 }
 
 /// M02: the Macintosh Classic profile
-/// (`configs/matrix-02-classic-6.0.8.toml`, its 1.44 MB floppy copied)
+/// (`configs/matrix/matrix-02-classic-6.0.8.toml`, its 1.44 MB floppy copied)
 /// built as the app builds it and run inside the app (`App`, for F5
 /// and F9), then its checklist: the startup chime and System 6.0.8
 /// from the floppy to the Finder with 4 MB; the Apple menu; the
@@ -29,7 +29,7 @@ fn m02_classic_system_6_0_8_floppy_control_panel_quick_state_and_shut_down() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-02-classic-6.0.8.toml");
+    let path = config::resolve("configs/matrix/matrix-02-classic-6.0.8.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }
@@ -165,7 +165,7 @@ fn system_folder(m: &Mac68k, id: u8) -> Vec<(String, Vec<u8>, Vec<u8>)> {
 
 /// M03: the Macintosh Classic profile with System 7.0.1 on SCSI ID 0
 /// and a 20 MB data disk on ID 1
-/// (`configs/matrix-03-classic-7.0.1-hd.toml`, both disks copied), run
+/// (`configs/matrix/matrix-03-classic-7.0.1-hd.toml`, both disks copied), run
 /// inside the app, with ID 0 as the profile's start-up disk (the ROM
 /// otherwise starts from the highest ID). Its checklist: the chime
 /// and the Finder with both disks; the System Folder dragged from the
@@ -183,7 +183,7 @@ fn m03_classic_system_7_0_1_scsi_copy_restart_about_and_shut_down() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-03-classic-7.0.1-hd.toml");
+    let path = config::resolve("configs/matrix/matrix-03-classic-7.0.1-hd.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }

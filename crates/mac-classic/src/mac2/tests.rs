@@ -417,6 +417,15 @@ fn an_se30_state_keeps_its_board_screen_and_buffer() {
         0x3C,
         "the alternate buffer"
     );
+    // The IIx has the same ROM, and stays a IIx.
+    let mut iix = MacIIci::new_board(Board::Iix, glue_rom(), 8 << 20);
+    let e = iix.load_state(&state).unwrap_err();
+    assert!(
+        e.contains("Macintosh SE/30") && e.contains("Macintosh IIx"),
+        "{e}"
+    );
+    assert_eq!(iix.board(), Board::Iix);
+    assert_eq!(iix.bus.read32(0x10_0000), 0);
     // A IIci's ROM does not take it.
     let mut ci = MacIIci::new(vec![0; 0x8_0000], 8 << 20);
     assert!(ci.load_state(&state).is_err());

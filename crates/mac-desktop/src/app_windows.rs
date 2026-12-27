@@ -108,6 +108,7 @@ impl App {
         // What waits for a cold reboot: the configuration shown against
         // the running one.
         let cold = self.cold_sections();
+        let loading = self.loading_text();
         let (Some(props), Some(ui)) = (self.props.as_mut(), self.ui.as_mut()) else {
             return;
         };
@@ -140,7 +141,11 @@ impl App {
             rom_rows: &self.rom_rows,
             rom_check: &self.rom_check,
             idle: self.choosing,
-            effective: self.loaded.as_ref().unwrap_or(&self.profile),
+            effective: match &self.loading {
+                Some(l) => &l.profile,
+                None => self.loaded.as_ref().unwrap_or(&self.profile),
+            },
+            loading: loading.as_deref(),
             unsaved: self.dirty,
             raster: &raster,
             radeon_3d: if self.choosing {

@@ -1,14 +1,19 @@
 //! Save-state file headers: every machine's state starts with eight bytes,
-//! seven that name the machine and one for the layout version. A state whose
+//! the machine's name and one for the layout version. The version is the
+//! last byte, or the one before a zero byte (`PDM601D\0`). A state whose
 //! layout this build does not read is refused; this module says why, so the
 //! user is told "an older version saved this" or "this is another machine's
 //! state" rather than "not a save state".
 
-/// The first seven bytes of each machine's state and what the machine is.
-const FAMILIES: [(&[u8; 7], &str); 5] = [
-    (b"MACSAVE", "Macintosh SE or Classic"),
-    (b"IICISAV", "Macintosh IIci"),
-    (b"QD700SV", "Macintosh Quadra 700"),
+/// What each machine's state starts with, up to the version byte, and what
+/// the machine is.
+const FAMILIES: [(&[u8], &str); 8] = [
+    (b"MACSAVE", "compact Macintosh (128K to Classic)"),
+    (b"IICISAV", "Macintosh II, SE/30, Classic II or LC"),
+    (b"QD700SV", "Macintosh Quadra or Centris"),
+    (b"Q630SV0", "Macintosh LC 580"),
+    (b"PDM601", "Power Macintosh 6100, 7100 or 8100"),
+    (b"PM8500", "Power Macintosh 8500"),
     (b"G3BEIGE", "Power Macintosh G3"),
     (b"G4SAWTH", "Power Macintosh G4"),
 ];
@@ -25,8 +30,8 @@ fn version(b: u8) -> String {
     }
 }
 
-/// Check that `data` starts with `magic` (seven bytes of machine name and a
-/// version byte) and return what follows it, or the reason it cannot be
+/// Check that `data` starts with `magic` (the machine's name and a version
+/// byte, see the module's text) and return what follows it, or the reason it cannot be
 /// loaded.
 pub fn strip_magic<'a>(data: &'a [u8], magic: &[u8; 8]) -> Result<&'a [u8], String> {
     if let Some(rest) = data.strip_prefix(magic.as_slice()) {
@@ -35,28 +40,33 @@ pub fn strip_magic<'a>(data: &'a [u8], magic: &[u8; 8]) -> Result<&'a [u8], Stri
     let Some(head) = data.get(..8) else {
         return Err("not a save state of this emulator (the file is too short)".into());
     };
-    let name = |m: &[u8]| {
-        FAMILIES
-            .iter()
-            .find(|(f, _)| f.as_slice() == m)
-            .map(|(_, n)| *n)
-    };
-    if head[..7] == magic[..7] {
+    let family = |m: &[u8]| FAMILIES.iter().find(|(f, _)| m.starts_with(f));
+    // Where the version byte is: after the family's name.
+    let at = family(magic).map_or(7, |(f, _)| f.len());
+    if head[..at] == magic[..at] {
         return Err(format!(
             "this state was saved by another version of the emulator (state format {}, \
              this version reads format {}): the layout of saved states changed, so it \
              cannot be loaded. Start the Mac from its disks instead.",
-            version(head[7]),
-            version(magic[7]),
+            version(head[at]),
+            version(magic[at]),
         ));
     }
-    if let Some(other) = name(&head[..7]) {
-        let this = name(&magic[..7]).unwrap_or("this machine");
-        return Err(format!(
-            "this is a saved state of a {other}; the running machine is a {this}"
-        ));
+    if let Some((_, other)) = family(head) {
+        let this = family(magic).map_or("different machine", |(_, n)| *n);
+        return Err(wrong_machine(other, this));
     }
     Err("not a save state of this emulator".into())
+}
+
+/// Why a state of one machine does not load into another: also for models
+/// that share a format and a ROM, whose states would otherwise turn the
+/// running machine into the other model behind the configuration's back.
+pub fn wrong_machine(saved: &str, running: &str) -> String {
+    format!(
+        "this is a saved state of a {saved}; the running machine is a {running}. \
+         Start a configuration of the state's model first, then load it."
+    )
 }
 
 #[cfg(test)]
@@ -75,7 +85,26 @@ mod tests {
         assert!(old.contains("reads format 2"), "{old}");
         let other = strip_magic(b"IICISAV\x02rest", magic).unwrap_err();
         assert!(
-            other.contains("Macintosh IIci") && other.contains("Quadra 700"),
+            other.contains("Macintosh II,") && other.contains("Quadra"),
+            "{other}"
+        );
+        // The 1994 and 1995 Power Macs' version is the byte before a zero.
+        for (magic, old) in [
+            (b"PDM601D\0", b"PDM601C\0rest"),
+            (b"PM8500D\0", b"PM8500C\0rest"),
+        ] {
+            let e = strip_magic(old, magic).unwrap_err();
+            assert!(
+                e.contains("another version")
+                    && e.contains("state format 12")
+                    && e.contains("reads format 13"),
+                "{e}"
+            );
+        }
+        let other = strip_magic(b"PM8500D\0rest", b"PDM601D\0").unwrap_err();
+        assert!(
+            other.contains("state of a Power Macintosh 8500")
+                && other.contains("is a Power Macintosh 6100"),
             "{other}"
         );
         // A version byte that is not a digit is shown as a number.

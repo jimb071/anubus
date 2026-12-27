@@ -298,8 +298,8 @@ pub fn parse_rom(rom: &[u8]) -> Result<Vec<SRsrc>, RomError> {
 
 // ---- cards and the slot manager ----------------------------------------------
 
-/// A card in a NuBus slot.
-pub trait NubusCard {
+/// A card in a NuBus slot. (`Send`: a machine is built on a worker thread.)
+pub trait NubusCard: Send {
     fn name(&self) -> &str;
     /// For tests and tools that need the concrete card.
     fn as_any(&self) -> &dyn std::any::Any;

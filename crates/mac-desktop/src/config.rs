@@ -1940,6 +1940,9 @@ pub fn store_path(p: &Path) -> String {
 }
 
 pub fn load(path: &Path) -> Result<Profile, String> {
+    if let Some(p) = builtin_at(path) {
+        return Ok(p);
+    }
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -2163,7 +2166,69 @@ pub fn seed_defaults() {
     let _ = std::fs::write(&marker, names.join("\n"));
 }
 
-/// All profiles in `configs/`, sorted by file name.
+/// The folder name in the path of a configuration that is part of the app
+/// and in no file ([`builtin_path`]).
+const BUILTIN: &str = "<built-in>";
+
+/// The app's own configurations as they ship (file name, profile), each
+/// model's default first: what the Quickstart offers. The files of these
+/// names in `configs/` are copies, which the user may have changed.
+pub fn builtin_profiles() -> &'static [(&'static str, Profile)] {
+    static ALL: std::sync::OnceLock<Vec<(&'static str, Profile)>> = std::sync::OnceLock::new();
+    ALL.get_or_init(default_profiles)
+}
+
+/// What stands for the path of the built-in configuration `file`: [`load`]
+/// reads it, it can be the last one used, and Save asks for a name (it is
+/// not in `configs/`).
+pub fn builtin_path(file: &str) -> PathBuf {
+    repo_root().join(BUILTIN).join(file)
+}
+
+/// Whether `path` is a [`builtin_path`].
+pub fn is_builtin(path: &Path) -> bool {
+    path.parent()
+        .and_then(Path::file_name)
+        .is_some_and(|d| d == BUILTIN)
+}
+
+/// The built-in configuration at `path`. A ROM that is not there under its
+/// usual name is left out (the best one found is used).
+fn builtin_at(path: &Path) -> Option<Profile> {
+    if !is_builtin(path) {
+        return None;
+    }
+    let (_, p) = builtin_profiles()
+        .iter()
+        .find(|(f, _)| path.file_name().is_some_and(|n| n == *f))?;
+    let mut p = p.clone();
+    if p.rom.as_deref().is_some_and(|r| !resolve(r).is_file()) {
+        p.rom = None;
+    }
+    Some(p)
+}
+
+/// The profile `--profile NAME` means: a path, or a file in `configs/` or in
+/// the folders of test profiles there, with or without `.toml`.
+pub fn find_profile(name: &str) -> Option<PathBuf> {
+    let dir = configs_dir();
+    let file = format!("{name}.toml");
+    [
+        PathBuf::from(name),
+        dir.join(name),
+        dir.join(&file),
+        dir.join("matrix").join(name),
+        dir.join("matrix").join(&file),
+        dir.join("test").join(name),
+        dir.join("test").join(&file),
+    ]
+    .into_iter()
+    .find(|p| p.is_file())
+}
+
+/// All profiles in `configs/`, sorted by file name: what the app offers. The
+/// folders in it are not looked into, so the test profiles
+/// (`configs/matrix/`, `configs/test/`) are not offered.
 pub fn list_profiles() -> Vec<(PathBuf, Profile)> {
     let Ok(rd) = std::fs::read_dir(configs_dir()) else {
         return Vec::new();

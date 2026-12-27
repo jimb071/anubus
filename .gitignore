@@ -48,14 +48,14 @@ captures/
 *.log
 full-release.txt
 
-# Profiles: only the three base profiles and the test matrix's are part of
-# the repository. The app seeds the per-model ones itself; the rest are a
-# user's own.
+# Profiles: only the three base profiles are part of the repository, and the
+# test matrix's, in configs/matrix/. The app seeds the per-model ones itself;
+# the rest are a user's own, and configs/test/ holds tries of one machine.
 configs/*.toml
 !configs/se-6.0.3.toml
 !configs/classic-6.0.8.toml
 !configs/classic-7.0.1.toml
-!configs/matrix-*.toml
+configs/test/
 
 # Editor settings and Python caches.
 .vscode/

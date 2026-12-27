@@ -45,7 +45,7 @@ That last point matters: **after loading a state, the Mac's hard disks are the c
 
 A state of a machine with large disks or a lot of RAM can be big, since it carries them.
 
-Since 2026-12-26 the states of the Power Macintosh 6100, 7100 and 8100 hold their hard disks too; states of these three made before that no longer load.
+Since 2026-12-26 the states of the Power Macintosh 6100, 7100 and 8100 hold their hard disks too; states of these three made before that no longer load: the message says they are from another version, and the running Mac goes on as it was.
 
 ### Sparse disks
 
@@ -58,7 +58,7 @@ Loading fails with a dialog *Cannot load the state: ...*, followed by the reason
 | Reason given | What it means |
 |---|---|
 | *this state was saved by another version of the emulator (state format X, this version reads format Y)...* | The layout of states changed between versions of Anubus. Old states cannot be converted: start the Mac from its disks instead. |
-| *this is a saved state of a ...; the running machine is a ...* | The state is of another model. Start a configuration of that model first, then load. |
+| *this is a saved state of a ...; the running machine is a ...* | The state is of another model, or of a close relative with the same ROM (a 6100, 7100 and 8100; an SE/30, IIx and IIcx; a Quadra 700 and 900). Start a configuration of the state's model first, then load. |
 | *not a save state of this emulator* | The file is not an Anubus state. |
 | *the state was saved with a different ROM* | Use the same ROM file the state was saved with. |
 | *damaged state: ...* | The file is truncated or corrupted. |

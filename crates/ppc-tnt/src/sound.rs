@@ -8,7 +8,7 @@
 use mac_devices::dbdma::Channel;
 use mac_devices::screamer::{NoStatus, Screamer};
 
-use crate::{irq, TntBus, ROM_BASE};
+use crate::{irq, TntBus, DMA_PULSE_CYCLES, ROM_BASE};
 
 /// The sound cell's registers.
 pub const AWACS: u32 = 0x14000;
@@ -16,18 +16,14 @@ pub const AWACS: u32 = 0x14000;
 pub const OUT_DMA: u32 = 0x8800;
 pub const IN_DMA: u32 = 0x8900;
 
-/// Device cycles a DMA channel's interrupt stays raised at most (a pulse,
-/// about 130 us); the driver's acknowledgement ends it sooner
-/// ([`TntBus::ack_sound`]).
-const DMA_PULSE_CYCLES: u32 = 1024;
-
 /// The codec and its two channels.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Sound {
     pub awacs: Screamer,
     pub out_dma: Channel,
     pub in_dma: Channel,
-    /// Cycles left of each channel's interrupt pulse (output, input).
+    /// Cycles left of each channel's interrupt pulse (output, input). The
+    /// driver's acknowledgement ends it sooner ([`TntBus::ack_sound`]).
     out_line: u32,
     in_line: u32,
 }
@@ -90,15 +86,17 @@ impl TntBus {
         let rom = Some((ROM_BASE, &self.rom[..]));
         s.out_dma.run_rom(&mut self.ram, rom, &mut s.awacs.output());
         s.in_dma.run(&mut self.ram, &mut s.awacs.input());
-        if std::mem::take(&mut s.out_dma.irq) {
+        let out = std::mem::take(&mut s.out_dma.irq);
+        if out {
             s.out_line = DMA_PULSE_CYCLES;
         }
-        if std::mem::take(&mut s.in_dma.irq) {
+        let inp = std::mem::take(&mut s.in_dma.irq);
+        if inp {
             s.in_line = DMA_PULSE_CYCLES;
         }
-        let (out, inp) = (s.out_line > 0, s.in_line > 0);
-        self.set_irq(irq::SOUND_OUT_DMA, out);
-        self.set_irq(irq::SOUND_IN_DMA, inp);
+        let (out_line, in_line) = (s.out_line, s.in_line);
+        self.pulse_irq(irq::SOUND_OUT_DMA, out, out_line);
+        self.pulse_irq(irq::SOUND_IN_DMA, inp, in_line);
     }
 
     /// Grand Central's clear register was written with `bits` (without the

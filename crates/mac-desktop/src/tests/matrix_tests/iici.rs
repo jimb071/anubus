@@ -131,7 +131,7 @@ fn m04_iici_system_7_0_1_two_screens_monitors_floppy_restart_and_shut_down() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-04-iici-7.0.1-nubus.toml");
+    let path = config::resolve("configs/matrix/matrix-04-iici-7.0.1-nubus.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }

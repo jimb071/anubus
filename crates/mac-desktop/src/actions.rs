@@ -179,6 +179,11 @@ impl App {
                 }
             }
             id if id.starts_with("pci.") => self.pci_choice(id),
+            // The Quickstart's Configuration: one of the app's own.
+            id if id.starts_with("quick.load.") => {
+                let file = id.trim_start_matches("quick.load.");
+                self.show_profile_file(&config::builtin_path(file));
+            }
             "panel.rom" => {
                 // The ROM for what the window shows (taken with Apply or
                 // Start, like the rest of it).
@@ -224,6 +229,10 @@ impl App {
             "quit.save" => {
                 self.quit_prompt = false;
                 self.save_profile(false);
+                if self.notice_waiting() {
+                    // It was not saved, and the notice says why.
+                    return;
+                }
                 self.flush_media();
                 event_loop.exit();
             }

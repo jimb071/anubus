@@ -72,9 +72,9 @@ The quickest way to set up a machine. It has four boxes.
 
 1. **CPU**: the processor family: 68000, 68030, 68040 or PowerPC. Choosing a family switches to its usual model: the SE, the IIci, the Quadra 700 or the Power Mac G3 (Beige).
 2. **Model**: the models of that family (see [Supported Machines](Supported-Machines)).
-3. **Configuration**: the saved configurations for that model. It shows **Custom** when the configuration loaded belongs to another model, and *No saved configuration for this model.* when there is none.
+3. **Configuration**: Anubus's own configurations for that model, as they ship. Your saved ones are on the **Configurations** page; the box shows the name of the one loaded, whichever it is.
 
-Choosing a model switches the draft to that model's defaults (RAM, ROM, display) while keeping the configuration's name and drives, then loads the first saved configuration for the model if there is one. A line under the list shows the model's defaults, and another says which systems the model starts (*Starts ... (a boot disk with another system is refused).*).
+Choosing a model switches the draft to that model's defaults (RAM, ROM, display) and loads Anubus's own default configuration for it, without the disks of the one shown before. A line under the list shows the model's defaults, and another says which systems the model starts (*Starts ... (a boot disk with another system is refused).*).
 
 **Reset to Model Defaults** puts the hardware back to the model's defaults.
 

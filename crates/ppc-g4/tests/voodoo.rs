@@ -12,12 +12,33 @@ use std::path::{Path, PathBuf};
 
 use mac_core::hfs_tree::{TreeDir, TreeFile};
 
-/// One test at a time: each holds a start-up disk of 70 to 480 MB (Quake
+/// Two tests at a time: each holds a start-up disk of 70 to 480 MB (Quake
 /// II's) and a 256 MB machine.
-static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static ROOM: [std::sync::Mutex<()>; 2] = [const { std::sync::Mutex::new(()) }; 2];
 
-fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
-    ONE.lock().unwrap_or_else(|e| e.into_inner())
+fn two_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    use std::sync::TryLockError::{Poisoned, WouldBlock};
+    loop {
+        for place in &ROOM {
+            match place.try_lock() {
+                Ok(held) => return held,
+                Err(Poisoned(e)) => return e.into_inner(),
+                Err(WouldBlock) => {}
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// The lit pictures of the demo a Quake II test looks at before it stops:
+/// the last one is checked. (The demo is well under way at the fourth; with
+/// `G4_SHOTS`, which saves them, twelve.)
+fn demo_pictures() -> u32 {
+    if std::env::var_os("G4_SHOTS").is_some() {
+        12
+    } else {
+        4
+    }
 }
 
 fn repo(rel: &str) -> PathBuf {
@@ -82,7 +103,7 @@ fn system_disk_with(extensions: Vec<TreeFile>, edit: impl FnOnce(&mut TreeDir)) 
     if !mac_core::fixtures::exists(&src) {
         return None;
     }
-    let image = mac_core::sparse::SparseImage::open(&src).ok()?;
+    let image = mac_core::sparse::SparseImage::open_read_only(&src).ok()?;
     let vol = mac_core::hfs_read::Volume::open(&image).ok()?;
     let id = vol.children(2).find(|e| e.name == "System Folder")?.id;
     let tmp_scratch = mac_core::fixtures::ScratchDir::new("voodoo-system");
@@ -256,7 +277,7 @@ fn mac_os_opens_the_voodoo4_and_voodoo5_driver() {
     if skip_debug() {
         return;
     }
-    let _one = one_at_a_time();
+    let _room = two_at_a_time();
     let Some(files) = macvoodoo_extensions() else {
         return;
     };
@@ -400,8 +421,8 @@ fn quake2() -> Option<(Vec<TreeFile>, TreeDir)> {
         + "set logfile \"2\"\r\n";
     // `Q2_GL_MODE`: the OpenGL renderer's mode (3 is 640x480, 4 800x600,
     // 6 1024x768); the file as installed has none and the renderer takes 3.
-    // A test asks for one through `GL_MODE` (under `one_at_a_time`).
-    let mode = match GL_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+    // A test asks for one through `GL_MODE`.
+    let mode = match GL_MODE.get() {
         0 => std::env::var("Q2_GL_MODE").ok(),
         n => Some(n.to_string()),
     };
@@ -562,14 +583,14 @@ fn quake2_disk_with(files: Vec<TreeFile>) -> Option<Vec<u8>> {
 /// picture is textured (see `quake2_disk` and `docs/ppc-g4.md`).
 /// `G4_SHOTS` (a folder) saves the pass-through and the main screen along
 /// the way; `Q2_ROUNDS` (default 120) bounds the run, in rounds of 500 M
-/// instructions; it stops after 12 pictures. `VOODOO2_RASTER` (`render`,
+/// instructions; it stops after [`demo_pictures`]. `VOODOO2_RASTER` (`render`,
 /// `compute`) draws on the host GPU.
 #[test]
 fn quake2_draws_through_the_voodoo2() {
     if skip_debug() {
         return;
     }
-    let _one = one_at_a_time();
+    let _room = two_at_a_time();
     let Some(disk) = quake2_disk() else {
         return;
     };
@@ -609,8 +630,9 @@ fn quake2_draws_through_the_voodoo2() {
             if swaps > 0 {
                 save(&format!("q2-voodoo-{round:03}.ppm"), w, h, &out);
                 lit = out.iter().filter(|&&p| p & 0xFF_FFFF != 0).count() as f64 / out.len() as f64;
-                shots += 1;
-                if shots >= 12 {
+                // (The game swaps while it still loads, in the dark.)
+                shots += u32::from(lit > 0.5);
+                if shots >= demo_pictures() {
                     break;
                 }
             }
@@ -753,7 +775,7 @@ fn quake2_draws_through_a_vsa100(card: &str) {
     if skip_debug() {
         return;
     }
-    let _one = one_at_a_time();
+    let _room = two_at_a_time();
     let Some(card_rom) = expansion_rom(card) else {
         return;
     };
@@ -1039,7 +1061,7 @@ fn mac_os_starts_with_a_voodoo2_and_its_extensions() {
     if skip_debug() {
         return;
     }
-    let _one = one_at_a_time();
+    let _room = two_at_a_time();
     let Some(files) = voodoo2_extensions() else {
         return;
     };
@@ -1094,7 +1116,7 @@ fn quake2_on_a_voodoo5_beside_the_anubus_display() {
     if skip_debug() {
         return;
     }
-    let _one = one_at_a_time();
+    let _room = two_at_a_time();
     let Some(card_rom) = expansion_rom("voodoo5") else {
         return;
     };
@@ -1260,20 +1282,21 @@ fn quake2_draws_at_1024x768_through_the_anubus_displays_paired_3d_engine() {
     quake2_through_the_engine(true, 6);
 }
 
-/// The renderer mode [`quake2`] writes into `config.cfg` (0: none, or
-/// `Q2_GL_MODE`'s). Set and read under [`one_at_a_time`].
-static GL_MODE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+thread_local! {
+    /// The renderer mode [`quake2`] writes into `config.cfg` (0: none, or
+    /// `Q2_GL_MODE`'s), for this thread's test.
+    static GL_MODE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
 
 fn quake2_through_the_engine(pair: bool, gl_mode: u32) {
     use mac_devices::pci::Card;
-    use std::sync::atomic::Ordering;
     if skip_debug() {
         return;
     }
-    let _one = one_at_a_time();
-    GL_MODE.store(gl_mode, Ordering::Relaxed);
+    let _room = two_at_a_time();
+    GL_MODE.set(gl_mode);
     let disk = quake2_disk();
-    GL_MODE.store(0, Ordering::Relaxed);
+    GL_MODE.set(0);
     let Some(disk) = disk else {
         return;
     };
@@ -1324,8 +1347,9 @@ fn quake2_through_the_engine(pair: bool, gl_mode: u32) {
             if swaps > 0 {
                 save(&format!("q2-anubus3d-{round:03}.ppm"), w, h, &out);
                 lit = out.iter().filter(|&&p| p & 0xFF_FFFF != 0).count() as f64 / out.len() as f64;
-                shots += 1;
-                if shots >= 12 {
+                // (The game swaps while it still loads, in the dark.)
+                shots += u32::from(lit > 0.5);
+                if shots >= demo_pictures() {
                     break;
                 }
             }

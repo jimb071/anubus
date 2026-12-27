@@ -46,7 +46,7 @@ fn m06_beige_g3_mac_os_9_2_2_monitors_chime_web_page_restart_and_shut_down() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-06-g3-9.2.2.toml");
+    let path = config::resolve("configs/matrix/matrix-06-g3-9.2.2.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }
@@ -369,7 +369,7 @@ fn m07_g4_mac_os_9_2_2_monitors_restart_web_page_and_state() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let path = config::resolve("configs/matrix-07-g4-9.2.2.toml");
+    let path = config::resolve("configs/matrix/matrix-07-g4-9.2.2.toml");
     if !mac_core::fixtures::exists(&path) {
         return;
     }

@@ -94,6 +94,17 @@ impl App {
         }
     }
 
+    /// The configuration at `path`; a built-in one with the ROM the last
+    /// scan matched to its model.
+    fn load_config(&self, path: &Path) -> Result<Profile, String> {
+        let mut p = config::load(path)?;
+        if config::is_builtin(path) {
+            let matches = defaults::matched_roms(&self.rom_rows);
+            defaults::fill_rom(&mut p, &matches, defaults::RomFill::EmptyOrMissing);
+        }
+        Ok(p)
+    }
+
     /// Load a configuration file into the F12 window. On the start-up
     /// chooser it becomes the machine waiting for Start. While a Mac runs
     /// it is only shown, to look at, change or save: the running Mac is
@@ -104,7 +115,7 @@ impl App {
             self.load_profile_waiting(path);
             return;
         }
-        let p = match config::load(path) {
+        let p = match self.load_config(path) {
             Ok(p) => p,
             Err(e) => {
                 self.notice(MessageLevel::Error, &e);
@@ -135,7 +146,7 @@ impl App {
         }
         if let Some(path) = self.shown_path.take() {
             let now = self.loaded.as_ref().unwrap_or(&self.profile);
-            self.dirty = config::load(&path).map_or(true, |f| f != *now);
+            self.dirty = self.load_config(&path).map_or(true, |f| f != *now);
             config::set_last_used(&path);
             self.profile_path = Some(path);
             self.update_title();
@@ -143,24 +154,25 @@ impl App {
     }
 
     /// On the start-up chooser: take a saved profile as the configuration
-    /// shown, built but not started, and put it in the panel to be edited
-    /// before Start (the panel's edits are taken by Start or Apply).
+    /// shown and put it in the panel to be edited before Start (the panel's
+    /// edits are taken by Start or Apply). Its machine is built on a worker
+    /// thread (`app_load`) and not started.
     pub(crate) fn load_profile_waiting(&mut self, path: &Path) {
-        match config::load(path) {
+        match self.load_config(path) {
             Ok(p) => {
-                if self.rebuild(p, false) {
-                    self.profile_path = Some(path.to_path_buf());
-                    self.dirty = false;
-                    config::set_last_used(path);
-                    self.update_title();
-                    let now = self.profile.clone();
-                    if let Some(ui) = &mut self.ui {
-                        ui.panel.draft = Some(now);
-                        ui.panel.rom_dirty = true;
-                        ui.panel.rom_table_dirty = true;
-                    }
-                    self.show_toast("Loaded; change it in the other pages, then Start".into());
+                self.load_in_background(p.clone(), Some(path.to_path_buf()), false);
+                if let Some(ui) = &mut self.ui {
+                    // The table of ROMs lists the same folders unless the
+                    // configuration names others.
+                    let panel = &mut ui.panel;
+                    panel.rom_table_dirty |= panel
+                        .draft
+                        .as_ref()
+                        .is_none_or(|d| d.rom_search != p.rom_search);
+                    panel.rom_dirty = true;
+                    panel.draft = Some(p);
                 }
+                self.show_toast("Loaded; change it in the other pages, then Start".into());
             }
             Err(e) => self.notice(MessageLevel::Error, &e),
         }

@@ -825,9 +825,8 @@ Every timed wait of Mac OS 9 was 5.4 times long at 10 MHz, on both machines and 
 **Not verified:**
 - A kept test of the whole install: it takes over half an hour on each board. The start from an installed disk is tested, and since 2026-12-26 the Installer up to its first 20,000 blocks written (next section).
 - The app's own window; the Rage 128's 3D under Mac OS X on these boards. (Ethernet, sound and a restart from the Finder: 2026-12-26, last section.)
-- A SCSI disk under `AppleMesh` (the data part of its channel program); Mac OS X on the Beige G3.
-- A disk as the slave on the built-in ATA bus: Mac OS X read nothing from it in one try. Not looked into.
-- The 8500's DBDMA pulses (`ppc-tnt`, `scsi.rs` and `sound.rs`) are made the way this machine's were, so a second request within a pulse would be lost there too. No guest is known to run into it.
+- Mac OS X on the Beige G3.
+- ~~A SCSI disk under `AppleMesh`; a disk as the slave on the built-in ATA bus, from which Mac OS X read nothing in one try; the 8500's DBDMA pulses.~~ (2026-12-27, last section.)
 
 ## Starting from a disk on a PCI SCSI card; the Mac OS X Installer's test (2026-12-26)
 
@@ -922,3 +921,13 @@ Mac OS X without a DHCP server waits at "Waiting for network initialization" on 
 **Tests.** `mac_os_x`: `mac_os_x_10_2_sets_up_to_the_finder_on_...` (both, under four minutes side by side). `blue_white`: `mac_os_9_2_2_fetches_a_page_...` (both; Internet Explorer reads a page from the host). Without files: `a_transmit_program_waits_for_the_frame_and_loads_status`, `each_boards_ethernet_cell_has_its_own_chip_id`, `clearing_every_event_of_bank_0_reaches_bank_1_but_not_back`.
 
 **Not verified:** a real board's chip ID beyond its first digit (`0xC4` is chosen, not read from one); AppleTalk over Ethernet; the app's own window.
+
+## A disk behind the CD-ROM drive, and one on MESH, under Mac OS X (2026-12-27)
+
+**Mac OS X read nothing from the slave on the built-in ATA bus** when the master was the CD-ROM drive. Behind another hard disk, or alone on the cable, the slave was read like a master. The cause was in `mac-devices` `ata.rs`: the two drives of a channel shared one set of registers. After a reset each drive puts its type in its own cylinder registers (`EB14` for a packet device); the disk showed the CD-ROM drive's, so Mac OS X sent it only IDENTIFY PACKET DEVICE (`A1`), which it refused, and never looked again. Now each drive has its own error, count and LBA registers (`TaskFile`, swapped in `select`): what the host writes reaches both, what a drive puts there stays its own, and EXECUTE DEVICE DIAGNOSTIC sets both. Every machine with ATA shares this code. The set of the drive not selected is not in a saved state (no format changed): after a load both read alike until the next reset.
+
+**A SCSI disk on MESH works under `AppleMesh`**, its data through the cell's DBDMA channel. It needed no change.
+
+**Tests.** `ata::tests::each_drive_on_a_cable_keeps_its_own_signature`. `mac_os_x` `mac_os_x_10_2_sets_up_to_the_finder_on_...` has both disks beside its start-up disk, on both boards: their volumes are mounted at the Finder and after a state restored in a new machine, and unmounted cleanly by Shut Down.
+
+**Not verified:** Mac OS X started from a disk on MESH; Mac OS X on the Beige G3; the app offers neither position on these boards (its second hard disk is the Ultra ATA slave).

@@ -244,6 +244,17 @@ fn a_state_round_trips_and_needs_the_same_rom() {
         .load_state(&state)
         .unwrap_err()
         .contains("different ROM"));
+    // One ROM serves all three models: a state does not turn one into
+    // another.
+    let mut other = Pdm::new(Model::Pm8100, 8);
+    assert!(other.load_rom(&rom));
+    let before = other.save_state();
+    let e = other.load_state(&state).unwrap_err();
+    assert!(
+        e.contains("state of a Power Macintosh 7100") && e.contains("is a Power Macintosh 8100"),
+        "{e}"
+    );
+    assert!(other.save_state() == before);
 }
 
 /// The disks are in the state, on both buses: what the Mac wrote after it

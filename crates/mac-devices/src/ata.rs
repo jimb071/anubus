@@ -378,6 +378,37 @@ pub struct AtaChannel {
     /// the hosts use it as a test pattern within one exchange.
     #[serde(skip)]
     sector_buffer: Vec<u8>,
+    /// The registers of the drive that is not selected. Each drive has its
+    /// own: what the host writes reaches both, what a drive puts there
+    /// (its signature after a reset, an error) only its own. Not saved
+    /// (the format is older than it): after a load, until the next reset,
+    /// both read alike, which only a host looking for drives would see.
+    #[serde(skip)]
+    other: Option<TaskFile>,
+}
+
+/// The registers a drive answers with.
+#[derive(Clone, Copy, Debug)]
+struct TaskFile {
+    error: u8,
+    count: u8,
+    lba: [u8; 3],
+}
+
+impl TaskFile {
+    /// After a reset: sector count 1, LBA low 1 and the drive's type in LBA
+    /// mid/high (`$EB14` for an ATAPI drive), diagnostics passed.
+    fn signature(drive: Option<&Drive>) -> TaskFile {
+        let lba = match drive.map(|d| d.kind) {
+            Some(Kind::CdRom) => [1, 0x14, 0xEB],
+            _ => [1, 0, 0],
+        };
+        TaskFile {
+            error: 1,
+            count: 1,
+            lba,
+        }
+    }
 }
 
 impl Default for AtaChannel {
@@ -414,6 +445,7 @@ impl AtaChannel {
             verify_writes: false,
             write_mismatches: 0,
             sector_buffer: Vec::new(),
+            other: None,
             first: [Vec::new(), Vec::new()],
             packets: Vec::new(),
         };
@@ -466,7 +498,7 @@ impl AtaChannel {
         self.irq && self.control & 2 == 0
     }
 
-    /// Hardware or software reset: the signature of the selected drive.
+    /// Hardware or software reset: each drive shows its signature.
     pub fn reset(&mut self) {
         self.xfer = Xfer::Idle;
         self.buf.clear();
@@ -484,6 +516,7 @@ impl AtaChannel {
             };
         }
         self.signature();
+        self.other = Some(TaskFile::signature(self.drives[self.unit() ^ 1].as_ref()));
     }
 
     /// The selected drive's IDENTIFY data with word 93, the result of the
@@ -509,13 +542,24 @@ impl AtaChannel {
         data
     }
 
-    /// Sector count 1, LBA low 1 and the type in LBA mid/high ($EB14 for an
-    /// ATAPI drive), as after a reset.
+    /// The selected drive's type in its registers, as after a reset (the
+    /// error register is left alone).
     fn signature(&mut self) {
-        self.count = 1;
-        self.lba = [1, 0, 0];
-        if self.is_atapi() {
-            self.lba = [1, 0x14, 0xEB];
+        let t = TaskFile::signature(self.drives[self.unit()].as_ref());
+        (self.count, self.lba) = (t.count, t.lba);
+    }
+
+    /// The device register: the other drive's registers come up when it is
+    /// selected.
+    fn select(&mut self, v: u8) {
+        let was = self.unit();
+        self.device = v;
+        if self.unit() != was {
+            if let Some(o) = &mut self.other {
+                std::mem::swap(&mut o.error, &mut self.error);
+                std::mem::swap(&mut o.count, &mut self.count);
+                std::mem::swap(&mut o.lba, &mut self.lba);
+            }
         }
     }
 
@@ -553,13 +597,19 @@ impl AtaChannel {
             2 => {
                 self.hob[0] = self.count;
                 self.count = v;
+                if let Some(o) = &mut self.other {
+                    o.count = v;
+                }
             }
             3..=5 => {
                 let i = usize::from(reg - 3);
                 self.hob[1 + i] = self.lba[i];
                 self.lba[i] = v;
+                if let Some(o) = &mut self.other {
+                    o.lba[i] = v;
+                }
             }
-            6 => self.device = v,
+            6 => self.select(v),
             7 => self.command(v),
             0x16 => {
                 let was = self.control;
@@ -922,10 +972,11 @@ impl AtaChannel {
             | 0xE6
             | 0x94..=0x97
             | 0x99 => self.done(),
-            // EXECUTE DEVICE DIAGNOSTIC
+            // EXECUTE DEVICE DIAGNOSTIC: both drives take it.
             0x90 => {
                 self.signature();
                 self.error = 1;
+                self.other = Some(TaskFile::signature(self.drives[self.unit() ^ 1].as_ref()));
                 self.irq = true;
             }
             // IDENTIFY PACKET DEVICE, PACKET, DEVICE RESET: not an ATAPI drive.
