@@ -56,10 +56,12 @@ Anubus maps keys by their position on a US keyboard.
 | `Left Ctrl` | Control |
 | `Right Ctrl` | Not sent: it releases the mouse |
 | Arrow keys | Arrow keys |
+| Numeric keypad (`0` to `9`, `.`, `+`, `-`, `*`, `/`, `Enter`) | The Mac's numeric keypad, with Num Lock on or off |
+| `Num Lock` | Clear |
 
 **Alt = Command** is on **F12 > Sound, Network & Input**. With it on, `Left Alt` and the `Windows` key are both Command and `Right Alt` is Option, which puts Command where it sits on a Mac keyboard. Turn it off to have `Left Alt` act as Option.
 
-These keys are **not mapped** and do nothing in the Mac: `F1` to `F4`, `F10`, the numeric keypad, `Home`, `End`, `Page Up`, `Page Down`, `Insert`, the forward `Delete` key, and there are no Help or Power keys.
+These keys are **not mapped** and do nothing in the Mac: `F1` to `F4`, `F10`, `Home`, `End`, `Page Up`, `Page Down`, `Insert`, the forward `Delete` key, and there are no Help or Power keys.
 
 Key repeat is the Mac's own (set in its Keyboard control panel); the host's auto-repeat is ignored.
 
@@ -72,7 +74,7 @@ While the mouse is captured, Anubus keeps Windows from acting on keys meant for 
 | Models | Keyboard and mouse the Mac sees |
 |---|---|
 | Macintosh 128K, 512K | The original keyboard (no arrow keys, no Control, no keypad) and the original mouse. |
-| Macintosh Plus | The Plus keyboard: the arrow keys work. Its keypad cannot be reached, because the host keypad is not mapped. |
+| Macintosh Plus | The Plus keyboard: the arrow keys and the numeric keypad work. As on the real keyboard, the keypad's `+`, `*`, `/` and `=` reach the Mac as Shift with an arrow key, which programs written for the Plus read as those signs. |
 | SE, Classic, Mac II family, LC models, Quadras, Power Mac 6100, 7100, 8100, 8500, G3 (Beige) | An ADB keyboard and mouse. |
 | G3 (Blue & White), G4 (PCI Graphics) | An ADB keyboard and mouse. |
 | G4 (AGP Graphics) | A USB keyboard and a USB mouse with three buttons and a scroll wheel. |

@@ -392,7 +392,7 @@ Not verified: the save and open dialogs themselves (native; not run headlessly) 
 ## 2026-12-05: Quake II in the app; the Windows key while captured
 
 - A live run of the test profile: Quake II on the Voodoo2 in the main window at 60 fps (150 MIPS), as in the headless test (untextured, earlier frames showing through).
-- Win+Q opened the Windows Start menu although the mouse was captured, and the window lost the focus (so the capture); Quake II's main menu was up behind it (drawn untextured: white bars), which looks like a hang, since the menu takes only the keyboard and hides the pointer. The keyboard hook that swallows the Windows key runs on the emulator's thread; Windows silently removes a low-level hook that once kept it waiting past its timeout. Now the hook is put in again every two seconds while captured (`winkeys::refresh_hook`). Not verified on screen; that the hook had been removed is a guess (nothing tells the app).
+- Win+Q opened the Windows Start menu although the mouse was captured, and the window lost the focus (so the capture); Quake II's main menu was up behind it (drawn untextured: white bars), which looks like a hang, since the menu takes only the keyboard and hides the pointer. The keyboard hook that swallows the Windows key runs on the emulator's thread; Windows silently removes a low-level hook that once kept it waiting past its timeout. Now the hook is put in again every two seconds while captured (`winkeys::refresh_hook`). Not verified on screen; that the hook had been removed is a guess (nothing tells the app). Superseded on 2026-12-30 (last section): the hook has a thread of its own.
 - The Expansion Slots page tests' click positions moved down with the three new card descriptions.
 
 ## 2026-12-05: the window's size while a Mac starts ("desktop" scale)
@@ -1237,3 +1237,13 @@ Confirmed by hand in the app's window: the Missing badge, the footer's line, the
 - **`fast_floppy`** (`Profile`, on by default, offered by `has_fast_floppy`: the SE FDHD only): the event loop runs flat out while sectors move (`pacing::FloppyRush`, from `fd_io`), until 30 of the Mac's frames pass without one. Only at the 1x setting. Sound is off meanwhile, as in a fast boot, and held keys are let go early (`fastkeys`).
 - **Tests:** `an_se_fdhd_reading_its_start_up_floppy_is_mostly_run_flat_out`, `a_floppy_is_at_work_until_no_sector_moved_for_half_a_second`.
 - The user confirmed a start from an install disk in the window. **Not verified:** a format, which counts sectors only as they are stored: its verify and seeks may run at real time.
+
+## 2026-12-30: the Windows key hook on its own thread
+
+**Reported:** the window still does not take the Windows key for Command (the Start menu opens).
+
+- The low-level keyboard hook (`winkeys.rs`) was installed on the window's thread, which also runs the emulator. Windows calls such a hook through the installing thread's message loop and, when the answer takes longer than its timeout, passes the key on as if there were no hook (and after enough of those removes the hook without a word). A frame that runs long, a disk rush at full speed or a dialog is enough. Putting the hook in again every two seconds (2026-12-05) brought a removed hook back but did nothing for the single late answer.
+- Now `install_hook` starts one thread, once, that installs the hook and only waits in `GetMessageW`; it answers at once whatever the emulator does. The hook stays for the life of the program and takes the Windows keys only while the Mac has the mouse (`set_captured`), as before; `refresh_hook` is gone, and `remove_hook` only forgets the keys not yet handed over. The `unsafe` stays in `winkeys.rs`, where the hook's already was.
+- Unchanged: with the pointer free (not captured) the Windows key is Windows's. Win+L and Ctrl+Alt+Del cannot be taken by any program.
+
+**Not verified.** Any of it on screen: a test cannot press a real Windows key (injected keys are passed through on purpose). That the late answer was the cause is inferred from how Windows treats these hooks, not observed.

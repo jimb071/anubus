@@ -8,9 +8,12 @@
 //! `DefWindowProc` when a window has a menu bar, so the messages are
 //! swallowed one step later with a window subclass, only while captured.
 //! The keys themselves still reach winit, and so the Mac.
+//!
+//! The Windows keys are taken earlier, by a low-level keyboard hook on a
+//! thread of its own (`install_hook`), and handed to the app as Command.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 static CAPTURED: AtomicBool = AtomicBool::new(false);
@@ -22,8 +25,6 @@ pub fn set_captured(on: bool) {
 
 /// Windows key events the hook has taken from the system: (right key, down).
 static WIN_EVENTS: Mutex<VecDeque<(bool, bool)>> = Mutex::new(VecDeque::new());
-/// The installed hook handle (0 when none).
-static HOOK: AtomicIsize = AtomicIsize::new(0);
 
 const LLKHF_INJECTED: u32 = 0x10;
 const LLKHF_UP: u32 = 0x80;
@@ -72,17 +73,35 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: usize, lparam: isize) -> 
 
 /// Start swallowing the Windows keys (the app turns them into Command).
 /// Call while the window is focused and the mouse is captured.
-#[allow(unsafe_code)] // SetWindowsHookExW
+///
+/// The hook lives on a thread of its own, started at the first call and
+/// kept for the life of the program; it takes the keys only while
+/// `set_captured(true)` holds. A low-level hook is called on the thread
+/// that installed it, through that thread's message loop, and Windows
+/// passes a key on (and in time drops the hook, telling nobody) when the
+/// answer takes longer than its timeout. On the window's thread, which
+/// also runs the emulator, a slow frame was enough to open the Start menu.
 pub fn install_hook() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        // Without the thread the keys simply stay Windows's.
+        let _ = std::thread::Builder::new()
+            .name("windows-keys".into())
+            .spawn(hook_thread);
+    });
+}
+
+/// The hook's thread: install it, then do nothing but answer.
+#[allow(unsafe_code)] // SetWindowsHookExW and the message loop it needs
+fn hook_thread() {
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowsHookExW, WH_KEYBOARD_LL};
-    if HOOK.load(Ordering::Relaxed) != 0 {
-        return;
-    }
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetMessageW, SetWindowsHookExW, MSG, WH_KEYBOARD_LL,
+    };
     // SAFETY: a null module name asks for this executable's handle; the hook
-    // procedure is a plain function that lives as long as the process. The
-    // hook is called on this thread, which runs the window's message loop.
-    let h = unsafe {
+    // procedure is a plain function that lives as long as the process, and
+    // is called on this thread, inside `GetMessageW` below.
+    let hook = unsafe {
         SetWindowsHookExW(
             WH_KEYBOARD_LL,
             Some(hook_proc),
@@ -90,47 +109,26 @@ pub fn install_hook() {
             0,
         )
     };
-    HOOK.store(h as isize, Ordering::Relaxed);
-    if let Ok(mut t) = INSTALLED_AT.lock() {
-        *t = Some(std::time::Instant::now());
-    }
-}
-
-/// When the hook was last installed.
-static INSTALLED_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
-
-/// Put the hook in again every two seconds while the Mac has the keyboard.
-/// Windows silently takes away a low-level hook whose thread once kept it
-/// waiting longer than its timeout (this thread also runs the emulator),
-/// after which the Windows key opens the Start menu again; a new hook
-/// brings it back.
-pub fn refresh_hook() {
-    if !CAPTURED.load(Ordering::Relaxed) {
+    if hook.is_null() {
         return;
     }
-    let due = INSTALLED_AT
-        .lock()
-        .map(|t| t.is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(2)))
-        .unwrap_or(false);
-    if due {
-        let pending = take_win_events();
-        remove_hook();
-        install_hook();
-        if let Ok(mut q) = WIN_EVENTS.lock() {
-            q.extend(pending);
-        }
-    }
+    let mut msg = MSG {
+        hwnd: std::ptr::null_mut(),
+        message: 0,
+        wParam: 0,
+        lParam: 0,
+        time: 0,
+        pt: windows_sys::Win32::Foundation::POINT { x: 0, y: 0 },
+    };
+    // SAFETY: `msg` is a valid MSG for the call to fill. The thread has no
+    // window and is posted nothing, so this waits, running the hook for each
+    // key, until the process ends.
+    while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {}
 }
 
-/// Stop swallowing the Windows keys (on release or focus loss).
-#[allow(unsafe_code)] // UnhookWindowsHookEx
+/// Stop swallowing the Windows keys (on release or focus loss; the caller
+/// has cleared `set_captured`): forget the ones not yet handed over.
 pub fn remove_hook() {
-    use windows_sys::Win32::UI::WindowsAndMessaging::UnhookWindowsHookEx;
-    let h = HOOK.swap(0, Ordering::Relaxed);
-    if h != 0 {
-        // SAFETY: `h` came from SetWindowsHookExW and is unhooked once.
-        unsafe { UnhookWindowsHookEx(h as _) };
-    }
     if let Ok(mut q) = WIN_EVENTS.lock() {
         q.clear();
     }

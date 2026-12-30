@@ -668,6 +668,23 @@ mod tests {
         assert_eq!(read_reply(&mut a), vec![0x01, 0xFF]);
     }
 
+    /// The ADB keyboard (the SE's, the Classic's) reports each key of the
+    /// numeric keypad with its own code, down and up.
+    #[test]
+    fn the_keyboard_reports_the_numeric_keypad_s_own_codes() {
+        let mut a = AdbTransceiver::new();
+        let keypad = [
+            0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5B, 0x5C, // 0 to 9
+            0x41, 0x43, 0x45, 0x47, 0x4B, 0x4C, 0x4E, 0x51, // . * + Clear / Enter - =
+        ];
+        for code in keypad {
+            a.key_event(code, true);
+            a.key_event(code, false);
+            send_command(&mut a, 0x2C);
+            assert_eq!(read_reply(&mut a), vec![code, code | 0x80], "{code:02X}");
+        }
+    }
+
     #[test]
     fn listen_register3_changes_address() {
         let mut a = AdbTransceiver::new();

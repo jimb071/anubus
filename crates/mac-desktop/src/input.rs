@@ -135,6 +135,25 @@ pub(crate) fn adb_code(key: KeyCode, alt_command: bool) -> Option<u8> {
         ArrowRight => 0x3C,
         ArrowDown => 0x3D,
         ArrowUp => 0x3E,
+        // The numeric keypad: its own codes, not the top row's digits.
+        NumpadDecimal | NumpadComma => 0x41,
+        NumpadMultiply => 0x43,
+        NumpadAdd => 0x45,
+        NumLock | NumpadClear => 0x47, // Clear
+        NumpadDivide => 0x4B,
+        NumpadEnter => 0x4C,
+        NumpadSubtract => 0x4E,
+        NumpadEqual => 0x51,
+        Numpad0 => 0x52,
+        Numpad1 => 0x53,
+        Numpad2 => 0x54,
+        Numpad3 => 0x55,
+        Numpad4 => 0x56,
+        Numpad5 => 0x57,
+        Numpad6 => 0x58,
+        Numpad7 => 0x59,
+        Numpad8 => 0x5B,
+        Numpad9 => 0x5C,
         _ => return None,
     })
 }

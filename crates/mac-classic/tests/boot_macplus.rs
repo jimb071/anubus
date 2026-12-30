@@ -163,10 +163,22 @@ fn system_701_boots_from_scsi_and_takes_keys_the_mouse_and_a_floppy() {
 
     // A (no prefix) and the left arrow (the keypad prefix, then the
     // Plus's code $46), each seen in the KeyMap while down.
-    for (key, code) in [(0x00, 0x00), (0x7B, 0x46), (0x52, 0x52)] {
+    // The desktop's arrows are ADB's raw codes ($3B to $3E); the keypad's
+    // 6 is its own key, not the top row's ($16); the keypad's + is the left
+    // arrow's code under a Shift the keyboard adds.
+    let keys: [(u8, &[u8]); 7] = [
+        (0x00, &[0x00]),
+        (0x7B, &[0x46]),
+        (0x52, &[0x52]),
+        (0x3B, &[0x46]),
+        (0x3E, &[0x4D]),
+        (0x58, &[0x58]),
+        (0x45, &[0x38, 0x46]),
+    ];
+    for (key, codes) in keys {
         m.key_event(key, true);
         frames(&mut m, 10);
-        assert_eq!(keymap(&mut m), [code], "key {key:02X} down");
+        assert_eq!(keymap(&mut m), codes, "key {key:02X} down");
         m.key_event(key, false);
         frames(&mut m, 10);
         assert!(keymap(&mut m).is_empty(), "key {key:02X} up");

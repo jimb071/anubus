@@ -542,7 +542,6 @@ impl App {
     /// Windows-key presses swallowed by the keyboard hook become Command.
     #[cfg(windows)]
     fn apply_win_keys(&mut self) {
-        winkeys::refresh_hook();
         for (_right, down) in winkeys::take_win_events() {
             if !self.captured {
                 continue;

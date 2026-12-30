@@ -206,7 +206,7 @@ The desktop's id is `macplus`. All three ROMs run: `4D1F8172` (v3, which the pro
 **Keyboard** (the M0110A; `Keyboard::new_m0110a`):
 - Model answers `$0B`.
 - An arrow or keypad key goes as two transitions: the keypad prefix `$79`, which the Mac answers with Instant, then the transition of the key's code less `$40`. The ROM's handler (`$4025E4`-`$4026C0`): `$79` sets `$217` and sends Instant (`$40262E`); the next byte's code, `(b & $7F) >> 1`, gets `$40` added while `$217` is set, and goes through the keypad's own table; `$4026BC` clears `$217`. Sending the code unreduced put the arrows in the wrong `KeyMap` bits.
-- The keypad keys have the codes ADB kept (`$52` is 0). The arrows have the Plus's own codes: left `$46`, right `$42`, up `$4D`, down `$48` (ADB moved them to `$7B`-`$7E`). The keypad's `=`, `/`, `*` and `+` share those codes and need a shift prefix on the real keyboard; they are not sent. Function keys and Control are dropped, as on the 128K.
+- The keypad keys have the codes ADB kept (`$52` is 0). The arrows have the Plus's own codes: left `$46`, right `$42`, up `$4D`, down `$48` (ADB moved them to `$7B`-`$7E`). The keypad's `=`, `/`, `*` and `+` share those codes and need a shift prefix on the real keyboard; they were not sent until 2026-12-30 (last section). Function keys and Control are dropped, as on the 128K.
 
 **Mouse**: the SCC handlers are at `$401AB6` (the level-2 dispatch, which masks the RR0 change with RR15), `$401BD8` (X) and `$401C00` (Y); they move `MTemp` (`$828`). Vertical moves were lost whenever the horizontal ones went first. The cursor task of the vertical blanking interrupt (`$401E98`-`$401EDC`) reads `MTemp`, scales the move and writes `MTemp` back. The SCC interrupt, a level above it, can come in between, and its count is lost. A frame's counts all went out at the start of the frame, which is when the task runs. They are now spread over most of the frame (the 128K's mouse section). A count can still land inside the task, as on the real machine: under System 7.0.1, 39 of 40 vertical counts arrived in some runs.
 
@@ -377,3 +377,21 @@ Traced with `BoxFlag` at `$0B` (no disk, and to the Finder of 7.0.1 and 7.5.3). 
 - `$43F7F2` and `$43F806` (from the floppy driver): on the Classic no write to VIA PA4, the SE's choice between two internal drives. `$43F79A` skips the presence test for drive 2. `$43DE48` picks the table at `$43D880` over `$43D89E`. The floppy hooks stand in for this driver; both drives pass the boot tests.
 - **The factory test** (`$401C2C`): the ROM makes PA0 an input and, reading 0, jumps to `$43E000`. PA0 reads high here, as it must.
 - After start-up the Classic's port A direction is `$77` (PA3 an input), the SE's `$7F`.
+
+## 2026-12-30: the host's numeric keypad, and the Plus's arrows in the app
+
+**Reported:** in Dark Castle on the Plus the top row's digits worked and the host's numeric keypad did nothing, with Num Lock on or off.
+
+**Cause, two parts.**
+- The desktop's key table (`mac-desktop/src/input.rs`, `adb_code`) had no entry for any keypad key, so they were dropped before any machine saw them, on every model.
+- The table sends ADB's raw codes, in which the arrows are `$3B`-`$3E`. The M0110A (`mac_devices::direct_input`, `keypad_code`) only knew the arrows as `$7B`-`$7E`, the numbers the tests used, so the Plus's arrows did nothing in the app either (the user wiki said they worked; the boot test passed because it sent `$7B`).
+
+**Fix.**
+- `adb_code`: `Numpad0`-`Numpad9` are `$52`-`$59`, `$5B`, `$5C`; point `$41`, `*` `$43`, `+` `$45`, Num Lock (and `NumpadClear`) Clear `$47`, `/` `$4B`, Enter `$4C`, `-` `$4E`, `=` `$51`. These are physical keys, so Num Lock's state does not matter. ADB keyboards report them unchanged; the USB keyboard's table (`hid.rs`) already had them.
+- The M0110A takes the arrows by either numbering, and sends the keypad's `+`, `*`, `/` and `=` as the real keyboard does: Shift down (`$71`), the prefix `$79` and the arrow's transition (left, right, up, down in that order), and on release the arrow's release and Shift up (`$F1`). With Shift already held it adds none and lets none go; with two such keys held Shift goes up after the last. The M0110 (128K, 512K) still drops all of them: its separate keypad is not modelled.
+
+**Verified.**
+- Unit tests: `the_numeric_keypad_has_its_own_codes` (desktop), `the_keyboard_reports_the_numeric_keypad_s_own_codes` (ADB), `the_m0110a_sends_every_keypad_key_and_the_desktop_s_arrows`.
+- In a Plus at the System 7.0.1 Finder (`boot_macplus`, `system_701_boots_from_scsi_and_takes_keys_the_mouse_and_a_floppy`): `KeyMap` shows `$46` for the desktop's left arrow, `$4D` for up, `$58` for keypad 6, and `$38` with `$46` for keypad `+`; each gone on release.
+
+**Not verified.** Dark Castle itself, or any key in the real window. That the real M0110A sends `$71` before `$79` for those four keys was taken from descriptions of its protocol, not from a keyboard. How the 128K's ROM treats the M0110's keypad.

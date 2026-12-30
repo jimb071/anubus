@@ -20,8 +20,11 @@
 //! through the keypad's own table). The keypad keys have the codes ADB
 //! kept (`$52` is 0); the arrows have the Plus's own codes (left `$46`,
 //! right `$42`, up `$4D`, down `$48`), which ADB moved to `$7B`-`$7E`.
-//! The keypad's `=`, `/`, `*` and `+` share the arrows' codes and are told
-//! apart by a shift prefix on the real keyboard; they are not sent.
+//! The keypad's `=`, `/`, `*` and `+` share the arrows' codes (down, up,
+//! right, left) and the keyboard sends them as Shift going down, the
+//! arrow, and Shift going up again on release; with Shift already held it
+//! sends the arrow alone. The arrows arrive here with either of ADB's
+//! numberings: the raw `$3B`-`$3E` the desktop sends, or `$7B`-`$7E`.
 //!
 //! **Mouse**: each axis is a quadrature pair. X1 and Y1 drive the SCC's
 //! DCD inputs (channel A and channel B), whose changes raise the SCC's
@@ -55,6 +58,8 @@ pub const MODEL: u8 = 0x03;
 pub const MODEL_M0110A: u8 = 0x0B;
 /// The M0110A's prefix before an arrow or keypad key's transition.
 pub const KEYPAD: u8 = 0x79;
+/// The Shift key's code.
+const SHIFT: u8 = 0x38;
 
 /// ACR bits 4:2: shift out under external clock.
 const SHIFT_OUT_EXT: u8 = 0x1C;
@@ -92,6 +97,12 @@ pub struct Keyboard {
     /// The M0110A (the Plus's): arrows and keypad, behind the prefix `$79`.
     #[serde(default)]
     pub m0110a: bool,
+    /// Shift is held, so a keypad `+`, `*`, `/` or `=` brings none of its own.
+    #[serde(default)]
+    shift: bool,
+    /// The keypad keys held that brought their own Shift (a bit each).
+    #[serde(default)]
+    own_shift: u8,
 }
 
 impl Keyboard {
@@ -108,15 +119,27 @@ impl Keyboard {
     }
 
     /// The code an ADB key has on the M0110A's keypad block, if it has one
-    /// there: the arrows (ADB `$7B`-`$7E`) and the keypad's digits, point,
-    /// minus, Enter and Clear.
+    /// there: the arrows (ADB's raw `$3B`-`$3E`, or `$7B`-`$7E`) and the
+    /// keypad's digits, point, minus, Enter and Clear.
     fn keypad_code(code: u8) -> Option<u8> {
         match code {
-            0x7B => Some(0x46), // left
-            0x7C => Some(0x42), // right
-            0x7D => Some(0x48), // down
-            0x7E => Some(0x4D), // up
+            0x3B | 0x7B => Some(0x46), // left
+            0x3C | 0x7C => Some(0x42), // right
+            0x3D | 0x7D => Some(0x48), // down
+            0x3E | 0x7E => Some(0x4D), // up
             0x41 | 0x47 | 0x4C | 0x4E | 0x52..=0x59 | 0x5B | 0x5C => Some(code),
+            _ => None,
+        }
+    }
+
+    /// The arrow's code a keypad `+`, `*`, `/` or `=` is sent as under
+    /// Shift, and the key's bit in `own_shift`.
+    fn shifted_keypad_code(code: u8) -> Option<(u8, u8)> {
+        match code {
+            0x45 => Some((0x46, 1)), // +
+            0x43 => Some((0x42, 2)), // *
+            0x4B => Some((0x4D, 4)), // /
+            0x51 => Some((0x48, 8)), // =
             _ => None,
         }
     }
@@ -141,7 +164,33 @@ impl Keyboard {
     /// which the M0110 shares); keys the M0110 does not have are dropped.
     pub fn key_event(&mut self, code: u8, down: bool) {
         let up = if down { 0 } else { 0x80 };
+        if code == SHIFT {
+            self.shift = down;
+        }
         if self.m0110a {
+            if let Some((k, bit)) = Self::shifted_keypad_code(code) {
+                if self.queue.len() > 28 {
+                    return;
+                }
+                let key = (k - 0x40) << 1 | 1 | up;
+                if down {
+                    if !self.shift && self.own_shift == 0 {
+                        self.queue.push_back(SHIFT << 1 | 1);
+                    }
+                    if !self.shift {
+                        self.own_shift |= bit;
+                    }
+                    self.queue.extend([KEYPAD, key]);
+                } else {
+                    self.queue.extend([KEYPAD, key]);
+                    let had = self.own_shift;
+                    self.own_shift &= !bit;
+                    if had != 0 && self.own_shift == 0 && !self.shift {
+                        self.queue.push_back(SHIFT << 1 | 1 | 0x80);
+                    }
+                }
+                return;
+            }
             if let Some(k) = Self::keypad_code(code) {
                 if self.queue.len() < 31 {
                     self.queue.push_back(KEYPAD);
@@ -411,6 +460,61 @@ mod tests {
         }
         k.key_event(0x36, true); // Control: not on the M0110A
         assert_eq!(k.pending(), 0);
+    }
+
+    /// What the M0110A queues for a key going down and up.
+    fn sent(k: &mut Keyboard, code: u8) -> Vec<u8> {
+        k.key_event(code, true);
+        k.key_event(code, false);
+        k.queue.drain(..).collect()
+    }
+
+    /// Every key of the numeric keypad, by the code the desktop sends (ADB's),
+    /// goes out behind the keypad prefix as its own code less $40, so the
+    /// Plus sees the keypad's digits and not the top row's.
+    #[test]
+    fn the_m0110a_sends_every_keypad_key_and_the_desktop_s_arrows() {
+        let mut k = Keyboard::new_m0110a();
+        let digits = [0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5B, 0x5C];
+        let others = [0x41, 0x47, 0x4C, 0x4E]; // point, Clear, Enter, minus
+        for code in digits.into_iter().chain(others) {
+            let t = (code - 0x40) << 1 | 1;
+            assert_eq!(
+                sent(&mut k, code),
+                [KEYPAD, t, KEYPAD, t | 0x80],
+                "{code:02X}"
+            );
+        }
+        // The top row's 6 is another key: no prefix.
+        assert_eq!(sent(&mut k, 0x16), [0x2D, 0xAD]);
+        // The arrows as the desktop numbers them (ADB's raw codes).
+        for (adb, plus) in [(0x3B, 0x46), (0x3C, 0x42), (0x3D, 0x48), (0x3E, 0x4D)] {
+            let t = (plus - 0x40) << 1 | 1;
+            assert_eq!(
+                sent(&mut k, adb),
+                [KEYPAD, t, KEYPAD, t | 0x80],
+                "{adb:02X}"
+            );
+        }
+        // + * / = are the arrows under a Shift of the keyboard's own.
+        for (adb, plus) in [(0x45, 0x46), (0x43, 0x42), (0x4B, 0x4D), (0x51, 0x48)] {
+            let t = (plus - 0x40) << 1 | 1;
+            assert_eq!(
+                sent(&mut k, adb),
+                [0x71, KEYPAD, t, KEYPAD, t | 0x80, 0xF1],
+                "{adb:02X}"
+            );
+        }
+        // With Shift held the keyboard adds none, and lets none go.
+        k.key_event(SHIFT, true);
+        k.queue.clear();
+        assert_eq!(sent(&mut k, 0x45), [KEYPAD, 0x0D, KEYPAD, 0x8D]);
+        k.key_event(SHIFT, false);
+        k.queue.clear();
+        // The M0110 has no keypad.
+        let mut plain = Keyboard::new();
+        assert_eq!(sent(&mut plain, 0x58), []);
+        assert_eq!(sent(&mut plain, 0x45), []);
     }
 
     #[test]
