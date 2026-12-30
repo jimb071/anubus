@@ -131,7 +131,7 @@ The **Open Image...** dialog lists these extensions: `.dsk`, `.img`, `.image`, `
 |---|---|---|
 | HFS ("Mac OS Standard") | Yes | **Yes** |
 | HFS Plus ("Mac OS Extended"), also inside an HFS wrapper | Yes | No: "HFS Plus volumes are read-only" |
-| MFS (the original 400K floppy format; every file in the root) | Yes | No: "MFS volumes are read-only" |
+| MFS (the original 400K floppy format; every file in the root) | Yes | **Yes**, on 400K floppies (no folders) |
 | ISO 9660, with Joliet or Rock Ridge names and Apple's extensions (type, creator and resource forks) | Yes | No: "ISO 9660 volumes are read-only" |
 
 Only HFS volumes can be changed. A read-only volume can still be browsed, previewed, exported and copied *from*.
@@ -324,14 +324,17 @@ Closing a pane, opening something else in it, or quitting with unsaved changes a
 |---|---|
 | **Volume name** | The new volume's name (default "Untitled"). |
 | **Size** | 400K floppy (single-sided), 800K floppy (double-sided), 1.44 MB floppy (high density), 20 MB, 40 MB, 80 MB, 250 MB, 500 MB, 1 GB or 2 GB hard disk, or **Hard disk of** any size from 1 to 2000 MB. |
-| **Format** (floppies) | Raw sectors (`.dsk`) or Disk Copy 4.2 (`.image`). Anubus's drives and Disk Copy read both. |
+| **File system** (400K floppies) | **MFS (Macintosh 128K, 512K)**, the default, or **HFS (Plus and later)**. The 128K and 512K read MFS only. Every other size is HFS. |
+| **File** (floppies) | Raw sectors (`.dsk`) or Disk Copy 4.2 (`.image`). Anubus's drives and Disk Copy read both. |
 | **Driver** (hard disks) | The SCSI driver to put on the disk: **Choose...** a driver file (such as `apple_scsi_driver.bin`) or a partitioned disk image to take the driver from, or **None**. |
+
+A line in the dialog says which Macs the disk you chose is for, and which cannot read it.
 
 Press **Create...**, choose where to save, and the new image opens in the pane. A new image never replaces an existing file: pick a new name if asked.
 
 **What you get:**
 
-- **Floppies:** an empty HFS volume. A blank floppy has no boot blocks, as Apple's own initialisation leaves it; the Mac writes boot blocks when a System Folder is installed. (On a 68k Mac that also has a hard disk, Anubus holds a blank floppy in drive 1 back until the Finder is running, so the ROM does not eject it as a failed start-up disk.)
+- **Floppies:** an empty volume, HFS or (400K) MFS. A blank floppy has no boot blocks, as Apple's own initialisation leaves it; the Mac writes boot blocks when a System Folder is installed. (On a 68k Mac that also has a hard disk, Anubus holds a blank floppy in drive 1 back until the Finder is running, so the ROM does not eject it as a failed start-up disk.)
 - **Hard disks:** an Apple-partitioned disk (`.hda`): a partition map, the driver partition and one HFS partition named after the volume. Only the volume's structures are written, so even a 2 GB disk is made at once.
 
 **The driver.** The driver is Apple's code; the Disk Manager does not contain one. It looks for `disks/apple_scsi_driver.bin` next to where it was started or built and fills it in when found; otherwise **Driver:** says "none". Without a driver, the Disk Manager can still read the disk, but **a 68k Mac will neither start from nor mount it** until a driver is installed with Apple HD SC Setup or Drive Setup. [Disk Images and Drives](Disk-Images-and-Drives) explains where the driver comes from.
@@ -386,7 +389,7 @@ The shortcuts act on the active pane. They are ignored while a dialog is open or
 
 ## Limitations
 
-- **Only HFS volumes can be changed.** HFS Plus, MFS and ISO 9660 volumes, CD images (`.iso`, `.toast`, `.cdr`) and wrapped images (Disk Copy 6 NDIF, MacBinary or BinHex) are read-only. Nothing in Anubus writes HFS Plus.
+- **Only HFS volumes and 400K MFS floppies can be changed.** An MFS disk has no folders: copy the files themselves. HFS Plus and ISO 9660 volumes, CD images (`.iso`, `.toast`, `.cdr`) and wrapped images (Disk Copy 6 NDIF, MacBinary or BinHex) are read-only. Nothing in Anubus writes HFS Plus.
 - Volumes are rewritten whole when saved, so saving a big disk takes a while. A rewritten volume has no bad-block records.
 - Host folders are read-only here: use your file manager to change them.
 - An image can be open in only one pane at a time.

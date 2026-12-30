@@ -36,7 +36,7 @@ These are the systems Apple supported; what has been run in Anubus is narrower, 
 
 ## Compact Macs from floppies
 
-### Macintosh 128K and 512K (System 1.1)
+### Macintosh 128K and 512K (System 1.1 to 4.0)
 
 These have no SCSI port: everything runs from floppies.
 
@@ -44,7 +44,9 @@ These have no SCSI port: everything runs from floppies.
 2. On **F12 > Removable Media**, **Insert...** the System Disk into **Floppy 1**, and an application disk (for example the MacWrite disk) into **Floppy 2**. The 1984 disks are often kept as Disk Copy 4.2 images in MacBinary (`.image.bin`); Anubus reads those directly.
 3. Start. The Mac beeps and the Finder appears with both disks.
 
-Tried: System 1.1 with Finder 1.1g on the 512K, MacWrite and MacPaint, ejecting with Command-E. System 1.1 has no Restart command: use the app's reset. Disk Copy images are never written back, so changes to them last only for the session.
+A hard disk image (anything over 1.44 MB) cannot be used on these two: use a Macintosh Plus or later for it, or copy the application to a 400K disk.
+
+Tried: Systems 3.1 (Finder 5.2) and 4.0 (Finder 5.4) on the 512K, with Microsoft Excel 1.03 on a 400K disk in Floppy 2; System 1.1 with Finder 1.1g on the 512K, MacWrite and MacPaint, ejecting with Command-E. System 1.1 has no Restart command: use the app's reset. Disk Copy images are never written back, so changes to them last only for the session.
 
 ### Plus, SE, SE FDHD and Classic (System 6 and 7)
 

@@ -20,6 +20,7 @@ pub mod iso9660;
 pub mod macbinary;
 pub mod macfile;
 pub mod machine;
+pub mod mfs_build;
 pub mod ndif;
 pub mod partition;
 pub mod pci_rom;

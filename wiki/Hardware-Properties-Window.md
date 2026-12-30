@@ -23,11 +23,11 @@ Changes fall into two groups:
 | Name and description of the configuration | A CD in a drive that did not exist at the last start |
 | Window mode, scale, Sharp, Nearest, status bar | Expansion cards and their options (except the 3D rasteriser choices) |
 | Mouse sensitivity, Alt = Command, pointer follows scale | Display resolution, colour depth, monitor, video RAM |
-| Emulation speed, Fast boot, Skip chime | Sound and network settings |
+| Emulation speed, Fast boot, Skip chime, Fast floppies | Sound and network settings |
 | Printers, LocalTalk, serial port links | The JIT instruction cache size |
 | The timing log | |
 
-While the Mac is running, a page whose settings are waiting for a cold reboot shows its name in amber with a star (for example `Drives *`). The footer then shows **\* Some changes selected require a cold reboot before they will appear** and a **Cold Reboot** button, and the main window's title adds `[cold reboot needed for some changes]`.
+While the Mac is running, a page whose settings are waiting for a cold reboot shows its name in amber with a star (for example `Drives *`). The footer then says that the configuration shown doesn't match and that **a cold reboot is required** to load it, with a **Cold Reboot** button (with another model chosen it names both, for example the Macintosh 512K that is loaded and the Macintosh Plus shown; a Mac you have shut down stays loaded until then), and the main window's title adds `[cold reboot needed for some changes]`.
 
 Choosing **Restart** inside the Mac does not apply waiting changes. Only **Cold Reboot**, **Reboot** or **Start** builds the machine again with them. A cold reboot is like switching the Mac off and on: anything unsaved inside the Mac is lost.
 
@@ -74,9 +74,9 @@ The quickest way to set up a machine. It has four boxes.
 2. **Model**: the models of that family (see [Supported Machines](Supported-Machines)).
 3. **Configuration**: Anubus's own configurations for that model, as they ship. Your saved ones are on the **Configurations** page; the box shows the name of the one loaded, whichever it is.
 
-Choosing a model switches the draft to that model's defaults (RAM, ROM, display) and loads Anubus's own default configuration for it, without the disks of the one shown before. A line under the list shows the model's defaults, and another says which systems the model starts (*Starts ... (a boot disk with another system is refused).*).
+Choosing a model switches the draft to that model's defaults (RAM, ROM, display) and loads Anubus's own default configuration for it, with every drive empty. A line under the list shows the model's defaults, and another says which systems the model starts (*Starts ... (a boot disk with another system is refused).*).
 
-**Reset to Model Defaults** puts the hardware back to the model's defaults.
+**Reset to Model Defaults** puts the hardware back to the model's defaults. Disks you mounted stay, and none is added.
 
 **Start-up Disks**
 
@@ -253,6 +253,7 @@ Resolution, colour depth, monitor, window mode, scale and smoothing. See [Displa
 | **Pointer speed follows the picture's scale** | | [Keyboard and Mouse](Keyboard-and-Mouse) |
 | **Alt = Command** | | [Keyboard and Mouse](Keyboard-and-Mouse) |
 | **Fast boot**, **Skip chime** | Speed up the start. Shown on the compact Macs and the Mac II family only; Skip chime needs Fast boot. | [Sound](Sound) |
+| **Fast floppies** | Runs the Mac flat out while a floppy is read or written. Shown on the SE FDHD only. | [Speed and Performance](Speed-and-Performance#the-se-fdhds-floppies) |
 
 ### Capture & States
 

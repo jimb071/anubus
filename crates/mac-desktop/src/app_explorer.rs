@@ -167,7 +167,8 @@ impl App {
         }
         match cmd {
             "open" => {
-                if let Some(path) = self.pick_file(
+                if let Some(path) = self.pick_media(
+                    "image",
                     "Open a Disk Image",
                     &[
                         "dsk", "img", "image", "dc42", "hda", "hfv", "iso", "toast", "cdr", "dmg",

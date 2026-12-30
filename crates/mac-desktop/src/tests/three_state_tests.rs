@@ -146,3 +146,45 @@ fn cold_reboot_takes_the_loaded_configuration() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Choosing a Macintosh II family model while a compact 68000 Mac runs, or
+/// the other way, waits for a cold reboot: the Processor page is marked and
+/// the note names the Mac that is loaded and the one that would be.
+#[test]
+fn a_change_between_a_compact_mac_and_a_mac_ii_waits_for_a_cold_reboot() {
+    let of = |id: &str| config::model_profile(config::model_info(id).expect(id));
+    let compact = ["mac128k", "mac512k", "macplus", "se", "sefdhd", "classic"];
+    let two = [
+        "se30",
+        "iix",
+        "iicx",
+        "iici",
+        "iisi",
+        "classicii",
+        "lcii",
+        "lciii",
+    ];
+    for c in compact {
+        for t in two {
+            for (running, shown) in [(of(c), of(t)), (of(t), of(c))] {
+                let cold = builder::cold_sections(&running, &shown, |_| false);
+                assert!(
+                    cold.cpu && cold.any(),
+                    "{} to {}",
+                    running.model,
+                    shown.model
+                );
+                let [first, second] = panel::cold_note(&running, &shown);
+                assert!(first.ends_with(&format!("{}.", panel::model_name(&running))));
+                assert_eq!(
+                    second,
+                    format!(
+                        "A cold reboot is required to load the {}.",
+                        panel::model_name(&shown)
+                    )
+                );
+                assert_ne!(panel::model_name(&running), panel::model_name(&shown));
+            }
+        }
+    }
+}

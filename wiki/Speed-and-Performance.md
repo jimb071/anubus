@@ -125,6 +125,10 @@ Two settings on **F12 > Sound, Network & Input** shorten the start of the compac
 
 The Quadras, the LC 580 and the Power Macs start at normal speed, and the page does not show the two settings there. More on [Sound](Sound#the-start-up-chime-fast-boot-and-skip-chime).
 
+### The SE FDHD's floppies
+
+The SE FDHD's drives work at the speed of the real ones: a start from a 1.44 MB disk is about a minute of reading. (On the other 68k Macs with a floppy drive, reads take no time.) **Fast floppies** on **F12 > Sound, Network & Input** runs the Mac flat out, silent, while a floppy is read or written, and returns to normal speed half a second of the Mac's time after the last sector. It is on by default and shown on the SE FDHD only; turn it off to have the real drive's pace, or sound that goes on while a disk is read. Profile: `fast_floppy`. It works at the 1x speed setting; the other settings are not changed by it.
+
 A larger memory makes some ROMs' memory test longer: [Supported Machines](Supported-Machines) gives the figures for the Quadra 900 and 950.
 
 A configuration with a shared host folder packs the folder into a disk image before the Mac starts. A large folder takes a while the first time; an unchanged folder is not packed again (see [Moving Files](Moving-Files)).

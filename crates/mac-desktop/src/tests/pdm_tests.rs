@@ -132,7 +132,6 @@ fn the_7100_and_8100_default_profiles_boot_7_5_3_to_the_finder_and_quick_save() 
             .find(|(f, _)| *f == format!("{id}.toml"))
             .expect("seeded")
             .1;
-        assert_eq!(p.scsi_hd.as_deref(), Some("disks/Startup_7.5.3.hfv"));
         let hfv =
             config::resolve("disks/Macintosh/System Software/Startup Volumes/Startup 7.5.3.hfv");
         let driver = config::resolve("disks/apple_scsi_driver.bin");

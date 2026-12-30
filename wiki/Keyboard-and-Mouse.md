@@ -81,7 +81,7 @@ On every model except the G4 (AGP Graphics) the Mac's mouse has one button: the 
 
 ### Fast speeds
 
-When the emulation runs faster than real time (**2x** or more, or during **Fast boot**), a key you press is released for the Mac after three Mac frames even if you are still holding it, so the Mac does not see a long press and start repeating. Modifier keys (Shift, Command, Option, Control) stay held as long as you hold them.
+When the emulation runs faster than real time (**2x** or more, or during **Fast boot** and **Fast floppies**), a key you press is released for the Mac after three Mac frames even if you are still holding it, so the Mac does not see a long press and start repeating. Modifier keys (Shift, Command, Option, Control) stay held as long as you hold them.
 
 ## Mouse speed
 

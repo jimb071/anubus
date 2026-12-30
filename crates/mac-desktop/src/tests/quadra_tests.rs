@@ -185,7 +185,7 @@ fn the_quadra_700_profile_builds_runs_and_saves_state() {
         mac_core::fixtures::skip("debug build (run with --release)");
         return;
     }
-    let Some((_, p)) = config::default_profiles()
+    let Some((_, mut p)) = config::default_profiles()
         .into_iter()
         .find(|(f, _)| *f == "quadra700.toml")
     else {
@@ -195,6 +195,8 @@ fn the_quadra_700_profile_builds_runs_and_saves_state() {
         mac_core::fixtures::skip("missing Quadra 700 ROM or System_7.0.1.hda");
         return;
     }
+    // (The presets name no disk.)
+    p.scsi_hd = Some("disks/System_7.0.1.hda".into());
     let (mut mac, _media, warn) = build_machine(&p).expect("builds");
     assert!(matches!(mac, Mac::Quadra(_)), "{warn:?}");
     assert_eq!(mac.screen_size(), (640, 480));

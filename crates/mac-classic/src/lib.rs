@@ -173,8 +173,9 @@ pub struct Mac68k {
     scsi_mount: u8,
     /// D0 of the last `_Eject` run by `eject_floppy` (diagnostics).
     pub eject_result: Option<i32>,
-    /// Times the ADB scan was nudged back to a device with input.
-    pub adb_unwedged: u32,
+    /// Unused; kept so that older save states still load. (It counted the
+    /// nudges of a workaround for a fault in the ADB model.)
+    adb_unwedged: u32,
     /// `.Sony` Control calls seen (drive, csCode), diagnostics.
     #[serde(skip)]
     pub control_log: Vec<(u16, u16)>,
@@ -211,6 +212,10 @@ fn rom_sum(rom: &[u8]) -> u32 {
         a.rotate_left(5) ^ u32::from(b).wrapping_add(i as u32)
     })
 }
+
+/// VIA PA3: the SE's modem port clock select, an output; on the Classic the
+/// line that names the model, held low.
+const CLASSIC_PA3: u8 = 0x08;
 
 impl Mac68k {
     /// The whole machine as bytes: CPU registers, RAM, VIA, SCC, IWM, NCR
@@ -637,40 +642,6 @@ impl Mac68k {
         out
     }
 
-    /// The ROM's ADB manager can end up polling one empty address forever
-    /// while input waits (its scan position is only advanced by replies that
-    /// the transceiver model cannot always give in the order it expects).
-    /// When the same command repeats many times with input pending, steer the
-    /// ROM's SRQ scan to the device that has data.
-    ///
-    /// The ADB manager keeps its state in globals at `($CF8)`: byte +348
-    /// (`$15C`) is the last command sent and +364 (`$16C`) the next address to
-    /// poll. While an SRQ is flagged the manager recomputes the next address
-    /// as the one after the last command's address (looking at the bitmap at
-    /// +334, all ones here), and an aborted command restores the last command
-    /// from +366 (`$16E`). A scan that keeps re-probing one empty address
-    /// therefore only moves when the *last command* is changed: pretend it was
-    /// addressed to the device before the one with data.
-    fn unwedge_adb(&mut self) {
-        use mac_cpu_68k::Bus;
-        const STUCK_AFTER: u32 = 12;
-        if self.bus.adb.repeats < STUCK_AFTER {
-            return;
-        }
-        let Some(addr) = self.bus.adb.pending_input_address() else {
-            return;
-        };
-        self.bus.adb.repeats = 0;
-        self.adb_unwedged += 1;
-        let g = self.bus.read32(0xCF8) & 0x00FF_FFFF;
-        if g > 0x1000 && g < 0x40_0000 {
-            let before = (addr.wrapping_sub(1) & 0x0F) << 4 | 0x0C;
-            self.bus.write8(g + 0x15C, before);
-            self.bus.write8(g + 0x16E, before);
-            self.bus.write8(g + 0x16C, addr);
-        }
-    }
-
     /// Notice the guest restarting itself: the `Ticks` low-memory counter
     /// ($16A) only ever counts up, so a drop after it had been running for a
     /// couple of seconds is a restart.
@@ -962,9 +933,6 @@ impl Mac68k {
                 self.mount_floppy2(image);
             }
         }
-        if !self.bus.original {
-            self.unwedge_adb();
-        }
         if self.frames.is_multiple_of(15) {
             self.fill_missing_drive_sizes();
         }
@@ -1116,6 +1084,12 @@ impl Machine for Mac68k {
 
     fn reset(&mut self) {
         self.bus.reset();
+        if self.model == Model::Classic {
+            // The Classic's board holds VIA PA3 low. Its ROM makes the line
+            // an input at `$43F770` and, reading 0, sets `BoxFlag` to `$0B`:
+            // the Classic. Read high, the machine counts as an SE.
+            self.bus.via.pa_in &= !CLASSIC_PA3;
+        }
         self.cpu.reset(&mut self.bus);
         self.frame_carry = 0;
         self.second_accum = 0;

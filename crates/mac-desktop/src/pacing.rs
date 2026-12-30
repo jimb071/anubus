@@ -329,3 +329,51 @@ impl Timing {
         }
     }
 }
+
+/// The Mac's frames without a floppy sector before the floppy counts as
+/// quiet (a seek, or the program working on what it read, is shorter).
+pub(crate) const FLOPPY_QUIET: u64 = 30;
+
+/// Whether a floppy drive modelled at its real speed is at work: `fast_floppy`
+/// runs the Mac flat out meanwhile.
+#[derive(Default)]
+pub(crate) struct FloppyRush {
+    blocks: u64,
+    /// The frame a sector last moved in.
+    last: Option<u64>,
+}
+
+impl FloppyRush {
+    /// The Mac's sector counts (`fd_io`) at frame `frame`.
+    pub(crate) fn update(&mut self, io: [[u64; 2]; 2], frame: u64) {
+        let n = io.iter().flatten().sum();
+        if n != self.blocks {
+            self.blocks = n;
+            self.last = Some(frame);
+        }
+    }
+
+    /// (`abs_diff`: a loaded state can take the frame count back.)
+    pub(crate) fn busy(&self, frame: u64) -> bool {
+        self.last.is_some_and(|l| frame.abs_diff(l) <= FLOPPY_QUIET)
+    }
+}
+
+#[cfg(test)]
+mod floppy_rush_tests {
+    use super::*;
+
+    #[test]
+    fn a_floppy_is_at_work_until_no_sector_moved_for_half_a_second() {
+        let mut r = FloppyRush::default();
+        r.update([[0; 2]; 2], 0);
+        assert!(!r.busy(0), "nothing read yet");
+        r.update([[1, 0], [0; 2]], 100);
+        assert!(r.busy(100) && r.busy(100 + FLOPPY_QUIET));
+        r.update([[1, 0], [0; 2]], 101 + FLOPPY_QUIET);
+        assert!(!r.busy(101 + FLOPPY_QUIET), "quiet again");
+        r.update([[1, 0], [0, 1]], 500);
+        assert!(r.busy(500), "a write to the second drive");
+        assert!(!r.busy(10), "a state loaded from long before");
+    }
+}

@@ -50,6 +50,7 @@ Three kinds of small file sit beside them:
 |---|---|
 | `.last` | The path of the configuration used last, for `--last` and for what the chooser shows first. |
 | `.seeded` | The names of the default configurations Anubus has written, so that one you delete stays deleted. |
+| `.folders` | The folder last used in the dialogs for floppy, hard disk, CD-ROM and other disk images (one each). |
 | `desktop-<model>.txt` | One line, `WIDTHxHEIGHT`: the Mac OS desktop's size last seen on that model, so that a window using the **Desktop (CRT)** scale opens at that size straight away (see [Display and Video](Display-and-Video#scale)). |
 
 ## `roms/`: ROM files
@@ -77,7 +78,7 @@ To zap the PRAM, quit Anubus and delete the model's file (see [Troubleshooting a
 
 ## `disks/`: disk images
 
-Disk images can live anywhere, since a configuration names each by its path; `disks/` is the conventional place, and the file dialogs for disks start there. The default configurations name images in it, such as `disks/System_7.0.1.hda`.
+Disk images can live anywhere, since a configuration names each by its path; `disks/` is the conventional place, and the file dialogs for disks start there. The default configurations start with empty drives, except the SE and Classic ones named after a system, which name images in it.
 
 **A running Mac writes to its disk images.** A sparse image takes every write as it happens; a flat image is written back on eject, restart, configuration changes and quit. CD images and Disk Copy 4.2 and MacBinary floppy images are never written. The details are on [Disk Images and Drives](Disk-Images-and-Drives#how-and-when-images-are-written). Keep copies of images you care about.
 

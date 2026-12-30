@@ -1,6 +1,6 @@
 # Compact Macs: Macintosh 128K, 512K, Plus, SE and Classic (`mac_classic::Mac68k`); the SE/30 (`mac_classic::mac2`)
 
-68000 machines. The SE and Classic have the NCR 5380 and ADB. The 128K and 512K (`Model::Mac128K`, 2026-12-11) have neither: they start System 1.1 from 400K floppies, and their keyboard and mouse are wired to the VIA and SCC directly. The Plus (`Model::MacPlus`, 2026-12-12, last section) is their board with a 128 KB ROM, 800K drives, the 5380 and the M0110A keyboard; it starts System 6.0.3 from a floppy and System 7.0.1 from SCSI. Open reports: a frozen pointer in Cap'n Magneto (not reproduced); the marks Cap'n Magneto shows under System 7.0.1 are the guest's doing (the last section), not a display fault. Most of what is written about them is in [desktop-app.md](desktop-app.md) (the application grew up around them: LocalTalk, printing, save states, the scripted examples and their regression tests) and [storage-and-hfs.md](storage-and-hfs.md) (disks, CD-ROM). The SE FDHD (`Model::SeFdhd`, model `sefdhd`, 2026-12-16) is the SE's board with a SWIM and two SuperDrives; its SWIM is modelled at the register level (`mac_devices::swim`, the last sections), with no `.Sony` hooks. The SE/30 is a 68030 machine and is built on the IIci's code (`MacIIci` with `Board::Se30`), together with the IIx and IIcx, which share its ROM: the last section.
+68000 machines. The SE and Classic have the NCR 5380 and ADB. The 128K and 512K (`Model::Mac128K`, 2026-12-11) have neither: they start System 1.1 from 400K floppies, and their keyboard and mouse are wired to the VIA and SCC directly. The Plus (`Model::MacPlus`, 2026-12-12, last section) is their board with a 128 KB ROM, 800K drives, the 5380 and the M0110A keyboard; it starts System 6.0.3 from a floppy and System 7.0.1 from SCSI. The pointer that froze when the mouse moved during start-up is fixed (2026-12-29, last section); the freeze reported in Cap'n Magneto may have been the same fault. The marks Cap'n Magneto shows under System 7.0.1 are the guest's doing (the last section), not a display fault. Most of what is written about them is in [desktop-app.md](desktop-app.md) (the application grew up around them: LocalTalk, printing, save states, the scripted examples and their regression tests) and [storage-and-hfs.md](storage-and-hfs.md) (disks, CD-ROM). The SE FDHD (`Model::SeFdhd`, model `sefdhd`, 2026-12-16) is the SE's board with a SWIM and two SuperDrives; its SWIM is modelled at the register level (`mac_devices::swim`, the last sections), with no `.Sony` hooks. The SE/30 is a 68030 machine and is built on the IIci's code (`MacIIci` with `Board::Se30`), together with the IIx and IIcx, which share its ROM: the last section.
 
 Shared with the IIci and the Quadra 700: `mac_classic::media68k::Guest68k` holds the drive and volume queue walks, floppy removal and the CD-ROM insert/eject logic once; each machine supplies its guest memory access, drive numbers and floppy state. The `.Sony` driver's Prime and Control calls are served there as well (`serve_sony_prime`, `serve_sony_control`); a machine keeps only what differs per ROM: the addresses the calls are intercepted at, the drive numbers and how a request finishes (`sony_finish`). The hooks are armed only with the ROM they were found in (`media68k::rom_id`: SE `B2E362A8`, Classic `A49F9914`); with another ROM the real driver runs. Still per machine: the traps run in the guest and the delayed mount of SCSI volumes.
 
@@ -27,6 +27,8 @@ Headless SE boot test (needs `roms/MacSE_B2E362A8.rom`, skipped otherwise): `car
 - **Tests** (`boot_floppy.rs`): `classic_booted_from_a_floppy_mounts_a_second_800k_floppy`, `..._1440k_floppy`, `se_booted_from_a_floppy_mounts_a_second_floppy`: started from System 6.0.3, a second floppy hot-inserted mounts and the boot volume stays online. The existing hot-plug tests start from SCSI.
 
 ## 2026-12-07: a frozen pointer in Cap'n Magneto (not reproduced)
+
+(2026-12-29: a fault in the ADB model that froze the pointer was found and fixed, last section. Whether it caused this report is not known. `adb_unwedged` and the workaround it counted are gone.)
 
 Reported from the app: the Classic profile (`System_6.0.3.dsk` in drive 1, `Cap'n Magneto.img` in drive 2, the mouse captured), in Walk mode a few screens into the world, with the pointer frozen while the status bar still showed 60 fps at 100% and FD2 had 17 writes. Whether the keyboard froze too was not checked. A second session played for five minutes without it.
 
@@ -103,7 +105,7 @@ The desktop has no start-up disk setting for the 68k Macs; the profile panel's a
 
 **The copy.** 11 items and 1.3 MB from the 7.0.1 disk to the 20 MB one, about 2,400 frames. Data forks identical. Each resource fork differs only in bytes 16 to 127, the part of a resource fork's header reserved for the system: the copy holds a clean record of the file's name, type, creator and Finder flags, where the originals carry the same fields with stale bytes left after the name. That is the Finder writing its record as it copies, not sectors damaged in transit. Everything after byte 128 is identical.
 
-**Open.** About This Macintosh names the machine "Macintosh SE" (Total Memory 4,096K is right). The SE and Classic ROMs are both version `$0276`; the Classic ROM here is a 256 KB dump, and the real one is believed to be 512 KB with a ROM disk in the upper half. Whether System 7's Gestalt identifies the Classic from that half was not checked.
+**About This Macintosh named the machine "Macintosh SE" (fixed 2026-12-29).** The Classic's ROM reads the model from VIA PA3, which the emulator showed high; the ROM's upper half is not involved. See the last section, "The Classic names itself on VIA PA3".
 
 ## 2026-12-11: the start-up SCSI ID as a profile setting
 
@@ -319,3 +321,59 @@ The SE FDHD now runs Apple's own `.Sony` driver against a model of the SWIM (Sup
 - The Classic, the SE and the 68k II-family machines keep their IWM and `.Sony` hooks. The `Swim` could replace them on machines whose ROM has the SWIM driver (the Classic's ROM is the same driver), but this was not tried.
 - The LC 580 (`q630`) has a SWIM2 at I/O offset `$1E000`, which reads as 0 there, so the machine has no floppy (docs/quadra-630.md). As the SWIM2 is generally described, it drops the IWM mode and reads GCR through the ISM register set. That was not checked against the LC 580's ROM. Hooking it up needs that GCR path in `Swim` and the LC 580's drive-select wiring; it is not done.
 - The Beige G3 has a SWIM3 with DBDMA. Its board register selects the PC-style floppy controller instead (docs/ppc-g3.md, phase 8 milestone 4), so 800K disks there still need a SWIM3 model, which is a different register set.
+
+## 2026-12-27: Systems 3.1 and 4.0 on the 512K ejected their own start-up disk
+
+- **Symptom.** A 512K (64K ROM) started from the 400K disks "System 3.1 / Finder 5.2" or "System 4.0 / Finder 5.4" drew the desktop, then asked "Please insert the disk" for the disk it had started from. The disk was out of the drive.
+- **Cause.** The real driver's Prime sets the drive's "disk in place" byte (`-3` of its drive queue element) to 2 at the first access to a disk (`$401878`: `move.b #$2,$3(a1,d1.w)`), before its drive poll has looked. The hook copied the sectors and left the byte at 0, so at frame 142 the poll found a "new" disk, set 1 and posted a disk-inserted event. The Finder's `_MountVol` answered -55 (already online), the Finder passed that to `DIBadMount`, and the Disk Initialization package of these Systems ejects the disk (`_Eject` from the package). System 1.1's does not.
+- **Fix.** `serve_sony_prime` sets the byte to 2 when it is 0 or 1 (`set_disk_accessed`), on every machine with the `.Sony` hooks. 8 (fixed disk) is left alone.
+- **Excel.** Microsoft Excel 1.03 (394 KB, all resource fork) fits alone on a 400K MFS disk. From the external drive, with System 3.1 or 4.0 in the internal one, it starts on the 512K, asks for a name, and opens Worksheet1 under System 4.0. Excel 1.5 (461 KB) and later do not fit a 400K disk.
+- **Tests:** `boot_mac128k` `systems_3_1_and_4_0_keep_their_startup_disk_on_a_512k`; the byte itself in `media68k`'s driver test.
+- **Not verified:** printing and saving from Excel; its help (`Excel.Help` does not fit beside it); System 3.0's disk in the collection, whose Finder offers "minor repairs" (not followed up).
+
+## 2026-12-29: the pointer froze when the mouse moved during start-up (ADB's INT line)
+
+- **Symptom.** An SE with System 6.0.8, restarted after installing it: the Finder ran at full speed with the pointer frozen and the keyboard dead. A second restart worked. A save state of it showed the transceiver sent `$21` (flush the keyboard) 45,000 times.
+- **What INT (VIA PB3) means**, from the ADB manager's own code (System 6.0.8's copy in RAM at `$D740`-`$D99E`; the ROM's has the same layout of globals at `($CF8)`). The interrupt handler samples it at each step:
+  - as the command byte completes (ST=00): low means the command **collided** with a transfer of the transceiver's. Bit 7 of `+$15E` is set and the queued command is sent again;
+  - with the first reply byte (ST=01): low means **nobody answered** (bit 5; the count is cleared);
+  - with the second (ST=10): low is the **service request** (bit 6), and the next address to poll is taken from the bitmap at `+$14E`;
+  - with a later one: the end of the data.
+- **Cause.** `mac_devices::adb` showed the service request at the first of these steps. When the mouse had moved or been clicked as the System flushed the keyboard, the flush looked like a collision and was sent again, for ever: only polling the mouse would have cleared the request. An empty reply also always had INT low with its second byte, a false service request that sent the scan on to empty addresses.
+- **Fix.** INT stays high as a command completes and carries the service request with the second byte, data or not. An autopoll of an empty address answers too (nothing, with the service request), so a scan goes on.
+- **The workaround is gone.** `unwedge_adb` (compact Macs and the II family) wrote into the ADB manager's globals when a command had repeated 12 times with input waiting. Ordinary mouse polling repeats too, so it also fired when nothing was wrong. Both input-storm tests pass without it. `Mac68k` keeps the unused `adb_unwedged` field so that older save states load.
+- **Checked:** the frozen state, loaded with the fix, leaves the loop and the pointer moves. `boot_floppy` `the_mouse_moved_during_startup_still_works_in_the_finder` (SE and Classic, System 6.0.3 from a floppy and 7.0.1 from SCSI): with the old code none of the four reached the Finder while the mouse kept moving. Transceiver tests: `a_flush_is_accepted_while_the_mouse_has_moved`, `an_autopoll_of_an_empty_address_asks_for_service`.
+- **Not verified:** a real transceiver's timing of a collision (the model never reports one); more than one keyboard or mouse.
+
+## 2026-12-29: a floppy put in at the Classic's flashing "?" was ejected
+
+- **Symptom.** The Classic started with every drive empty shows the "?" disk. Any start-up floppy put in then (System 6.0.3, 6.0.8, 7.1) came straight out again, with no sector read.
+- **Cause.** The `.Sony` Prime hook served only drives with a disk in them; a read of an empty drive ran the ROM's own driver. The Classic's keeps trying the drive, so a read of the boot blocks was under way when the disk went in. The driver then found a disk but nothing it could read through the IWM model, and finished with -17. The ROM's start-up loop (`$400E0C`-`$400E24`) goes on looking after -65 (`offLinErr`) or -64, and ejects the disk (`$400E86`) after any other error.
+- **Fix.** The hook answers a read or write of an empty floppy drive with -65 at once (`Guest68k::serve_sony_prime`), on every machine with the hooks.
+- **Tests:** `disk_at_question_mark`: Plus, SE, SE FDHD, Classic, SE/30, IIci, IIsi, Classic II, LC II, LC III and Quadra 700, each with a disk put in at three moments. Before the fix only the Classic failed. System 7.1's Install disk reaches the Installer on the Classic.
+- **Not covered:** the 128K and 512K, the IIx and IIcx (the SE/30's ROM), the Quadra 650, 800, 900 and 950.
+
+## 2026-12-29: the Classic names itself on VIA PA3
+
+**Reported by the user:** the Classic with System 7.0.1 (`Startup_7.0.1.hfv`) was "Macintosh SE" in About This Macintosh, with the SE's icon.
+
+- The SE and the Classic have no machine ID register and their ROMs are both version `$0276`. Where the SE's ROM sets `HwCfgFlags` (`$268`: `move.w #$C400,$0B22`), the Classic's calls `$43E004`, which leads to `$43F770`: it makes VIA PA3 an input (`bclr #3` in the direction register), reads it, and on 0 puts `$0B` in `BoxFlag` (`$CB3`); on 1 it makes the line an output again, as on the SE (the modem port's clock select). Both ways it then sets `HwCfgFlags` to `$C400`.
+- The emulator showed every port A input high, so the ROM took the SE's way and `BoxFlag` stayed `$FF`, what the memory test fills low memory with. System 7.0.1's Gestalt answers 5 (the SE) for it and 17 (the Classic) for `$0B`: the trap was traced on both, 5 before and 17 with the byte set.
+- **Fixed:** `Mac68k::reset` holds PA3 low on `Model::Classic` (`CLASSIC_PA3`). The SE, SE FDHD and Plus are untouched.
+- The ROM tests `BoxFlag` for `$0B` in more places, which now run for the first time: see "The Classic's own ROM paths" below.
+- The System's reads of `$F80078` and the ROM's of `$F80000` and `$F80080` are the SE's test ROM signature (`$55AAAA55`), the same on both models.
+- **Tests:** `boot_floppy`: `the_classic_names_itself_and_the_se_does_not` (`BoxFlag` `$0B` and `$FF`), and `system_701_boots_from_a_scsi_hard_disk_on_classic` checks the byte at the Finder.
+- **Sound played from the wrong buffer (fixed the same night).** `SeBus::sound_offset` took PA3 for the Plus's second sound buffer on every model. With the line an input reading 0, the Classic's sound came from `$3FA100`, not `$3FFD00`. Only the 128K, 512K and Plus (`original`) have that buffer; the SE's ROM drives the line high, so the SE never showed it. Checked in `the_classic_names_itself_and_the_se_does_not`.
+- System 7.0.1 and 7.5.3 (`Startup_7.5.3.hfv`) both answer Gestalt `mach` with 17 on the Classic. The SE FDHD answers 5, `gestaltMacSE`, under 7.5.3: its ROM is version `$0276` too and has no model routine, and Gestalt has no value of its own for the FDHD model, so "Macintosh SE" is what a real one shows.
+- **Not verified:** the About window itself, sound and the Brightness control panel, by hand.
+
+### The Classic's own ROM paths
+
+Traced with `BoxFlag` at `$0B` (no disk, and to the Finder of 7.0.1 and 7.5.3). The extra code is in `$43CBA8`-`$43FFFF`, behind two jump tables at `$43D000` (the floppy driver's) and `$43E000`.
+
+- **`.Screen`, the brightness driver** (`$43E04E`; installed and opened at `$43F856` from the driver install at `$794`, unit 51). Open reads one byte of PRAM at `$80` (above `$79` it is used, otherwise `$A6`) and `$43E136` turns it into a duty value from the table at `$43E15E`, written to `$172` odd bytes from `$3FFD01`: the bytes of the sound buffer that set the disk speed on the 128K. On the Classic they set the screen's brightness. **Not emulated:** the bytes land in RAM (`$19` after a start with blank PRAM) and nothing reads them, so the Brightness control panel changes nothing on screen. The address is fixed, not `SoundBase`; `ram_index` folds it onto the real buffer with less than 4 MB.
+- **`.EDisk`, the ROM disk** (`$43E1D0`, installed at `$43F898`, unit 52). Only when the keys Command-Option-X-O are down at start-up (`KeyMap` against `$43F910`) or PRAM's start-up device (`$78`) is `$0006FFCB`. Open looks for the disk's header at each 64 KB from `ROMBase` to `$500000`. The 256 KB dump has no disk; `rom_peek` repeats the ROM there, so the search reads the ROM again. Not seen running; with those keys held the start-up is untested.
+- `$41D924` (called on the way): bit 15 of the PRAM word at `$07`, cleared when a key pattern is held. Ran once; the bit was clear.
+- `$43F7F2` and `$43F806` (from the floppy driver): on the Classic no write to VIA PA4, the SE's choice between two internal drives. `$43F79A` skips the presence test for drive 2. `$43DE48` picks the table at `$43D880` over `$43D89E`. The floppy hooks stand in for this driver; both drives pass the boot tests.
+- **The factory test** (`$401C2C`): the ROM makes PA0 an input and, reading 0, jumps to `$43E000`. PA0 reads high here, as it must.
+- After start-up the Classic's port A direction is `$77` (PA3 an input), the SE's `$7F`.

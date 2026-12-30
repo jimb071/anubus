@@ -40,12 +40,29 @@ pub struct Ui {
 
 impl Ui {
     pub fn new(window: &Window) -> Ui {
+        Ui::with(window, window.scale_factor() as f32)
+    }
+
+    /// The interface without a window, for tests of what it holds.
+    #[cfg(test)]
+    pub(crate) fn detached() -> Ui {
+        use winit::raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle};
+        struct NoDisplay;
+        impl HasDisplayHandle for NoDisplay {
+            fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+                Err(HandleError::NotSupported)
+            }
+        }
+        Ui::with(&NoDisplay, 1.0)
+    }
+
+    fn with(display: &dyn winit::raw_window_handle::HasDisplayHandle, ppp: f32) -> Ui {
         let ctx = egui::Context::default();
         let state = egui_winit::State::new(
             ctx.clone(),
             egui::ViewportId::ROOT,
-            window,
-            Some(window.scale_factor() as f32),
+            display,
+            Some(ppp),
             None,
             None,
         );
@@ -57,7 +74,7 @@ impl Ui {
             explorer: crate::explorer::Explorer::default(),
             explorer_sources: Vec::new(),
             debug: crate::debug::Drawer::default(),
-            ppp: window.scale_factor() as f32,
+            ppp,
         }
     }
 
@@ -290,6 +307,9 @@ mod tests {
             const { std::cell::RefCell::new(Vec::new()) };
         /// The saved profile the shots' window has loaded, if any.
         static LOADED: std::cell::RefCell<Option<std::path::PathBuf>> =
+            const { std::cell::RefCell::new(None) };
+        /// The Mac running behind the shots, when it is not the one shown.
+        static RUNNING: std::cell::RefCell<Option<Profile>> =
             const { std::cell::RefCell::new(None) };
         /// What the shots' running Mac would need a cold reboot for.
         static COLD: std::cell::Cell<crate::builder::ColdSections> =
@@ -959,7 +979,7 @@ mod tests {
             (d.scsi_hd.as_deref(), d.floppy2.as_deref()),
             (Some("disks/Mine.hda"), Some("disks/Two.dsk"))
         );
-        // No drive at all: the model's own start-up disk.
+        // No drive at all: none is added.
         let bare = Profile {
             scsi_hd: None,
             floppy2: None,
@@ -973,10 +993,7 @@ mod tests {
             "quick-reset3.ppm",
             (660, 760),
         );
-        assert_eq!(
-            d.unwrap().scsi_hd.as_deref(),
-            Some("disks/System_7.0.1.hda")
-        );
+        assert!(d.unwrap().scsi_disks().is_empty());
     }
 
     /// The pages sit in WinUAE's tree (Settings, Hardware, Host), and a
@@ -1066,6 +1083,8 @@ mod tests {
         let presets: Vec<crate::panel::PresetRow> = CHOOSER.with(|c| c.borrow().clone());
         let idle = !presets.is_empty();
         let loaded = LOADED.with(|l| l.borrow().clone());
+        let running = RUNNING.with(|r| r.borrow().clone());
+        let running = running.as_ref().unwrap_or(&profile);
         let mut panel = crate::panel::Panel::default();
         panel.toggle(&profile);
         select(&mut panel);
@@ -1091,7 +1110,7 @@ mod tests {
                 ..Default::default()
             };
             let mut pctx = crate::panel::PanelCtx {
-                profile: &profile,
+                profile: running,
                 presets: &presets,
                 loaded: loaded.as_deref(),
                 rom_rows: &[],
@@ -1299,6 +1318,18 @@ mod tests {
             size,
         );
         assert_eq!(chosen, ["machine.cold"]);
+        // Another model than the one running: the note names both, and fits
+        // a window of the usual size.
+        let of = |m: &str| crate::config::model_profile(crate::config::model_info(m).unwrap());
+        let (old, plus) = (of("mac512k"), of("macplus"));
+        let [differs, needed] = crate::panel::cold_note(&old, &plus);
+        assert!(differs.contains("Macintosh 512K"), "{differs}");
+        assert!(needed.contains("cold reboot is required") && needed.contains("Macintosh Plus"));
+        RUNNING.with(|r| *r.borrow_mut() = Some(old));
+        page_shot_of(&plus, drives, None, Vec::new(), "cold4.ppm", (700, 700));
+        RUNNING.with(|r| *r.borrow_mut() = None);
+        assert!(widget_at("cold.differs").1 < widget_at("cold.note").1);
+        assert!(widget_at("machine.cold").0 < 660.0);
         // Without anything waiting there is no note.
         COLD.with(|c| c.set(crate::builder::ColdSections::default()));
         page_shot_of(&profile, drives, None, Vec::new(), "cold3.ppm", size);

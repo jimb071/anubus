@@ -281,9 +281,27 @@ pub fn dialog_dir(current: Option<&str>, fallback: &Path) -> PathBuf {
         .unwrap_or_else(|| fallback.to_path_buf())
 }
 
+/// `dir` as a file dialog takes it. Windows' `SHCreateItemFromParsingName`
+/// refuses a path with a `/` in it (profiles store them so), and the dialog
+/// then opens wherever Windows likes, without an error.
+pub fn native_dir(dir: &Path) -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(dir.to_string_lossy().replace('/', "\\"))
+    } else {
+        dir.to_path_buf()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_dialog_folder_has_no_forward_slashes() {
+        let dir = native_dir(Path::new("D:/images/Old Macs"));
+        assert_eq!(dir.to_str(), Some("D:\\images\\Old Macs"));
+    }
 
     #[test]
     fn ids_parse_to_actions() {

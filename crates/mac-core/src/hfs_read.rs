@@ -148,7 +148,7 @@ pub fn open_file(path: &std::path::Path) -> std::io::Result<Box<dyn Disk>> {
     Ok(Box::new(FileDisk::open(path)?))
 }
 
-/// HFS, HFS Plus, or the flat MFS of 400K disks (read-only, every file
+/// HFS, HFS Plus, or the flat MFS of 400K disks (every file
 /// in the root folder).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
@@ -777,6 +777,7 @@ impl<'a> Volume<'a> {
                 backup,
                 attributes: u32::from(be16(mdb, 10).unwrap_or(0)),
                 next_id: be32(mdb, 30).unwrap_or(0),
+                boot_blocks: disk.read(start, 1024).unwrap_or_default(),
                 block_size: block,
                 total_blocks: n_al as u64,
                 free_blocks: u64::from(be16(mdb, 34).unwrap_or(0)),

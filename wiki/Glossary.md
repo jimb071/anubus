@@ -126,7 +126,7 @@ The terms a newcomer meets in this wiki and in the app, in alphabetical order, e
 | **MacBinary** | One ordinary file (`.bin`) that holds a Mac file's two forks and its Finder information, so it survives on other systems. Anubus reads MacBinary files, including disk images kept in MacBinary. See [Disk Manager](Disk-Manager). |
 | **Mac II family** | In this wiki, the 68030 Macs: the SE/30, IIx, IIcx, IIci, IIsi, Classic II, LC II and LC III. See [Supported Machines](Supported-Machines). |
 | **"Mac OS ROM" file** | A file in the System Folder that the New World Macs load at start-up. It is not a boot ROM, and a configuration never names one. See [ROMs](ROMs). |
-| **MFS** | The Macintosh File System of the first 400K floppies, in which every file is at the top level. Read-only in the Disk Manager. See [Disk Manager](Disk-Manager). |
+| **MFS** | The Macintosh File System of the first 400K floppies, in which every file is at the top level. The only format the Macintosh 128K and 512K read; the Disk Manager makes and changes 400K MFS disks. See [Disk Manager](Disk-Manager). |
 | **MIPS** | Millions of instructions a second: the rate the emulated processor of a G3 or G4 is paced at, shown in the status bar. See [Speed and Performance](Speed-and-Performance). |
 
 ## N

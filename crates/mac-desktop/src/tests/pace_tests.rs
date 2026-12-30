@@ -72,3 +72,40 @@ fn the_rate_climbs_by_the_cost_measured_between_two_rates() {
     // 90% at 100 already: nothing to try.
     assert_eq!(run(0.80, 0.10), (100, 0));
 }
+
+/// Fast floppies: the SE FDHD's drives read at their real speed, and most
+/// of a start from one is reading. With the sectors' frames run flat out,
+/// few are left at real time once the first sector is in.
+#[test]
+fn an_se_fdhd_reading_its_start_up_floppy_is_mostly_run_flat_out() {
+    use mac_core::Machine;
+    if cfg!(debug_assertions) {
+        mac_core::fixtures::skip("debug build (run with --release)");
+        return;
+    }
+    let (Ok(rom), Ok(sys)) = (
+        mac_core::fixtures::read(config::resolve("roms/68000/MacSEFDHD_B306E171.rom")),
+        mac_core::fixtures::read(config::resolve("disks/System_6.0.8.dsk")),
+    ) else {
+        return;
+    };
+    let mut m = mac_classic::Mac68k::new(mac_classic::Model::SeFdhd, rom, 0x40_0000);
+    m.insert_floppy(0, sys);
+    let mut rush = crate::pacing::FloppyRush::default();
+    let (mut fast, mut real) = (0, 0);
+    while !m.finder_running() {
+        // (Fast boot runs the frames before the first sector.)
+        if m.boot_pacing_done() {
+            if rush.busy(m.frames) {
+                fast += 1;
+            } else {
+                real += 1;
+            }
+        }
+        m.step_frame();
+        rush.update(m.fd_io, m.frames);
+        assert!(m.frames < 9000, "Finder never started");
+    }
+    println!("flat out {fast} frames, real time {real}");
+    assert!(fast > 5 * real, "flat out {fast} frames, real time {real}");
+}

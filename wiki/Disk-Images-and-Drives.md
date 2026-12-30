@@ -89,7 +89,7 @@ The [Disk Manager](Disk-Manager)'s toolbar (and each pane's row) has **New Image
 
 | Kind | Sizes | Formats |
 |---|---|---|
-| Floppy | 400K (single-sided), 800K (double-sided), 1.44 MB (high density) | Raw sectors (`.dsk`) or Disk Copy 4.2 (`.image`); an empty HFS volume |
+| Floppy | 400K (single-sided), 800K (double-sided), 1.44 MB (high density) | Raw sectors (`.dsk`) or Disk Copy 4.2 (`.image`); an empty HFS volume, or MFS on a 400K disk (the default there: the 128K and 512K read nothing else) |
 | Hard disk | Presets of 20, 40, 80, 250, 500 MB, 1 GB and 2 GB, or any size from 1 to 2000 MB | An Apple-partitioned `.hda` with an empty HFS volume, with the driver from a file or another image, or none |
 
 The image is created as a flat file and opens in the pane, ready for files to be copied in. To turn a flat image into a sparse one, use **Convert to Sparse...** (below).

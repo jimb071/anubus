@@ -842,7 +842,6 @@ impl MachinePreset {
         let mut p = config::model_profile(info);
         p.name = self.name.into();
         p.ram_kb = self.ram_kb;
-        p.scsi_hd = None;
         p.fpu = self.hw.fpu;
         let (w, h, depth) = self.hw.screen;
         if depth > 1 {

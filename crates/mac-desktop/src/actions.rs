@@ -44,7 +44,8 @@ impl App {
                     .get(slot)
                     .and_then(|m| m.get(scsi_id))
                     .cloned();
-                let Some(path) = self.pick_file(
+                let Some(path) = self.pick_media(
+                    "hard-disk",
                     &format!("Disk on the PCI SCSI Card (slot {slot}, ID {scsi_id})"),
                     &["hda", "img", "image"],
                     cur.as_deref(),
@@ -501,45 +502,50 @@ ROM check: {}",
             Action::CreateFloppy(s, kb, formatted) => {
                 self.create_floppy(usize::from(s) - 1, kb, formatted);
             }
-            Action::EjectFloppy(s) => self.eject_floppy(usize::from(s) - 1),
+            Action::EjectFloppy(s) => self.eject_shown(usize::from(s) - 1),
             Action::MountHda(id) => {
-                let cur = self.profile.scsi_disk(id).cloned();
-                if let Some(path) = self.pick_file(
+                let cur = self.shown_mac().scsi_disk(id).cloned();
+                if let Some(path) = self.pick_media(
+                    "hard-disk",
                     &format!("Mount HDA or HFS Image on SCSI ID {id}"),
                     &["hda", "hfv", "img", "image"],
                     cur.as_deref(),
                 ) {
                     let stored = config::store_path(&path);
-                    self.change(|p| p.set_scsi_disk(id, Some(stored)));
+                    self.change_shown(|p| p.set_scsi_disk(id, Some(stored)));
                 }
             }
             Action::CreateHda(id, mb, formatted) => self.create_hda(id, mb, formatted),
             Action::CreateSparseHda(id, mb) => self.create_sparse_hda(id, mb),
             Action::CreateBigDisk(id, gb) => self.create_big_disk(id, gb),
             // `change` flushes every disk before the machine is replaced.
-            Action::EjectHda(id) => self.change(|p| p.set_scsi_disk(id, None)),
+            Action::EjectHda(id) => self.change_shown(|p| p.set_scsi_disk(id, None)),
             Action::MountAta => {
-                let cur = self.profile.ata_hd.clone();
-                if let Some(path) = self.pick_file(
+                let cur = self.shown_mac().ata_hd.clone();
+                if let Some(path) = self.pick_media(
+                    "hard-disk",
                     "Mount a Disk Image as the Internal ATA Hard Disk",
                     &["hda", "img", "image", "hfv"],
                     cur.as_deref(),
                 ) {
                     let stored = config::store_path(&path);
-                    self.change(|p| p.ata_hd = Some(stored));
+                    self.change_shown(|p| p.ata_hd = Some(stored));
                 }
             }
             Action::CreateAta(mb) => self.create_ata_disk(mb),
-            Action::EjectAta => self.change(|p| p.ata_hd = None),
+            Action::EjectAta => self.change_shown(|p| p.ata_hd = None),
             Action::MountCd(id) => {
-                let cur = self.profile.scsi_cd.get(&id.to_string()).cloned();
-                if let Some(path) = self.pick_file(
+                let cur = self.shown_mac().scsi_cd.get(&id.to_string()).cloned();
+                if let Some(path) = self.pick_media(
+                    "cd",
                     &format!("Mount CD-ROM Image on SCSI ID {id}"),
                     &["iso", "toast", "cdr", "img", "cue"],
                     cur.as_deref(),
                 ) {
                     let stored = config::store_path(&path);
-                    if !self.g3_change_cd(id, Some(stored.clone()))
+                    if let Some(d) = self.other_mac() {
+                        d.set_scsi_cd(id, Some(stored));
+                    } else if !self.g3_change_cd(id, Some(stored.clone()))
                         && !self.m68k_change_cd(id, Some(stored.clone()))
                     {
                         self.change(|p| p.set_scsi_cd(id, Some(stored)));
@@ -558,7 +564,8 @@ ROM check: {}",
                 }
             }
             Action::DuplicateImage => {
-                if let Some(path) = self.pick_file(
+                if let Some(path) = self.pick_media(
+                    "image",
                     "Duplicate a Disk Image",
                     &[
                         "dsk", "img", "image", "dc42", "hda", "hfv", "iso", "toast", "cdr",
@@ -569,7 +576,9 @@ ROM check: {}",
                 }
             }
             Action::EjectCd(id) => {
-                if !self.g3_change_cd(id, None) && !self.m68k_change_cd(id, None) {
+                if let Some(d) = self.other_mac() {
+                    d.set_scsi_cd(id, None);
+                } else if !self.g3_change_cd(id, None) && !self.m68k_change_cd(id, None) {
                     self.change(|p| p.set_scsi_cd(id, None));
                 }
             }

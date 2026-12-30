@@ -32,7 +32,8 @@ fn new_image(ui: &mut egui::Ui, n: &mut crate::manager::NewImage, out: &mut Vec<
         .num_columns(2)
         .show(ui, |ui| {
             for (i, k) in Kind::PRESETS.into_iter().enumerate() {
-                let r = ui.radio(!n.custom && n.kind == k, k.label());
+                let on = n.kind == k || (n.kind == Kind::Floppy400Hfs && k == Kind::Floppy400);
+                let r = ui.radio(!n.custom && on, k.label());
                 crate::note(ui, &format!("dlg.new.kind.{i}"), r.rect);
                 if r.clicked() {
                     n.kind = k;
@@ -63,9 +64,11 @@ fn new_image(ui: &mut egui::Ui, n: &mut crate::manager::NewImage, out: &mut Vec<
         });
     let floppy = !n.custom && n.kind.is_floppy();
     ui.separator();
+    let kind = if n.custom { Kind::HardDisk(0) } else { n.kind };
+    ui.colored_label(ui.visuals().warn_fg_color, kind.suits());
     if floppy {
         ui.horizontal(|ui| {
-            ui.label("Format");
+            ui.label("File");
             let r = ui.radio_value(&mut n.floppy, FloppyFormat::Raw, "Raw sectors (.dsk)");
             crate::note(ui, "dlg.new.raw", r.rect);
             let r = ui.radio_value(
@@ -75,7 +78,15 @@ fn new_image(ui: &mut egui::Ui, n: &mut crate::manager::NewImage, out: &mut Vec<
             );
             crate::note(ui, "dlg.new.dc42", r.rect);
         });
-        ui.weak("An HFS floppy: Anubus's drives and Disk Copy read both formats.");
+        if n.kind.volume_bytes() == Kind::Floppy400.volume_bytes() {
+            ui.horizontal(|ui| {
+                ui.label("File system");
+                let r = ui.radio_value(&mut n.kind, Kind::Floppy400, "MFS (Macintosh 128K, 512K)");
+                crate::note(ui, "dlg.new.mfs", r.rect);
+                let r = ui.radio_value(&mut n.kind, Kind::Floppy400Hfs, "HFS (Plus and later)");
+                crate::note(ui, "dlg.new.hfs", r.rect);
+            });
+        }
     } else {
         ui.weak("An Apple-partitioned hard disk (.hda): partition map, driver, HFS volume.");
         ui.horizontal(|ui| {

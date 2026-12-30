@@ -1179,7 +1179,8 @@ pub(crate) fn build_machine_inner(p: &Profile) -> Result<(Mac, Media, Vec<String
     let mut warn = early_warn;
 
     let hard_disk = (0..7).any(|id| p.scsi_disk(id).is_some());
-    let floppy =
+    let mut unread = Vec::new();
+    let mut floppy =
         |slot: usize, path: &str, mac: &mut Mac, media: &mut Media| -> Result<(), String> {
             let path = config::resolve(path);
             let bytes = read_file(&path)?;
@@ -1197,10 +1198,10 @@ pub(crate) fn build_machine_inner(p: &Profile) -> Result<(Mac, Media, Vec<String
                 mac.queue_floppy2(bytes.clone())
             };
             if !ok {
-                return Err(format!(
-                    "{}: this machine's drive cannot read that disk (an SE reads 800K only)",
-                    path.display()
-                ));
+                return Err(floppy_refused(p, &path, disk.data.len()));
+            }
+            if let Some(text) = unread_format(p, &path, &disk.data) {
+                unread.push(text);
             }
             media.floppy[slot] = Some(Tracked {
                 path,
@@ -1219,6 +1220,7 @@ pub(crate) fn build_machine_inner(p: &Profile) -> Result<(Mac, Media, Vec<String
             }
         }
     }
+    warn.append(&mut unread);
 
     // The LC 580's internal ATA disk: raw images are read whole and written
     // back like the SCSI disks (under `ATA_HD_ID`), sparse ones used in place.
@@ -1396,6 +1398,7 @@ pub(crate) struct HostSettings {
     pub(crate) speed: u32,
     pub(crate) fast_boot: bool,
     pub(crate) skip_chime: bool,
+    pub(crate) fast_floppy: bool,
     pub(crate) printer: bool,
     pub(crate) localtalk: bool,
     pub(crate) localtalk_port: u16,
@@ -1422,6 +1425,7 @@ impl HostSettings {
             speed: p.speed,
             fast_boot: p.fast_boot,
             skip_chime: p.skip_chime,
+            fast_floppy: p.fast_floppy,
             printer: p.printer,
             localtalk: p.localtalk,
             localtalk_port: p.localtalk_port,
@@ -1445,6 +1449,7 @@ impl HostSettings {
         p.speed = self.speed;
         p.fast_boot = self.fast_boot;
         p.skip_chime = self.skip_chime;
+        p.fast_floppy = self.fast_floppy;
         p.printer = self.printer;
         p.localtalk = self.localtalk;
         p.localtalk_port = self.localtalk_port;
@@ -1459,7 +1464,9 @@ impl HostSettings {
 /// once (floppy disks, a disc in a drive for which `cd_live` holds, the
 /// timing log, the Voodoo2's rasteriser, the name, the application's own
 /// settings), and `cur` with those taken: when it still differs from
-/// `new`, the rest waits for a cold reboot.
+/// `new`, the rest waits for a cold reboot. When the model changes, the
+/// disks are for the new Mac and wait with it: its drives may read what the
+/// running one's do not.
 pub(crate) fn split_edits(
     cur: &Profile,
     new: &Profile,
@@ -1468,20 +1475,23 @@ pub(crate) fn split_edits(
     // `rest` is `new` with the live edits undone (as `cur` has them).
     let mut rest = new.clone();
     let mut edits = LiveEdits::default();
+    let same_mac = new.model == cur.model;
     for (slot, (n, o)) in [(&new.floppy1, &cur.floppy1), (&new.floppy2, &cur.floppy2)]
         .into_iter()
         .enumerate()
     {
-        if n != o {
+        if n != o && same_mac {
             edits.floppies.push((slot, n.clone()));
         }
     }
-    rest.floppy1.clone_from(&cur.floppy1);
-    rest.floppy2.clone_from(&cur.floppy2);
+    if same_mac {
+        rest.floppy1.clone_from(&cur.floppy1);
+        rest.floppy2.clone_from(&cur.floppy2);
+    }
     for id in 0u8..7 {
         let key = id.to_string();
         let (n, o) = (new.scsi_cd.get(&key), cur.scsi_cd.get(&key));
-        if n != o && cd_live(id) {
+        if n != o && same_mac && cd_live(id) {
             edits.cds.push((id, n.cloned()));
             match o {
                 Some(v) => rest.scsi_cd.insert(key, v.clone()),
@@ -1903,4 +1913,64 @@ pub(crate) fn build_g4(p: &Profile, rom: &[u8]) -> Result<(Mac, Media, Vec<Strin
 /// ISO 9660 images are used as they are.
 pub(crate) fn cd_image(bytes: Vec<u8>, driver: Option<&[u8]>) -> Vec<u8> {
     mac_core::hda::ensure_partitioned(&bytes, driver).unwrap_or(bytes)
+}
+
+/// What to say of a disk the drive takes but the ROM of the 128K and 512K
+/// cannot read: an HFS one. Their Finder asks to initialize it, which would
+/// erase it (and its file, when it is a raw image).
+pub(crate) fn unread_format(p: &Profile, path: &Path, data: &[u8]) -> Option<String> {
+    let hfs = data.get(1024..1026) == Some(b"BD");
+    (p.is_mac128k() && hfs).then(|| {
+        format!(
+            "{}: this disk is in the HFS format, which the Macintosh 128K and 512K cannot \
+             read (they need MFS).\n\nThe Mac will say that it is not a Macintosh disk. \
+             Choose Eject there: Initialize would erase it.\n\nTo make a disk for these Macs, \
+             choose 400K and MFS in the Disk Manager's New Image, and copy the files to it.",
+            path.display()
+        )
+    })
+}
+
+/// Whether the floppy drives of the machine of `p` take a `len`-byte disk
+/// (for a machine that is not built yet).
+pub(crate) fn floppy_fits(p: &Profile, len: usize) -> bool {
+    p.has_floppy()
+        && match p.model.as_str() {
+            "mac128k" | "mac512k" => len <= 400 * 1024,
+            "se" | "macplus" => len <= 800 * 1024,
+            _ if p.is_g3_beige() => len == 1440 * 1024,
+            _ => len <= 1440 * 1024,
+        }
+}
+
+/// Why the machine of `p` does not take the `len`-byte disk at `path` in a
+/// floppy drive, and what to do with a hard disk image.
+pub(crate) fn floppy_refused(p: &Profile, path: &Path, len: usize) -> String {
+    let path = path.display();
+    if len > 1440 * 1024 {
+        let mb = len.div_ceil(1024 * 1024);
+        let advice = if p.is_mac128k() {
+            "The Macintosh 128K and 512K have no SCSI port for a hard disk: use it with a \
+             Macintosh Plus or later, or copy what you need to 400K floppy disks."
+        } else {
+            "Mount it as a hard disk instead, on the Drives page."
+        };
+        return format!(
+            "{path}: this is a hard disk image ({mb} MB), not a floppy disk.\n\n{advice}"
+        );
+    }
+    if !p.has_floppy() {
+        return format!("{path}: this machine's floppy drive is not emulated.");
+    }
+    let reads = match p.model.as_str() {
+        "mac128k" | "mac512k" => "400K disks",
+        "se" | "macplus" => "disks of 800K at most",
+        _ if p.is_g3_beige() => "1.44 MB disks only",
+        _ => "disks of 1.44 MB at most",
+    };
+    format!(
+        "{path}: this is {} {}K disk, and this machine's floppy drives read {reads}.",
+        if len == 800 * 1024 { "an" } else { "a" },
+        len / 1024
+    )
 }

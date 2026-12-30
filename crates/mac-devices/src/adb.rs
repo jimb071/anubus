@@ -6,10 +6,14 @@
 //! interrupt handler):
 //! * The Mac writes a command byte into the SR (shift-out mode) and sets
 //!   ST=00; the transceiver "clocks" it and raises the SR interrupt.
+//! * INT low as the command byte completes (ST=00) means that the command
+//!   collided with a transfer of the transceiver's own and must be sent
+//!   again. This model never collides, so INT stays high there.
 //! * For a Talk, the Mac then switches the SR to shift-in and cycles ST
-//!   through 01/10; each cycle delivers one reply byte (SR interrupt) with
-//!   INT high. A final delivery with INT low means "no more data" (also the
-//!   immediate answer when a device has nothing to say).
+//!   through 01/10; each cycle delivers one reply byte (SR interrupt). INT
+//!   low with the first (ST=01) means that nobody answered; with the second
+//!   (ST=10), that another device wants service (SRQ), and the Mac polls
+//!   the next address; with a later one, that the data has ended.
 //! * For a Listen, the Mac shifts data bytes out (ST 01/10) and returns to
 //!   ST=11 to finish.
 //! * Autopoll: with the bus idle (ST=11), when a device has data the
@@ -272,17 +276,17 @@ impl AdbTransceiver {
                 self.schedule(ShiftDone { value: None });
             }
             1 | 2 if mode == ACR_SR_IN_EXT => {
-                match self.reply.pop_front().inspect(|_| self.undo = None) {
-                    Some(b) => {
-                        self.int_low = false;
-                        self.schedule(ShiftDone { value: Some(b) });
-                    }
-                    None => {
-                        // Nothing (more) to say: INT low ends the transfer.
-                        self.int_low = true;
-                        self.schedule(ShiftDone { value: Some(0) });
-                    }
-                }
+                let byte = self.reply.pop_front().inspect(|_| self.undo = None);
+                // INT with the second byte is the service request, whether
+                // or not there was data; otherwise low means no (more) data.
+                self.int_low = if st == 2 {
+                    self.srq_pending(Some(self.last_out >> 4))
+                } else {
+                    byte.is_none()
+                };
+                self.schedule(ShiftDone {
+                    value: Some(byte.unwrap_or(0)),
+                });
             }
             3 => {
                 self.int_low = false;
@@ -492,10 +496,11 @@ impl AdbTransceiver {
             if self.state == 0 {
                 let c = self.last_out;
                 self.command(c);
-                // Service request: INT low as the command completes tells the
-                // ROM to poll the other devices.
-                let talked = ((c >> 2) & 3 == 3 && c & 3 == 0).then_some(c >> 4);
-                self.int_low = self.srq_pending(talked);
+                // INT low here would say that the command collided and must
+                // be sent again. (A service request shown here made System
+                // 6.0.8 send one keyboard flush for ever, with the pointer
+                // frozen, when the mouse had moved as it was sent.)
+                self.int_low = false;
             } else if let Some((_, _, data)) = self.listen.as_mut() {
                 data.push(self.last_out);
             }
@@ -515,10 +520,6 @@ impl AdbTransceiver {
             return None;
         }
         let poll = self.last_poll;
-        // The ROM last polled an empty address: it is scanning for the
-        // device that raised the SRQ and will reach it. Data pushed now
-        // would be attributed to the empty address.
-        self.device_mut(poll)?;
         let data = if self.device_has_data(poll) {
             if self.is_keyboard(poll) {
                 let before: Vec<(u8, bool)> = self.keys.iter().take(2).copied().collect();
@@ -535,8 +536,9 @@ impl AdbTransceiver {
                 r
             }
         } else if self.srq_pending(Some(poll)) {
-            // The polled device is quiet but another wants service: report
-            // an empty reply; the ROM then polls the others itself.
+            // The polled device is quiet (or, in a scan, the address empty)
+            // but another wants service: an empty reply, whose second byte
+            // carries the SRQ; the ROM then polls the next address.
             Vec::new()
         } else {
             return None;
@@ -545,6 +547,7 @@ impl AdbTransceiver {
         self.idle_cycles = 0;
         self.reply = data.into();
         let cmd = addr << 4 | 0x0C;
+        self.last_out = cmd;
         self.note(format!("AUTOPOLL cmd={cmd:02X} reply={:02X?}", self.reply));
         Some(ShiftDone { value: Some(cmd) })
     }
@@ -566,8 +569,10 @@ mod tests {
         loop {
             a.set_state(st, ACR_SR_IN_EXT);
             let done = a.advance(1000).expect("transfer completes");
-            if !a.int_level() {
-                break; // INT low: end of data
+            // INT low ends the data, except with the second byte (ST=10),
+            // where it is the service request.
+            if st == 1 && !a.int_level() {
+                break;
             }
             out.push(done.value.unwrap());
             st = if st == 1 { 2 } else { 1 };
@@ -756,17 +761,59 @@ mod tests {
         assert!(a.keyboard_has_data());
     }
 
+    /// INT with the second byte of a reply, as the Mac samples it.
+    fn srq_after(a: &mut AdbTransceiver, cmd: u8) -> bool {
+        send_command(a, cmd);
+        assert!(a.int_level(), "{cmd:02X} is accepted, not sent back");
+        a.set_state(1, ACR_SR_IN_EXT);
+        a.advance(1000).expect("first byte");
+        a.set_state(2, ACR_SR_IN_EXT);
+        a.advance(1000).expect("second byte");
+        let srq = !a.int_level();
+        a.set_state(1, ACR_SR_IN_EXT);
+        a.advance(1000).expect("the end");
+        assert!(!a.int_level(), "end of data");
+        a.set_state(3, ACR_SR_IN_EXT);
+        srq
+    }
+
     #[test]
     fn srq_is_raised_only_for_a_different_address_with_input() {
         let mut a = AdbTransceiver::new();
         a.key_event(0x00, true);
-        send_command(&mut a, 0x3C); // poll the mouse: the keyboard waits
-        assert!(!a.int_level(), "SRQ: another address has data");
-        read_reply(&mut a);
-        send_command(&mut a, 0x2C); // poll the keyboard itself
-        assert!(a.int_level(), "no SRQ for the device being served");
-        read_reply(&mut a);
-        send_command(&mut a, 0x3C);
-        assert!(a.int_level(), "nothing pending anywhere");
+        assert!(srq_after(&mut a, 0x3C), "the keyboard waits");
+        assert!(srq_after(&mut a, 0x5C), "seen from an empty address too");
+        assert!(!srq_after(&mut a, 0x2C), "not for the device being served");
+        assert!(!srq_after(&mut a, 0x3C), "nothing pending anywhere");
+    }
+
+    /// INT low as a command completes tells the ROM to send it again. With
+    /// the mouse moved as System 6.0.8 flushed the keyboard, the service
+    /// request was shown there: the flush was sent for ever and the pointer
+    /// stayed frozen.
+    #[test]
+    fn a_flush_is_accepted_while_the_mouse_has_moved() {
+        let mut a = AdbTransceiver::new();
+        a.mouse_move(5, 5);
+        assert!(srq_after(&mut a, 0x21), "the mouse asks for service");
+        assert!(a.mouse_has_data(), "the flush takes nothing from it");
+    }
+
+    /// The last address polled is empty: the autopoll still carries the
+    /// service request, so that the ROM's scan goes on.
+    #[test]
+    fn an_autopoll_of_an_empty_address_asks_for_service() {
+        let mut a = AdbTransceiver::new();
+        send_command(&mut a, 0x4C);
+        a.set_state(3, ACR_SR_IN_EXT);
+        a.mouse_move(1, 1);
+        assert_eq!(a.advance(100_000).unwrap().value, Some(0x4C));
+        a.set_state(1, ACR_SR_IN_EXT);
+        a.advance(1000).unwrap();
+        assert!(!a.int_level(), "nobody answers at 4");
+        a.set_state(2, ACR_SR_IN_EXT);
+        a.advance(1000).unwrap();
+        assert!(!a.int_level(), "but another device wants service");
+        assert!(a.mouse_has_data());
     }
 }

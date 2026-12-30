@@ -287,8 +287,31 @@ impl ViewStatus {
 const NO_ROM_NOTE: &str =
     "This Mac's ROM file was not found: choose it on the Quickstart page, then press Start.";
 
-/// The cold-reboot note in the F12 window's footer.
-pub const COLD_NOTE: &str = "Some changes selected require a cold reboot before they will appear";
+/// The cold-reboot note in the F12 window's footer: that `shown` is not
+/// what the Mac here has (`running`), and what loads it.
+pub(crate) fn cold_note(running: &Profile, shown: &Profile) -> [String; 2] {
+    if running.model == shown.model {
+        return [
+            "The configuration shown here doesn't match the one the Mac is using.".into(),
+            "A cold reboot is required to load the changes on the pages marked *.".into(),
+        ];
+    }
+    [
+        format!(
+            "The configuration shown here doesn't match the Mac that is loaded: {}.",
+            model_name(running)
+        ),
+        format!(
+            "A cold reboot is required to load the {}.",
+            model_name(shown)
+        ),
+    ]
+}
+
+/// What the model of `p` is called.
+pub(crate) fn model_name(p: &Profile) -> &str {
+    crate::config::model_info(&p.model).map_or(p.model.as_str(), |m| m.name)
+}
 
 /// The note's colour: amber, like the other warnings.
 const COLD_COLOR: egui::Color32 = egui::Color32::from_rgb(0xE6, 0xBE, 0x3C);
@@ -540,8 +563,10 @@ impl Panel {
                 // Settings that wait for a cold reboot: a note, never a
                 // question; the running Mac is left alone until the button.
                 if !pc.idle && pc.cold.any() {
+                    let [differs, needed] = cold_note(pc.profile, &d);
+                    // (Bottom up: the lower line first.)
                     ui.horizontal(|ui| {
-                        let r = ui.colored_label(COLD_COLOR, format!("* {COLD_NOTE}"));
+                        let r = ui.colored_label(COLD_COLOR, needed);
                         note_rect(ui, "cold.note", r.rect);
                         let r = ui
                             .add_enabled(
@@ -557,6 +582,8 @@ impl Panel {
                         }
                         note_rect(ui, "machine.cold", r.rect);
                     });
+                    let r = ui.label(egui::RichText::new(differs).color(COLD_COLOR).strong());
+                    note_rect(ui, "cold.differs", r.rect);
                 }
                 // A card's warnings are in the Expansion Slots page's
                 // Status box; here only a pointer to it (what blocks

@@ -53,7 +53,7 @@ fn the_lc_iii_profile_starts_again_after_an_unclean_restart_without_a_stuck_aler
         panic!("no LC III preset");
     };
     assert_eq!((p.ram_kb, p.video.width, p.video.height), (4096, 640, 480));
-    let disk = config::resolve(p.scsi_hd.as_deref().expect("the profile's disk"));
+    let disk = config::resolve("disks/Quadra_2047MB_ID1.hda");
     if !p.rom_path().is_file() || !disk.is_file() {
         mac_core::fixtures::skip("missing LC III ROM or Quadra_2047MB_ID1.hda");
         return;

@@ -1,6 +1,7 @@
-//! New, empty disk images: floppies (400K, 800K, 1.44 MB; raw `.dsk` or
+//! New, empty disk images: floppies (400K in MFS or HFS, 800K, 1.44 MB; raw `.dsk` or
 //! Disk Copy 4.2 `.image`) and Apple-partitioned hard disks (`.hda`/`.img`)
-//! of any size, each holding a freshly initialized HFS volume.
+//! of any size, these holding a freshly initialized HFS volume. The ROM of
+//! the Macintosh 128K and 512K reads MFS only, and 400K disks only.
 //!
 //! A hard disk gets the layout `mac_core::hda` makes for the emulator: the
 //! driver descriptor map, a partition map (the map, the driver, the
@@ -22,8 +23,10 @@ use crate::model::{Error, VolumeModel};
 /// What kind of disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// 400K single-sided floppy.
+    /// 400K single-sided floppy in MFS, for the Macintosh 128K and 512K.
     Floppy400,
+    /// The same size in HFS, for the Plus and later.
+    Floppy400Hfs,
     /// 800K double-sided floppy.
     Floppy800,
     /// 1.44 MB high-density floppy.
@@ -33,7 +36,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The floppies, then the usual hard disk sizes.
+    /// The floppies, then the usual hard disk sizes (400K in MFS).
     pub const PRESETS: [Kind; 10] = [
         Kind::Floppy400,
         Kind::Floppy800,
@@ -54,7 +57,7 @@ impl Kind {
     /// The volume's size in bytes.
     pub fn volume_bytes(self) -> u64 {
         match self {
-            Kind::Floppy400 => 400 * 1024,
+            Kind::Floppy400 | Kind::Floppy400Hfs => 400 * 1024,
             Kind::Floppy800 => 800 * 1024,
             Kind::Floppy1440 => 1440 * 1024,
             Kind::HardDisk(mb) => u64::from(mb) << 20,
@@ -64,6 +67,7 @@ impl Kind {
     pub fn label(self) -> String {
         match self {
             Kind::Floppy400 => "400K floppy (single-sided)".into(),
+            Kind::Floppy400Hfs => "400K HFS floppy (single-sided)".into(),
             Kind::Floppy800 => "800K floppy (double-sided)".into(),
             Kind::Floppy1440 => "1.44 MB floppy (high density)".into(),
             Kind::HardDisk(mb) if mb >= 1024 && mb % 1024 == 0 => {
@@ -73,10 +77,31 @@ impl Kind {
         }
     }
 
+    /// Which Macs the disk is for, and which it is not.
+    pub fn suits(self) -> &'static str {
+        match self {
+            Kind::Floppy400 => {
+                "For the Macintosh 128K and 512K. It has no folders. Later Macs read it too, \
+                 up to System 7."
+            }
+            Kind::Floppy400Hfs | Kind::Floppy800 => {
+                "For the Macintosh Plus and later. Not for the 128K or 512K: they need 400K MFS."
+            }
+            Kind::Floppy1440 => {
+                "For the Macintosh Classic, SE FDHD and later. Not for the 128K or 512K \
+                 (they need 400K MFS), nor the Plus or SE (800K)."
+            }
+            Kind::HardDisk(_) => {
+                "For the Macintosh Plus and later. Not for the 128K or 512K, which have no \
+                 hard disk port: they need a 400K MFS floppy."
+            }
+        }
+    }
+
     /// Disk Copy 4.2's `diskFormat` and `formatByte`.
     fn dc42_format(self) -> (u8, u8) {
         match self {
-            Kind::Floppy400 => (0, 0x12),
+            Kind::Floppy400 | Kind::Floppy400Hfs => (0, 0x12),
             Kind::Floppy800 => (1, 0x22),
             _ => (3, 0x22),
         }
@@ -204,7 +229,11 @@ pub fn create(path: &Path, spec: &Spec, now_unix: u64) -> Result<Document, Error
         return Err(Error::Exists(path.display().to_string()));
     }
     let size = spec.kind.volume_bytes();
-    let model = VolumeModel::blank(&spec.name, size)?;
+    let model = if spec.kind == Kind::Floppy400 {
+        VolumeModel::blank_mfs(&spec.name)?
+    } else {
+        VolumeModel::blank(&spec.name, size)?
+    };
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = std::path::PathBuf::from(tmp);
@@ -306,7 +335,12 @@ mod tests {
     #[test]
     fn floppies_are_made_raw_and_as_disk_copy() {
         let dir = temp("floppy");
-        for kind in [Kind::Floppy400, Kind::Floppy800, Kind::Floppy1440] {
+        for kind in [
+            Kind::Floppy400,
+            Kind::Floppy400Hfs,
+            Kind::Floppy800,
+            Kind::Floppy1440,
+        ] {
             for floppy in [FloppyFormat::Raw, FloppyFormat::DiskCopy42] {
                 let spec = Spec {
                     name: "Blank Disk".into(),
@@ -451,6 +485,68 @@ mod tests {
         let doc = create(&path, &spec, 0).unwrap();
         assert!(doc.model.info.free_blocks * doc.model.info.block_size > 1000 << 20);
         drop(doc);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A 400K floppy is MFS unless HFS is asked for; files go in, come out
+    /// and are saved, and folders are refused.
+    #[test]
+    fn a_400k_mfs_floppy_is_edited_and_saved() {
+        use mac_core::hfs_read::Format;
+        let dir = temp("mfs");
+        let spec = |kind| Spec {
+            name: "Old Mac".into(),
+            kind,
+            floppy: FloppyFormat::Raw,
+            driver: None,
+        };
+        let hfs = create(&dir.join("h.dsk"), &spec(Kind::Floppy400Hfs), 1).unwrap();
+        assert_eq!(hfs.model.format, Format::Hfs);
+        let mut doc = create(&dir.join("m.dsk"), &spec(Kind::Floppy400), 1).unwrap();
+        assert_eq!(doc.model.format, Format::Mfs);
+        let file = |name: &str, len: usize| NewFile {
+            name: name.into(),
+            file_type: *b"TEXT",
+            creator: *b"ttxt",
+            data: vec![name.as_bytes()[0]; len],
+            rsrc: vec![7; len / 2],
+            ..NewFile::default()
+        };
+        for (n, len) in [("Alpha", 3000), ("Beta", 1), ("Gamma", 9000)] {
+            doc.model.add_file(2, file(n, len), 5).unwrap();
+        }
+        assert_eq!(doc.model.make_folder(2, "F", 5), Err(Error::NoFolders));
+        assert_eq!(doc.model.add_folder(2, b"F", 5), Err(Error::NoFolders));
+        let mut other = VolumeModel::blank("Src", 800 * 1024).unwrap();
+        let folder = other.make_folder(2, "Folder", 5).unwrap();
+        assert_eq!(
+            doc.model.copy_from(&other, &[folder], 2, 5, &|f| f.clone()),
+            Err(Error::NoFolders)
+        );
+        doc.save(2).unwrap();
+        // Without the first file the others get other IDs when read back.
+        let first = doc.model.find(2, "Alpha").unwrap().cnid;
+        doc.model.delete(first, 6).unwrap();
+        doc.save(3).unwrap();
+        doc.model.set_volume_name("New Name").unwrap();
+        doc.save(4).unwrap();
+        let doc = Document::open(&doc.path, None).unwrap();
+        assert_eq!(
+            (doc.model.name(), doc.model.counts()),
+            ("New Name".into(), (2, 0))
+        );
+        let disk = mac_core::hfs_read::open_file(&doc.path).unwrap();
+        let g = doc.model.find(2, "Gamma").unwrap().cnid;
+        let f = doc.model.mac_file(g, &*disk).unwrap();
+        assert_eq!((f.data, f.rsrc), (vec![b'G'; 9000], vec![7; 4500]));
+        // Too much for the disk: refused, and the file stays as it was.
+        let mut doc = doc;
+        doc.model.add_file(2, file("Big", 390 * 1024), 7).unwrap();
+        assert!(doc.save(5).is_err());
+        assert_eq!(
+            Document::open(&doc.path, None).unwrap().model.counts(),
+            (2, 0)
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

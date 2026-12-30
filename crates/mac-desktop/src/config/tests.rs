@@ -638,23 +638,20 @@ fn the_model_table_names_canonical_roms_and_seeds_only_runnable_models() {
             );
         }
     }
-    // The Quadra 800: the Wombat ROM it shares with the 650, 16 MB, the
-    // System 7.5.3 disk (7.0.1 does not run on it), its built-in
-    // Ethernet.
+    // The Quadra 800: the Wombat ROM it shares with the 650, 16 MB, its
+    // built-in Ethernet.
     let q = model_profile(model_info("quadra800").unwrap());
     assert_eq!((q.ram_kb, q.video.depth, q.fpu), (16384, 8, true));
     assert_eq!(
         q.rom.as_deref(),
         Some("roms/68040/MacQuadra650_F1ACAD13.rom")
     );
-    assert_eq!(q.scsi_hd.as_deref(), Some("disks/Quadra_2047MB_ID1.hda"));
     assert!(q.network.ethernet && q.wombat().is_some() && q.is_quadra());
-    // The Centris 610: the same ROM and disk, a 68LC040 (no FPU), 8 MB
+    // The Centris 610: the same ROM, a 68LC040 (no FPU), 8 MB
     // (the board's 4 and one SIMM).
     let c = model_profile(model_info("centris610").unwrap());
     assert_eq!((c.ram_kb, c.fpu), (8192, false));
     assert_eq!(c.rom, q.rom);
-    assert_eq!(c.scsi_hd, q.scsi_hd);
     assert!(c.is_quadra() && c.network.ethernet);
     for id in ["quadra610", "centris650"] {
         let p = model_profile(model_info(id).unwrap());
@@ -668,8 +665,8 @@ fn the_model_table_names_canonical_roms_and_seeds_only_runnable_models() {
     // the runnable era presets (`presets`), the 6100's, 7100's, 8100's
     // and 8500's among them.
     assert_eq!(default_profiles().len(), 58);
-    // The 6100, 7100 and 8100: the PDM ROM, 40 MB, 640x480, the System
-    // 7.5.3 start-up volume at ID 0, no Ethernet, their own PRAM files.
+    // The 6100, 7100 and 8100: the PDM ROM, 40 MB, 640x480, no
+    // Ethernet, their own PRAM files.
     for id in ["pm6100", "pm7100", "pm8100"] {
         let (_, p) = default_profiles()
             .into_iter()
@@ -681,7 +678,6 @@ fn the_model_table_names_canonical_roms_and_seeds_only_runnable_models() {
             Some("roms/PowerPC/PowerMac6100-7100-8100_9FEB69B3.rom")
         );
         assert_eq!((p.ram_kb, p.video.width, p.video.height), (40960, 640, 480));
-        assert_eq!(p.scsi_hd.as_deref(), Some("disks/Startup_7.5.3.hfv"));
         assert!(!p.network.ethernet);
     }
     let (_, fdhd) = default_profiles()
@@ -689,9 +685,8 @@ fn the_model_table_names_canonical_roms_and_seeds_only_runnable_models() {
         .find(|(f, _)| *f == "sefdhd.toml")
         .expect("an SE FDHD profile is seeded");
     assert_eq!(fdhd.model(), Model::SeFdhd);
-    assert_eq!(fdhd.floppy1.as_deref(), Some("disks/System_6.0.8.dsk"));
-    // The Quadra 900: the 700's ROM, 16 MB, its DAFB at 640x480x8, the
-    // repository's System 7.0.1 disk at SCSI ID 0, its own PRAM file.
+    // The Quadra 900: the 700's ROM, 16 MB, its DAFB at 640x480x8,
+    // its own PRAM file.
     let (_, q900) = default_profiles()
         .into_iter()
         .find(|(f, _)| *f == "quadra900.toml")
@@ -701,7 +696,6 @@ fn the_model_table_names_canonical_roms_and_seeds_only_runnable_models() {
         (q900.ram_kb, q900.video.width, q900.video.depth, q900.fpu),
         (16384, 640, 8, true)
     );
-    assert_eq!(q900.scsi_hd.as_deref(), Some("disks/System_7.0.1.hda"));
     assert_eq!(
         q900.rom.as_deref(),
         Some("roms/68040/Quadra700-900_420DBFF3.rom")
@@ -721,7 +715,6 @@ fn the_model_table_names_canonical_roms_and_seeds_only_runnable_models() {
     assert_eq!(file, "quadra700.toml");
     assert_eq!((q700.model.as_str(), q700.ram_kb), ("quadra700", 8192));
     assert!(q700.is_quadra() && !q700.is_quadra900() && !q700.is_iici());
-    assert_eq!(q700.scsi_hd.as_deref(), Some("disks/System_7.0.1.hda"));
     assert_eq!(
         q700.rom.as_deref(),
         Some("roms/68040/Quadra700-900_420DBFF3.rom")
@@ -931,6 +924,8 @@ fn fast_boot_is_offered_where_the_start_up_reports_its_disk() {
     for m in MODELS {
         let p = model_profile(m);
         assert_eq!(p.has_fast_boot(), with.contains(&m.id), "{}", m.id);
+        assert!(p.fast_floppy, "on by default");
+        assert_eq!(p.has_fast_floppy(), m.id == "sefdhd", "{}", m.id);
     }
 }
 
@@ -1011,6 +1006,65 @@ fn a_built_in_configuration_does_not_come_from_its_file() {
         assert!(is_builtin(&path) && !path.starts_with(configs_dir()));
         assert_eq!(resolve(&store_path(&path)), path, "{file}: as `.last`");
     }
+    // The names the SE's and Classic's entries had still load, as `.last`.
+    for (old, model) in [("se-6.0.3", "se"), ("classic-7.0.1", "classic")] {
+        let p = load(&builtin_path(&format!("{old}.toml"))).expect(old);
+        assert!(p.model == model && p.scsi_hd.is_none() && p.floppy1.is_none());
+    }
     assert!(!is_builtin(&configs_dir().join("quadra700.toml")));
     assert!(load(&builtin_path("G4_OSX_8GB.toml")).is_err());
+}
+
+/// Every configuration the Quickstart offers starts with empty drives, and
+/// there is one for each model that runs. Resetting to the model's defaults
+/// adds no disk, and keeps one the user mounted.
+#[test]
+fn the_quickstart_s_configurations_name_no_disk() {
+    fn empty(p: &Profile) -> bool {
+        p.floppy1.is_none()
+            && p.floppy2.is_none()
+            && p.scsi_disks().is_empty()
+            && p.ata_hd.is_none()
+            && p.scsi_extra.is_empty()
+            && p.scsi_cd.is_empty()
+            && p.host_folders.is_empty()
+            && p.slots.pci_scsi.is_empty()
+    }
+    for (file, p) in builtin_profiles() {
+        assert!(empty(p), "{file} names a disk");
+    }
+    for m in MODELS.iter().filter(|m| m.available) {
+        let mine = |(_, p): &&(&str, Profile)| p.model == m.id;
+        let (file, p) = builtin_profiles().iter().find(mine).expect(m.id);
+        assert_eq!(*p, model_profile(m), "{file} is not the {}'s default", m.id);
+        let mut d = p.clone();
+        crate::defaults::reset_to_defaults(&mut d, m.id, &Default::default());
+        assert!(empty(&d), "{}: reset added a disk", m.id);
+        d.scsi_hd = Some("disks/mine.hda".into());
+        crate::defaults::reset_to_defaults(&mut d, m.id, &Default::default());
+        assert_eq!(d.scsi_hd.as_deref(), Some("disks/mine.hda"), "{}", m.id);
+    }
+}
+
+/// Each kind of media dialog opens where a file was last chosen for it, in
+/// the next session too, until that folder is gone.
+#[test]
+fn media_dialogs_remember_their_folder() {
+    let dir = mac_core::fixtures::ScratchDir::new("dialog-dirs");
+    let file = dir.join(".folders");
+    let (floppies, cds) = (dir.join("Applications"), dir.join("CD images"));
+    std::fs::create_dir_all(&floppies).unwrap();
+    std::fs::create_dir_all(&cds).unwrap();
+    assert_eq!(dialog_dir_in(&file, "floppy"), None);
+    remember_dialog_dir_in(&file, "floppy", &floppies.join("a.dsk"));
+    remember_dialog_dir_in(&file, "cd", &cds.join("b.iso"));
+    assert_eq!(dialog_dir_in(&file, "floppy"), Some(floppies.clone()));
+    assert_eq!(dialog_dir_in(&file, "cd"), Some(cds.clone()));
+    assert_eq!(dialog_dir_in(&file, "hard-disk"), None);
+    remember_dialog_dir_in(&file, "floppy", &cds.join("c.dsk"));
+    assert_eq!(dialog_dir_in(&file, "floppy"), Some(cds.clone()));
+    std::fs::remove_dir_all(&cds).unwrap();
+    assert_eq!(dialog_dir_in(&file, "cd"), None, "the folder is gone");
+    std::fs::write(&file, "not a table").unwrap();
+    assert_eq!(dialog_dir_in(&file, "floppy"), None);
 }

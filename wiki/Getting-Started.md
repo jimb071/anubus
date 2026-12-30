@@ -100,7 +100,7 @@ Open the settings window with **F12**, change what you need, and press **Apply**
 
 - Floppies, and discs in CD drives that the Mac watches, change at once.
 - The window's scale, the speed and other application settings change at once.
-- Everything else (model, memory, ROM, hard disks, cards) waits for a cold reboot. The pages concerned are marked with an amber `*`, a note says "Some changes selected require a cold reboot before they will appear", and a **Cold Reboot** button appears in the footer. Nothing is restarted until you press it (or **Reboot**).
+- Everything else (model, memory, ROM, hard disks, cards) waits for a cold reboot. The pages concerned are marked with an amber `*`, a note says that the configuration shown doesn't match the one the Mac is using and that a cold reboot is required (with another model chosen, it names both Macs), and a **Cold Reboot** button appears in the footer. Nothing is restarted until you press it (or **Reboot**).
 
 You can also **drag and drop** onto the Mac's window: a folder becomes a shared host-folder disk, a CD image (`.iso`, `.toast`, `.cdr`, `.cue`) goes into the CD-ROM drive, a floppy-sized image into floppy drive 1, and any other image onto the first free SCSI ID.
 

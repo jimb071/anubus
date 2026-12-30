@@ -232,7 +232,6 @@ fn the_lciii_default_profile_boots_7_5_3_and_shuts_down_to_the_switch_off_messag
     assert_eq!(p.ram_kb, 4096);
     assert_eq!((p.video.width, p.video.height), (640, 480));
     let hd = config::resolve("disks/Quadra_2047MB_ID1.hda");
-    assert_eq!(p.scsi_hd.as_deref(), Some("disks/Quadra_2047MB_ID1.hda"));
     if !mac_core::fixtures::exists(&hd) || !mac_core::fixtures::exists(p.rom_path()) {
         return;
     }
@@ -345,7 +344,6 @@ fn the_lc580_default_profile_boots_7_5_3_and_switches_itself_off() {
     assert_eq!(p.ram_kb, 8192);
     assert_eq!((p.video.width, p.video.height), (640, 480));
     let hd = config::resolve("disks/Quadra_2047MB_ID1.hda");
-    assert_eq!(p.scsi_hd.as_deref(), Some("disks/Quadra_2047MB_ID1.hda"));
     if !mac_core::fixtures::exists(&hd) || !mac_core::fixtures::exists(p.rom_path()) {
         return;
     }

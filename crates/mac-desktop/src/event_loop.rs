@@ -166,7 +166,7 @@ impl ApplicationHandler<UserEvent> for App {
                     }
                     // Above 1x an ordinary key is let go after a few of
                     // the Mac's frames, or it would repeat (`fastkeys`).
-                    let fast = self.speed != 1 || self.fast_boot;
+                    let fast = self.speed != 1 || self.fast_boot || self.floppy_rush();
                     if self.fast_keys.key(adb, down, fast) {
                         self.mac.key_event(adb, down);
                     }
@@ -346,7 +346,8 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         }
         let boot_ff = self.fast_boot && self.mac.frames() >= self.chime_frames;
-        if boot_ff || self.speed == 0 {
+        let rush = self.floppy_rush();
+        if boot_ff || rush || self.speed == 0 {
             // Run flat out in short slices (keeping the window responsive).
             let start = Instant::now();
             while start.elapsed() < FAST_SLICE && self.stopped.is_none() {
@@ -362,6 +363,11 @@ impl ApplicationHandler<UserEvent> for App {
                     && (self.mac.boot_pacing_done() || self.mac.frames() > FAST_BOOT_MAX_FRAMES)
                 {
                     self.fast_boot = false;
+                    self.next_frame = Instant::now();
+                    break;
+                }
+                if rush && !boot_ff && !self.floppy_rush() {
+                    // The floppy is quiet: real time from here.
                     self.next_frame = Instant::now();
                     break;
                 }

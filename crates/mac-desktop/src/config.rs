@@ -1256,6 +1256,9 @@ pub struct Profile {
     pub scsi_driver: Option<String>,
     pub fast_boot: bool,
     pub skip_chime: bool,
+    /// Run flat out while a floppy drive modelled at its real speed (the SE
+    /// FDHD's) reads or writes (see `has_fast_floppy`).
+    pub fast_floppy: bool,
     /// Left Alt / Windows key act as Command and Right Alt as Option (else
     /// both Alt keys are Option).
     pub alt_command: bool,
@@ -1384,6 +1387,7 @@ impl Default for Profile {
             scsi_driver: None,
             fast_boot: true,
             skip_chime: false,
+            fast_floppy: true,
             alt_command: true,
             mouse_sensitivity: DEFAULT_SENSITIVITY,
             status_bar: true,
@@ -1558,6 +1562,12 @@ impl Profile {
             || self.is_g4()
             || self.is_pm8500()
             || self.is_pdm())
+    }
+
+    /// Whether Fast floppies does anything: only the SE FDHD's drives turn
+    /// at their real speed; the others' reads take no time.
+    pub fn has_fast_floppy(&self) -> bool {
+        self.model == "sefdhd"
     }
 
     /// The Power Macintosh G4 (Sawtooth).
@@ -1967,8 +1977,8 @@ pub fn ram_text(kb: usize) -> String {
 }
 
 /// The profile a model starts with: its ROM and its default RAM; the
-/// colour models also an FPU, a colour screen, and (most of them) Ethernet
-/// and a boot disk; the Plus its built-in screen and the System 7.0.1 disk.
+/// colour models also an FPU, a colour screen, and (most of them) Ethernet.
+/// Its drives are empty: the disks are the user's to choose.
 pub fn model_profile(m: &ModelInfo) -> Profile {
     let colour = m.cpu != "68000";
     Profile {
@@ -1976,44 +1986,6 @@ pub fn model_profile(m: &ModelInfo) -> Profile {
         model: m.id.into(),
         ram_kb: m.ram_kb,
         rom: Some(format!("roms/{}", m.rom_file)),
-        // The SE FDHD starts System 6.0.8 from its 1.44 MB SuperDrive.
-        floppy1: (m.id == "sefdhd").then(|| "disks/System_6.0.8.dsk".to_string()),
-        // The Plus is the first compact Mac with SCSI: it starts from the
-        // repository's System 7.0.1 disk at ID 0 (both floppy drives are
-        // there, empty).
-        scsi_hd: ((colour && !matches!(m.id, "g3beige" | "g3bw" | "g4yikes" | "g4sawtooth"))
-            || m.id == "macplus")
-            .then(|| {
-                if matches!(
-                    m.id,
-                    "iici"
-                        | "iisi"
-                        | "classicii"
-                        | "lcii"
-                        | "quadra700"
-                        | "quadra900"
-                        | "quadra950"
-                        | "macplus"
-                        | "se30"
-                        | "iix"
-                        | "iicx"
-                ) {
-                    // The start-up disk the tests and the base profiles use.
-                    "disks/System_7.0.1.hda".to_string()
-                } else if matches!(m.id, "pm8500" | "pm6100" | "pm7100" | "pm8100") {
-                    // A bare System 7.5.3 start-up volume (the
-                    // collection's `Startup 7.5.3.hfv`), wrapped with the
-                    // SCSI driver when the machine is built.
-                    "disks/Startup_7.5.3.hfv".to_string()
-                } else if matches!(m.id, "lciii" | "lc580") || wombat_model(m.id).is_some() {
-                    // System 7.0.1 refuses the LC III, the LC 580 and the
-                    // Wombat board's machines: the System 7.5.3 disk
-                    // (sparse, used in place).
-                    "disks/Quadra_2047MB_ID1.hda".to_string()
-                } else {
-                    format!("disks/{}.hda", m.id)
-                }
-            }),
         fpu: colour
             && !matches!(
                 m.id,
@@ -2171,11 +2143,18 @@ pub fn seed_defaults() {
 const BUILTIN: &str = "<built-in>";
 
 /// The app's own configurations as they ship (file name, profile), each
-/// model's default first: what the Quickstart offers. The files of these
-/// names in `configs/` are copies, which the user may have changed.
+/// model's default first: what the Quickstart offers, all with empty drives
+/// (the SE and Classic of [`base_profiles`], which name disks, are only
+/// files in `configs/`). The files of these names in `configs/` are copies,
+/// which the user may have changed.
 pub fn builtin_profiles() -> &'static [(&'static str, Profile)] {
     static ALL: std::sync::OnceLock<Vec<(&'static str, Profile)>> = std::sync::OnceLock::new();
-    ALL.get_or_init(default_profiles)
+    ALL.get_or_init(|| {
+        let bare = |file, model| (file, model_profile(model_info(model).expect("a model")));
+        let mut v = vec![bare("se.toml", "se"), bare("classic.toml", "classic")];
+        v.extend(default_profiles().into_iter().skip(base_profiles().len()));
+        v
+    })
 }
 
 /// What stands for the path of the built-in configuration `file`: [`load`]
@@ -2198,9 +2177,15 @@ fn builtin_at(path: &Path) -> Option<Profile> {
     if !is_builtin(path) {
         return None;
     }
-    let (_, p) = builtin_profiles()
-        .iter()
-        .find(|(f, _)| path.file_name().is_some_and(|n| n == *f))?;
+    let name = path.file_name()?.to_str()?;
+    // The SE's and Classic's entries were named after a system until
+    // 2026-12-28; one of them can be the last configuration used.
+    let name = match name {
+        "se-6.0.3.toml" => "se.toml",
+        "classic-6.0.8.toml" | "classic-7.0.1.toml" => "classic.toml",
+        n => n,
+    };
+    let (_, p) = builtin_profiles().iter().find(|(f, _)| *f == name)?;
     let mut p = p.clone();
     if p.rom.as_deref().is_some_and(|r| !resolve(r).is_file()) {
         p.rom = None;
@@ -2254,6 +2239,51 @@ pub fn set_last_used(path: &Path) {
         return;
     }
     let _ = std::fs::write(last_file(), store_path(path));
+}
+
+/// Where the folder last used in each kind of media dialog is kept
+/// (`floppy = "D:/disks"`, one line per kind).
+fn dialog_dirs_file() -> PathBuf {
+    state_dir().join(".folders")
+}
+
+fn dialog_dirs(file: &Path) -> BTreeMap<String, String> {
+    std::fs::read_to_string(file)
+        .ok()
+        .and_then(|s| toml::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+/// The folder a file was last chosen from in dialogs of `kind`, if it is
+/// still there.
+pub fn dialog_dir(kind: &str) -> Option<PathBuf> {
+    dialog_dir_in(&dialog_dirs_file(), kind)
+}
+
+fn dialog_dir_in(file: &Path, kind: &str) -> Option<PathBuf> {
+    let dir = resolve(dialog_dirs(file).get(kind)?);
+    dir.is_dir().then_some(dir)
+}
+
+/// Keep the folder of `chosen` for the next dialog of `kind`, in this
+/// session and later ones.
+pub fn remember_dialog_dir(kind: &str, chosen: &Path) {
+    remember_dialog_dir_in(&dialog_dirs_file(), kind, chosen);
+}
+
+fn remember_dialog_dir_in(file: &Path, kind: &str, chosen: &Path) {
+    let Some(dir) = chosen.parent() else {
+        return;
+    };
+    let mut dirs = dialog_dirs(file);
+    let dir = store_path(dir);
+    if dirs.get(kind) == Some(&dir) {
+        return;
+    }
+    dirs.insert(kind.to_string(), dir);
+    if let Ok(text) = toml::to_string(&dirs) {
+        let _ = std::fs::write(file, text);
+    }
 }
 
 /// The last-used profile, else the Classic System 7.0.1 one, else the first.

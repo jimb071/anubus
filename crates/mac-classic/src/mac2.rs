@@ -1773,10 +1773,6 @@ pub struct MacIIci {
     audio: Vec<i16>,
     /// A second floppy waiting for the Finder (see `queue_floppy2`).
     pending_floppy2: Option<Vec<u8>>,
-    /// How many times the ROM's ADB scan was steered off an empty address
-    /// (see `unwedge_adb`; diagnostics, not in save states).
-    #[serde(skip)]
-    pub adb_unwedged: u32,
     /// A disk for the internal drive waiting for the Finder (see
     /// `queue_floppy`; not in save states).
     #[serde(skip)]
@@ -1837,7 +1833,6 @@ impl MacIIci {
             frames: 0,
             audio: Vec::new(),
             pending_floppy2: None,
-            adb_unwedged: 0,
             pending_floppy1: None,
             pending_eject: None,
             eject_wait: 0,
@@ -2288,40 +2283,6 @@ impl MacIIci {
         }
         if self.frames.is_multiple_of(15) {
             self.fill_missing_drive_sizes();
-        }
-        self.unwedge_adb();
-    }
-
-    /// The ROM's ADB manager can end up polling one empty address forever
-    /// while the mouse or keyboard has input waiting: with a service
-    /// request flagged it polls the address after the last command's, an
-    /// empty one (4, after the mouse at 3) answers with a time-out, and the
-    /// manager sends that same Talk again instead of moving on. The mouse and
-    /// keyboard then stop until a restart (seen in Cap'n Magneto's Save
-    /// dialog; any burst of mouse, button and key input does it).
-    ///
-    /// The IIci ROM keeps its ADB globals at `($CF8)` in the same layout as
-    /// the compact Macs' ROMs (`Mac68k::unwedge_adb`): byte +$15C is the
-    /// last command, +$16C the next address to poll and +$16E the command
-    /// restored after an aborted one. When the same command repeats with
-    /// input pending, pretend the last command went to the address before
-    /// the device with data, so the next poll reaches it.
-    fn unwedge_adb(&mut self) {
-        const STUCK_AFTER: u32 = 12;
-        if self.bus.adb.repeats < STUCK_AFTER {
-            return;
-        }
-        let Some(addr) = self.bus.adb.pending_input_address() else {
-            return;
-        };
-        self.bus.adb.repeats = 0;
-        self.adb_unwedged += 1;
-        let g = self.bus.l32(0xCF8) & 0x00FF_FFFF;
-        if g > 0x1000 && g + 0x170 < 0x80_0000 {
-            let before = (addr.wrapping_sub(1) & 0x0F) << 4 | 0x0C;
-            self.bus.w8(g + 0x15C, before);
-            self.bus.w8(g + 0x16E, before);
-            self.bus.w8(g + 0x16C, addr);
         }
     }
 

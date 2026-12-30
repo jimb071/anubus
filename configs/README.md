@@ -14,9 +14,11 @@ Paths in a profile are relative to the app's home folder, which holds `configs/`
 
 ## Default configurations
 
-Each runnable model has a default configuration: the seeded profile, what F12 > Quickstart > Reset to Model Defaults gives, and what choosing the model there switches the hardware to. Both keep the configuration's name and drives (Reset gives the model's start-up disk only to a configuration with no drive at all). Quickstart shows the defaults under the Model list.
+Each runnable model has a default configuration: the seeded profile, what F12 > Quickstart > Reset to Model Defaults gives, and what choosing the model there switches the hardware to. Both keep the configuration's name and drives. Quickstart shows the defaults under the Model list.
 
-| Model | Profile | RAM | Screen | Drives | PRAM / NVRAM | Start-up disk |
+The drives are empty: the last column is a disk that starts the model, for you to mount. Only the SE's and Classic's profiles named after a system (`se-6.0.3`, `classic-6.0.8`, `classic-7.0.1`) have theirs in.
+
+| Model | Profile | RAM | Screen | Drives | PRAM / NVRAM | A disk that starts it |
 |---|---|---|---|---|---|---|
 | Macintosh 128K | `mac128k.toml` | 128 KB | 512x342, 1-bit | IWM, two 400K drives; no SCSI | `pram/pram-mac128k.bin` | none (insert a floppy) |
 | Macintosh 512K | `mac512k.toml` | 512 KB | 512x342, 1-bit | IWM, two 400K drives; no SCSI | `pram/pram-mac512k.bin` | none (insert a floppy) |

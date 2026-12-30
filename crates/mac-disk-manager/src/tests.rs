@@ -779,6 +779,19 @@ mod ui {
         // A floppy shows the format choice; a hard disk the driver.
         assert!(crate::widget_at("dlg.new.dc42").is_some());
         assert!(crate::widget_at("dlg.new.driver").is_none());
+        // 400K asks for the file system: MFS unless HFS is chosen.
+        assert!(crate::widget_at("dlg.new.mfs").is_none());
+        s.click(&mut m, "dlg.new.kind.0");
+        s.frame(&mut m, vec![]);
+        let kind = |m: &Manager| match &m.dialog {
+            Some(Dialog::NewImage(n)) => n.kind,
+            _ => panic!("the dialog"),
+        };
+        assert_eq!(kind(&m), mac_files::blank::Kind::Floppy400);
+        s.click(&mut m, "dlg.new.hfs");
+        assert_eq!(kind(&m), mac_files::blank::Kind::Floppy400Hfs);
+        s.click(&mut m, "dlg.new.mfs");
+        assert_eq!(kind(&m), mac_files::blank::Kind::Floppy400);
         // The 20 MB preset (the fourth).
         s.click(&mut m, "dlg.new.kind.3");
         s.frame(&mut m, vec![]);

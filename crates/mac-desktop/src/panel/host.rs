@@ -182,4 +182,14 @@ pub(super) fn sound_net_input_page(ui: &mut egui::Ui, d: &mut Profile, out: &mut
         .on_hover_text("Start the fast boot at once, without waiting for the start-up chime.")
         .on_disabled_hover_text("Only with Fast boot.");
     }
+    if d.has_fast_floppy() {
+        let r = ui
+            .checkbox(&mut d.fast_floppy, "Fast floppies")
+            .on_hover_text(
+                "This Mac's drives read at their real speed, about a minute and a half for a \
+                 whole 1.44 MB disk. On: the Mac runs flat out, silent, while a floppy is \
+                 read or written. Off: the real drive's pace.",
+            );
+        note_rect(ui, "input.fast_floppy", r.rect);
+    }
 }

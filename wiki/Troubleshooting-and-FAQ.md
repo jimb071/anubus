@@ -55,7 +55,7 @@ Before booting, the app reads the System version on the disk that would start th
 
 The ROM found no disk it can start from. Check, in order:
 
-1. **Is a start-up disk attached?** See **Quickstart > Start-up Disks** or the **Drives** page. The Power Macs' default configurations for the G3 and G4 have no disk at all: mount a CD or a hard disk.
+1. **Is a start-up disk attached?** See **Quickstart > Start-up Disks** or the **Drives** page. The configurations on Quickstart have no disk at all: insert a floppy, or mount a CD or a hard disk.
 2. **Is the disk bootable on this machine?** A data disk, a blank disk, or a system too old for the model shows the "?".
 3. **Is it a bare volume?** A `.hfv` file (an HFS volume without a partition map) needs Apple's SCSI driver to start a 68k Mac or a NuBus Power Mac. The app wraps it with `disks/apple_scsi_driver.bin` (or the profile's `scsi_driver`); without that file it cannot.
 4. **On the Beige G3, a disk at ID 1 (the ATA slave)** is only seen with the later ROM `78F57389`. With `79D68D63` it stays invisible. Choose the other ROM on **CPU, ROM & RAM**, or put the disk at ID 0.
@@ -148,7 +148,7 @@ A second window opens only for a display card in a PCI slot beside the machine's
 
 ### There is no sound
 
-- **The speed is above 1x.** The app plays sound only at 1x real time. During fast boot and at 2x to 8x or Unthrottled it is silent; it resumes a few frames after returning to 1x.
+- **The speed is above 1x.** The app plays sound only at 1x real time. During fast boot, while an SE FDHD reads a floppy (**Fast floppies**) and at 2x to 8x or Unthrottled it is silent; it resumes a few frames after returning to 1x.
 - **Quadra 700 and 900 start-up chime**: this chime is hardware-compressed and is not reproduced. Put a recording at `sounds/quadra_chime.wav` (16-bit PCM WAV) to hear one; without it these Macs start silently. Later sounds play normally.
 - **LC 580 start-up chime**: not audible, and no recording stands in for it.
 - **The Mac's own volume** may be at zero (Sound control panel).

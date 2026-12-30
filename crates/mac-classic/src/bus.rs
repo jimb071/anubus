@@ -290,7 +290,10 @@ impl SeBus {
 
     pub fn sound_offset(&self) -> usize {
         let main = self.ram.len() - 0x300;
-        if self.via.pa_pins() & PA_SOUND_PAGE2 != 0 {
+        // Only the 128K, 512K and Plus have the second sound buffer. On the
+        // SE the line picks the modem port's clock, and the Classic's board
+        // holds it low to name the model.
+        if !self.original || self.via.pa_pins() & PA_SOUND_PAGE2 != 0 {
             main
         } else {
             main - 0x5C00

@@ -85,7 +85,7 @@ Floppies may be raw images, Disk Copy 4.2 images, or either inside MacBinary (`.
 | Accepted systems | System 3.0 to 7.5.5 |
 | Known to start | System 6.0.3 from a floppy, System 7.0.1 from SCSI |
 
-Its default configuration starts `disks/System_7.0.1.hda` at SCSI ID 0.
+Its default configuration has no disk: insert or mount one on **F12 > Quickstart**.
 
 ### Macintosh SE
 
@@ -115,7 +115,7 @@ The base profile `se-6.0.3.toml` starts `disks/System_6.0.3.dsk`.
 | Accepted systems | System 6.0.3 to 7.5.5 |
 | Known to start | System 6.0.8 from its 1.44 MB disk, System 6.0.3 from 800K |
 
-Its default configuration starts `disks/System_6.0.8.dsk` in the internal drive.
+Its default configuration has no disk: insert one on **F12 > Quickstart**.
 
 ### Macintosh Classic
 
@@ -233,7 +233,7 @@ No soft power (Shut Down and Restart have not been checked on this model).
 | Accepted systems | System 7.1 to 7.6.1 (System 7.0.1 says it does not work on this model) |
 | Known to start | System 7.5.3 |
 
-The default configuration starts `disks/Quadra_2047MB_ID1.hda`, a sparse System 7.5.3 disk used in place. A monitor change takes effect at the next start.
+The default configuration has no disk; System 7.5.3 suits it. A monitor change takes effect at the next start.
 
 ---
 
@@ -296,7 +296,7 @@ Common to all five:
 | Accepted systems | System 7.1 to Mac OS 8.1. System 7.1 itself needs the System Enabler 040 (not tested); System 7.0.1 refuses these machines |
 | Known to start | System 7.5.3 and Mac OS 8.1 on all five; also System 7.5 (Disk Tools floppy) and 7.6 (floppy) on the Quadra 650 and 800 |
 
-The memory offered on the 650/800 class is 8, 12, 16, 20, 24, 32, 40, 48, 56, 72, 88, 104 and 136 MB; on the 610 class 4, 8, 12, 16, 20, 24, 36, 40 and 68 MB. The default configurations start `disks/Quadra_2047MB_ID1.hda` (System 7.5.3).
+The memory offered on the 650/800 class is 8, 12, 16, 20, 24, 32, 40, 48, 56, 72, 88, 104 and 136 MB; on the 610 class 4, 8, 12, 16, 20, 24, 36, 40 and 68 MB. The default configurations have no disk; System 7.5.3 suits them.
 
 ### Macintosh LC 580 / Performa 580CD
 
@@ -332,7 +332,7 @@ The memory offered on the 650/800 class is 8, 12, 16, 20, 24, 32, 40, 48, 56, 72
 | Accepted systems | System 7.1.2 to Mac OS 9.1 | same | same |
 | Known to start | System 7.5.3 (8, 24, 40 and 72 MB); Mac OS 8.0, 8.5 and 9.0.4 from their CDs | System 7.5.3 (16 to 128 MB); the same CDs | System 7.5.3 from either bus; the same CDs |
 
-Not emulated yet: the floppy drive (SWIM3), Ethernet, NuBus cards and the HPV video card. The 6100's one processor-direct slot takes no card. A floppy in a profile is ignored with a warning. Their default configurations start `disks/Startup_7.5.3.hfv`, a bare System 7.5.3 volume that the app wraps with Apple's SCSI driver when the machine is built.
+Not emulated yet: the floppy drive (SWIM3), Ethernet, NuBus cards and the HPV video card. The 6100's one processor-direct slot takes no card. A floppy in a profile is ignored with a warning. Their default configurations have no disk. A bare System 7.5.3 volume (`.hfv`) can be mounted: the app wraps it with Apple's SCSI driver when the machine is built.
 
 The Mac OS identifies each of the three as itself (Gestalt machine type 75 on the 6100/60, 112 on the 7100/66, 65 on the 8100/80). Earlier versions of Anubus reported a wrong machine type on the 7100 and 8100.
 

@@ -7,6 +7,7 @@ use mac_classic::Guest68k;
 use mac_classic::Mac68k;
 use mac_core::image::framebuffer_png;
 use mac_core::Machine;
+use mac_cpu_68k::Bus;
 use std::path::PathBuf;
 
 fn repo(p: &str) -> PathBuf {
@@ -292,6 +293,7 @@ fn system_701_boots_from_a_scsi_hard_disk_on_classic() {
     let mut m = Mac68k::new_classic(rom, 0x40_0000);
     m.attach_scsi_disk(0, mac_core::hda::build_hda(&driver, &hfs));
     let frame = run_to_finder(&mut m, 5000).expect("System 7.0.1 Finder from SCSI");
+    assert_eq!(m.bus.read8(0xCB3), 0x0B, "BoxFlag: the Classic, not the SE");
     for _ in 0..300 {
         m.step_frame();
     }
@@ -902,13 +904,68 @@ commands {:02X?}
                 return Err(format!("ROM polling flood (seed {seed})"));
             }
         } else if before == mid && mid == after {
-            return Err(format!(
-                "pointer frozen at {before:?} (seed {seed}, nudged {})",
-                m.adb_unwedged
-            ));
+            return Err(format!("pointer frozen at {before:?} (seed {seed})"));
         }
     }
     Ok(())
+}
+
+/// Moving the mouse while the Mac starts does not freeze it. System 6 and 7
+/// flush the ADB devices as they start; a service request shown as the flush
+/// completed made them send it for ever, and the pointer stayed where it was
+/// until another restart (an SE with System 6.0.8, after a reset).
+#[test]
+fn the_mouse_moved_during_startup_still_works_in_the_finder() {
+    use mac_classic::Model;
+    let starts = [
+        (Model::Se, "roms/MacSE_B2E362A8.rom", false),
+        (Model::Se, "roms/MacSE_B2E362A8.rom", true),
+        (Model::Classic, "roms/MacClassic_A49F9914.rom", false),
+        (Model::Classic, "roms/MacClassic_A49F9914.rom", true),
+    ];
+    std::thread::scope(|s| {
+        for (model, rom, from_floppy) in starts {
+            s.spawn(move || {
+                let m = if from_floppy {
+                    let (Ok(rom), Ok(disk)) = (
+                        mac_core::fixtures::read(repo(rom)),
+                        mac_core::fixtures::read(repo("disks/System_6.0.3.dsk")),
+                    ) else {
+                        return;
+                    };
+                    let mut m = Mac68k::new(model, rom, 0x40_0000);
+                    m.insert_floppy(0, disk);
+                    Some(m)
+                } else {
+                    hda_machine(model, rom)
+                };
+                let Some(mut m) = m else { return };
+                let mut frames = 0;
+                while !m.finder_running() || frames < 300 {
+                    let d = if frames % 2 == 0 { 3 } else { -3 };
+                    m.mouse_move(d, d);
+                    m.step_frame();
+                    frames += 1;
+                    assert!(frames < 12000, "{model:?}: Finder never started");
+                }
+                // The Finder is still opening its windows.
+                for _ in 0..300 {
+                    m.step_frame();
+                }
+                let before = raw_mouse(&mut m);
+                m.mouse_move(20, 30);
+                for _ in 0..60 {
+                    m.step_frame();
+                }
+                assert_ne!(
+                    before,
+                    raw_mouse(&mut m),
+                    "{model:?}, floppy {from_floppy}: the pointer is frozen ({})",
+                    m.bus.adb.debug_state()
+                );
+            });
+        }
+    });
 }
 
 #[test]
@@ -1390,7 +1447,8 @@ fn a_disk_can_be_put_back_after_ejecting_it() {
         for _ in 0..400 {
             m.step_frame();
         }
-        assert_eq!(drive_flags(&mut m, 4)[1], 1, "round {round}: disk in place");
+        // 2: in place and read, as the ROM's own driver marks it.
+        assert_eq!(drive_flags(&mut m, 4)[1], 2, "round {round}: disk in place");
         assert!(
             mounted_volumes(&mut m).iter().any(|v| v.0 == "Disk Tools"),
             "round {round}: Disk Tools mounted"
@@ -1712,5 +1770,32 @@ fn se_fdhd_starts_in_1_2_and_2_5_mb() {
         }
         use mac_cpu_68k::Bus;
         assert_eq!(m.bus.read32(0x108) as usize, ram, "MemTop");
+    }
+}
+
+/// The Classic's ROM reads VIA PA3, which its board holds low, and names the
+/// machine in `BoxFlag`; the SE's ROM leaves the byte as the memory test
+/// filled it, which the System reads as an SE.
+#[test]
+fn the_classic_names_itself_and_the_se_does_not() {
+    for (model, rom, flag) in [
+        (
+            mac_classic::Model::Classic,
+            "roms/MacClassic_A49F9914.rom",
+            0x0B,
+        ),
+        (mac_classic::Model::Se, "roms/MacSE_B2E362A8.rom", 0xFF),
+    ] {
+        let Ok(rom) = mac_core::fixtures::read(repo(rom)) else {
+            continue;
+        };
+        let mut m = Mac68k::new(model, rom, 0x40_0000);
+        for _ in 0..600 {
+            m.step_frame();
+        }
+        assert_eq!(m.bus.read8(0xCB3), flag, "BoxFlag on the {model:?}");
+        // PA3 low does not move the sound to a second buffer: only the
+        // 128K, 512K and Plus have one.
+        assert_eq!(m.bus.sound_offset(), 0x40_0000 - 0x300, "{model:?}: sound");
     }
 }

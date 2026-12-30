@@ -171,6 +171,8 @@ struct App {
     speed: u32,
     fast_boot: bool,
     chime_frames: u64,
+    /// Whether the floppy drives are at work (`Profile::fast_floppy`).
+    rush: pacing::FloppyRush,
     window: Option<Arc<Window>>,
     surface: Option<softbuffer::Surface<Arc<Window>, Arc<Window>>>,
     /// The wgpu presenter (None: the softbuffer path draws).
@@ -484,13 +486,36 @@ impl App {
         d.show()
     }
 
+    /// An open dialog that starts in the folder a file of this `kind`
+    /// ("floppy", "hard-disk", "cd", "image") was last chosen from, else as
+    /// [`App::pick_file`].
+    fn pick_media(
+        &self,
+        kind: &str,
+        title: &str,
+        exts: &[&str],
+        current: Option<&str>,
+    ) -> Option<PathBuf> {
+        let dir = config::dialog_dir(kind).unwrap_or_else(|| Self::start_dir(current));
+        let path = self.pick_file_in(title, exts, &dir)?;
+        config::remember_dialog_dir(kind, &path);
+        Some(path)
+    }
+
+    /// An open dialog that starts in the folder of `current`, else in
+    /// `disks/`.
     fn pick_file(&self, title: &str, exts: &[&str], current: Option<&str>) -> Option<PathBuf> {
+        self.pick_file_in(title, exts, &Self::start_dir(current))
+    }
+
+    fn start_dir(current: Option<&str>) -> PathBuf {
+        menu::dialog_dir(current, &config::repo_root().join("disks"))
+    }
+
+    fn pick_file_in(&self, title: &str, exts: &[&str], dir: &Path) -> Option<PathBuf> {
         let mut d = rfd::FileDialog::new()
             .set_title(title)
-            .set_directory(menu::dialog_dir(
-                current,
-                &config::repo_root().join("disks"),
-            ));
+            .set_directory(menu::native_dir(dir));
         if !exts.is_empty() {
             d = d.add_filter("Supported files", exts);
         }
@@ -505,7 +530,7 @@ impl App {
     fn save_file(&self, title: &str, name: &str, dir: &Path, ext: &str) -> Option<PathBuf> {
         let mut d = rfd::FileDialog::new()
             .set_title(title)
-            .set_directory(dir)
+            .set_directory(menu::native_dir(dir))
             .set_file_name(name);
         if let Some(w) = self.dialog_parent() {
             d = d.set_parent(w);
@@ -689,6 +714,7 @@ impl App {
         self.setup_io();
         self.speed = new.speed;
         self.fast_boot = new.fast_boot;
+        self.rush = pacing::FloppyRush::default();
         self.fast_keys.clear();
         self.chime_frames = if new.skip_chime { 0 } else { CHIME_FRAMES };
         self.scale = Scale::from_name(&new.scale);
@@ -806,14 +832,14 @@ impl App {
     fn mount_host_folder(&mut self, id: u8) {
         let mut d = rfd::FileDialog::new()
             .set_title(format!("Mount a Host Folder at ID {id}"))
-            .set_directory(config::repo_root());
+            .set_directory(menu::native_dir(&config::repo_root()));
         if let Some(w) = self.dialog_parent() {
             d = d.set_parent(w);
         }
         let Some(folder) = d.pick_folder() else {
             return;
         };
-        self.mount_host_folder_path(id, &folder);
+        self.mount_host_folder_path(id, &folder, true);
     }
 
     /// The Advanced page's Browse: choose the timing log's file for the
@@ -821,7 +847,7 @@ impl App {
     fn pick_timing_log(&mut self) {
         let mut d = rfd::FileDialog::new()
             .set_title("Timing Log File")
-            .set_directory(config::repo_root())
+            .set_directory(menu::native_dir(&config::repo_root()))
             .set_file_name(config::DEFAULT_TIMING_LOG)
             .add_filter("Log", &["log", "txt"]);
         if let Some(w) = self.dialog_parent() {
@@ -899,7 +925,7 @@ impl App {
     /// ID it has, or takes the one the model gives it (the second hard disk
     /// slot on the Power Macs).
     fn share_folder(&mut self) {
-        let p = self.loaded.as_ref().unwrap_or(&self.profile);
+        let p = self.shown_mac();
         let current = p.shared_folder().map(|(id, f)| (id, f.clone()));
         let Some(id) = current
             .as_ref()
@@ -918,19 +944,19 @@ impl App {
             .unwrap_or_else(config::repo_root);
         let mut d = rfd::FileDialog::new()
             .set_title("Share a Host Folder with the Mac")
-            .set_directory(start);
+            .set_directory(menu::native_dir(&start));
         if let Some(w) = self.dialog_parent() {
             d = d.set_parent(w);
         }
         if let Some(folder) = d.pick_folder() {
-            self.mount_host_folder_path(id, &folder);
+            self.mount_host_folder_path(id, &folder, true);
         }
     }
 
     fn unshare_folder(&mut self) {
-        let p = self.loaded.as_ref().unwrap_or(&self.profile);
+        let p = self.shown_mac();
         if let Some(id) = p.shared_folder().map(|s| s.0) {
-            self.change(|p| p.set_scsi_disk(id, None));
+            self.change_shown(|p| p.set_scsi_disk(id, None));
         }
     }
 
@@ -967,8 +993,16 @@ impl App {
         );
     }
 
-    fn mount_host_folder_path(&mut self, id: u8, folder: &Path) {
-        if (self.profile.is_g3() || self.profile.is_g4()) && id > 1 {
+    /// `shown`: chosen in the F12 window, so for the Mac shown there
+    /// ([`App::change_shown`]); a folder dropped on the picture is for this
+    /// one.
+    fn mount_host_folder_path(&mut self, id: u8, folder: &Path, shown: bool) {
+        let p = if shown {
+            self.shown_mac()
+        } else {
+            &self.profile
+        };
+        if (p.is_g3() || p.is_g4()) && id > 1 {
             self.notice(
                 MessageLevel::Error,
                 "This Power Mac takes hard disks at IDs 0 and 1 only.",
@@ -990,10 +1024,15 @@ impl App {
             .join(format!("{name}_ID{id}.hda"));
         let image = config::store_path(&image);
         let folder = config::store_path(folder);
-        self.change(|p| {
+        let edit = |p: &mut Profile| {
             p.set_scsi_disk(id, Some(image));
             p.host_folders.insert(id.to_string(), folder);
-        });
+        };
+        if shown {
+            self.change_shown(edit);
+        } else {
+            self.change(edit);
+        }
     }
 
     /// A file or folder dropped on the window: a folder becomes a host
@@ -1019,7 +1058,7 @@ impl App {
     fn place_dropped(&mut self, path: &Path) {
         let len = std::fs::metadata(path).map_or(0, |m| m.len());
         match drop_target(&self.profile, path, path.is_dir(), len) {
-            DropTarget::Folder(id) => self.mount_host_folder_path(id, path),
+            DropTarget::Folder(id) => self.mount_host_folder_path(id, path, false),
             DropTarget::Cd(id) => {
                 let stored = config::store_path(path);
                 if !self.g3_change_cd(id, Some(stored.clone()))
@@ -1028,6 +1067,7 @@ impl App {
                     self.change(|p| p.set_scsi_cd(id, Some(stored)));
                 }
             }
+            DropTarget::Floppy if self.choosing => self.insert_shown(0, path),
             DropTarget::Floppy => self.insert_floppy_path(0, path),
             DropTarget::Disk(id) => {
                 let stored = config::store_path(path);
@@ -1055,6 +1095,15 @@ impl App {
         }
     }
 
+    /// Whether the Mac runs flat out because its floppy is being read or
+    /// written (`fast_floppy`, at 1x).
+    fn floppy_rush(&self) -> bool {
+        self.speed == 1
+            && self.profile.fast_floppy
+            && self.profile.has_fast_floppy()
+            && self.rush.busy(self.mac.frames())
+    }
+
     /// Run `n` frames, timing them for the load figure, and stop emulation
     /// when the processor faults or the Mac restarts itself in a loop.
     fn run_frames(&mut self, n: u32) {
@@ -1066,6 +1115,7 @@ impl App {
             self.fast_keys
                 .tick(&mut |code, down| mac.key_event(code, down));
             self.mac.step_frame();
+            self.rush.update(self.mac.fd_io(), self.mac.frames());
             self.poll_scrap();
             self.pump_io();
         }
@@ -1183,6 +1233,7 @@ impl App {
             speed: profile.speed,
             fast_boot: profile.fast_boot,
             chime_frames: if profile.skip_chime { 0 } else { CHIME_FRAMES },
+            rush: pacing::FloppyRush::default(),
             profile,
             profile_path,
             shown_path: None,

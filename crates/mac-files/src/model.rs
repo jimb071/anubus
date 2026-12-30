@@ -8,7 +8,7 @@
 //! written, so opening a 2 GB disk reads its catalog, not its contents.
 //! Edits change the model only; [`VolumeModel::write`] lays the whole volume
 //! out again through [`mac_core::hfs_build`], streaming the forks from the
-//! original image. Only HFS volumes can be written: HFS Plus and MFS are
+//! original image. Only HFS volumes and 400K MFS floppies can be written: HFS Plus is
 //! read-only.
 
 use std::collections::BTreeMap;
@@ -18,6 +18,7 @@ use std::time::SystemTime;
 
 use mac_core::hfs_build::{self, compare_names, BuildError, Built, DirSpec, FileSpec, VolumeSpec};
 use mac_core::hfs_read::{Disk, Format, Volume, VolumeInfo};
+use mac_core::mfs_build;
 
 /// What a file looked like (length, modification time), to notice
 /// another program's changes.
@@ -189,8 +190,10 @@ impl Node {
 /// What can go wrong editing or writing a volume.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// The volume can't be changed (HFS Plus, MFS, a CD image).
+    /// The volume can't be changed (HFS Plus, a CD image).
     ReadOnly(String),
+    /// An MFS disk has no folders.
+    NoFolders,
     BadName(String),
     /// An item of that name is already in the folder.
     Exists(String),
@@ -213,6 +216,10 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::ReadOnly(why) => write!(f, "the volume is read-only: {why}"),
+            Error::NoFolders => write!(
+                f,
+                "a 400K MFS disk (for the Macintosh 128K and 512K) has no folders: copy the files themselves"
+            ),
             Error::BadName(n) => write!(
                 f,
                 "\"{n}\" can't be a Mac name (1 to 31 Mac Roman characters, no colon)"
@@ -323,6 +330,13 @@ impl VolumeModel {
         })
     }
 
+    /// An empty 400K MFS volume named `name`, to be written.
+    pub fn blank_mfs(name: &str) -> Result<VolumeModel, Error> {
+        let mut m = Self::blank(name, mfs_build::SIZE)?;
+        m.format = Format::Mfs;
+        Ok(m)
+    }
+
     /// An empty HFS volume named `name`, `size` bytes, to be written.
     pub fn blank(name: &str, size: u64) -> Result<VolumeModel, Error> {
         let raw = mac_name(name, 27)?;
@@ -350,12 +364,16 @@ impl VolumeModel {
         })
     }
 
-    /// Can the volume be changed? Only HFS volumes can be written.
+    /// Can the volume be changed? Only HFS volumes and 400K MFS floppies
+    /// can be written.
     pub fn writable(&self) -> Result<(), Error> {
         match self.format {
             Format::Hfs => Ok(()),
             Format::HfsPlus => Err(Error::ReadOnly("HFS Plus volumes are read-only".into())),
-            Format::Mfs => Err(Error::ReadOnly("MFS volumes are read-only".into())),
+            Format::Mfs if self.info.len == mfs_build::SIZE => Ok(()),
+            Format::Mfs => Err(Error::ReadOnly(
+                "MFS volumes other than 400K floppies are read-only".into(),
+            )),
             Format::Iso9660 => Err(Error::ReadOnly("ISO 9660 volumes are read-only".into())),
         }
     }
@@ -453,6 +471,23 @@ impl VolumeModel {
         }
     }
 
+    /// MFS keeps every file in one list.
+    fn takes_folders(&self) -> Result<(), Error> {
+        if self.format == Format::Mfs {
+            Err(Error::NoFolders)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// A file new to an MFS disk is in the disk's own window: `fdFldr` is
+    /// the number of a folder the old Finder shows it in, on that disk.
+    fn place(&self, n: &mut Node) {
+        if self.format == Format::Mfs {
+            n.finder_info[14..16].fill(0);
+        }
+    }
+
     fn check_free_name(&self, dir: u32, name: &[u8], except: u32) -> Result<(), Error> {
         let taken = self.nodes.values().any(|n| {
             n.parent == dir
@@ -476,6 +511,7 @@ impl VolumeModel {
     /// A new, empty folder in `parent`; returns its ID.
     pub fn make_folder(&mut self, parent: u32, name: &str, now: u32) -> Result<u32, Error> {
         self.writable()?;
+        self.takes_folders()?;
         self.folder(parent)?;
         let raw = mac_name(name, 31)?;
         self.check_free_name(parent, &raw, 0)?;
@@ -654,6 +690,7 @@ impl VolumeModel {
         let root = self.nodes.get(&2).map(dir_spec).unwrap_or_default();
         let files: Vec<&Node> = self.nodes.values().filter(|n| !n.dir).collect();
         let spec = VolumeSpec {
+            keep_dates: true,
             name: self.info.raw_name.clone(),
             created: self.info.created,
             modified: if self.dirty || self.info.modified == 0 {
@@ -708,7 +745,12 @@ impl VolumeModel {
         self.writable()?;
         let now = (now_unix + 2_082_844_800) as u32;
         let (spec, files) = self.spec(now);
-        let built = hfs_build::build(&spec, size, now_unix, sink, &mut |i, rsrc, out| {
+        let build = if self.format == Format::Mfs {
+            mfs_build::build
+        } else {
+            hfs_build::build
+        };
+        let built = build(&spec, size, now_unix, sink, &mut |i, rsrc, out| {
             let n = files[i];
             if rsrc {
                 n.rsrc.stream(source, out)
@@ -874,6 +916,7 @@ impl VolumeModel {
         n.name = name;
         // No file thread for the new ID (the writer adds one if asked).
         n.cat_flags &= !0x02;
+        self.place(&mut n);
         self.nodes.insert(id, n);
         id
     }
@@ -897,6 +940,9 @@ impl VolumeModel {
                 return Err(Error::Root);
             }
             let top = src.node(id).ok_or(Error::NotFound(id))?.clone();
+            if top.dir {
+                self.takes_folders()?;
+            }
             let name = self.free_name(to, &top.name);
             let mut stack = vec![(top, to, name)];
             let mut first = None;
@@ -979,23 +1025,22 @@ impl VolumeModel {
         self.folder(dir)?;
         let name = self.free_name(dir, &f.name);
         let id = self.take_id();
-        self.nodes.insert(
-            id,
-            Node {
-                cnid: id,
-                parent: dir,
-                name,
-                dir: false,
-                cat_flags: u16::from(f.locked),
-                finder_info: f.finder_info,
-                ext_info: f.ext_info,
-                created: if f.created == 0 { now } else { f.created },
-                modified: if f.modified == 0 { now } else { f.modified },
-                backup: f.backup,
-                data: Fork::Bytes(Arc::new(f.data)),
-                rsrc: Fork::Bytes(Arc::new(f.rsrc)),
-            },
-        );
+        let mut node = Node {
+            cnid: id,
+            parent: dir,
+            name,
+            dir: false,
+            cat_flags: u16::from(f.locked),
+            finder_info: f.finder_info,
+            ext_info: f.ext_info,
+            created: if f.created == 0 { now } else { f.created },
+            modified: if f.modified == 0 { now } else { f.modified },
+            backup: f.backup,
+            data: Fork::Bytes(Arc::new(f.data)),
+            rsrc: Fork::Bytes(Arc::new(f.rsrc)),
+        };
+        self.place(&mut node);
+        self.nodes.insert(id, node);
         self.touch(dir, now);
         Ok(id)
     }
@@ -1003,6 +1048,7 @@ impl VolumeModel {
     /// A new folder in `dir` whose name is fitted and numbered if taken.
     pub fn add_folder(&mut self, dir: u32, raw: &[u8], now: u32) -> Result<u32, Error> {
         self.writable()?;
+        self.takes_folders()?;
         self.folder(dir)?;
         let name = self.free_name(dir, raw);
         let id = self.take_id();

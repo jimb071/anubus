@@ -4,20 +4,38 @@
 use super::{act, cmd, ellipsize, group, image_label, note_rect};
 use crate::config::Profile;
 
+/// The floppy sizes the machine's drives take, for its Create menu.
+fn floppy_sizes(d: &Profile) -> &'static [(usize, &'static str)] {
+    match d.model.as_str() {
+        "mac128k" | "mac512k" => &[(400, "400K")],
+        "macplus" | "se" => &[(800, "800K")],
+        _ if d.is_g3_beige() => &[(1440, "1.44 MB")],
+        _ => &[(800, "800K"), (1440, "1.44 MB")],
+    }
+}
+
 /// A floppy drive's Create menu: blank and unformatted images.
-fn floppy_create(ui: &mut egui::Ui, out: &mut Vec<String>, n: usize) {
+fn floppy_create(ui: &mut egui::Ui, d: &Profile, out: &mut Vec<String>, n: usize) {
+    let sizes = floppy_sizes(d);
     let r = ui.menu_button("Create", |ui| {
-        act(ui, out, &format!("fd.{n}.blank.800"), "Blank 800K...");
-        act(ui, out, &format!("fd.{n}.blank.1440"), "Blank 1.44 MB...");
+        for (kb, size) in sizes {
+            act(
+                ui,
+                out,
+                &format!("fd.{n}.blank.{kb}"),
+                &format!("Blank {size}..."),
+            );
+        }
         ui.separator();
         ui.label("Unformatted (the Mac offers to initialize it):");
-        act(ui, out, &format!("fd.{n}.raw.800"), "Unformatted 800K...");
-        act(
-            ui,
-            out,
-            &format!("fd.{n}.raw.1440"),
-            "Unformatted 1.44 MB...",
-        );
+        for (kb, size) in sizes {
+            act(
+                ui,
+                out,
+                &format!("fd.{n}.raw.{kb}"),
+                &format!("Unformatted {size}..."),
+            );
+        }
     });
     note_rect(ui, &format!("fd.{n}.create"), r.response.rect);
 }
@@ -82,7 +100,7 @@ pub(super) fn media_page(ui: &mut egui::Ui, d: &mut Profile, out: &mut Vec<Strin
                         image_label(ui, image.as_deref(), 34);
                         ui.horizontal(|ui| {
                             cmd(ui, out, &format!("fd.{n}.insert"), "Insert...");
-                            floppy_create(ui, out, n);
+                            floppy_create(ui, d, out, n);
                             cmd(ui, out, &format!("fd.{n}.eject"), "Eject");
                         });
                         ui.end_row();

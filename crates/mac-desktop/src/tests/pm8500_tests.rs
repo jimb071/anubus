@@ -82,7 +82,6 @@ fn the_8500_default_profile_boots_7_5_3_to_the_finder_and_quick_saves() {
         .find(|(f, _)| *f == "pm8500.toml")
         .expect("seeded")
         .1;
-    assert_eq!(p.scsi_hd.as_deref(), Some("disks/Startup_7.5.3.hfv"));
     let hfv = config::resolve("disks/Macintosh/System Software/Startup Volumes/Startup 7.5.3.hfv");
     let driver = config::resolve("disks/apple_scsi_driver.bin");
     if !mac_core::fixtures::exists(p.rom_path())
@@ -177,6 +176,9 @@ fn the_8500_starts_again_with_the_nvram_its_last_session_kept() {
     let nvram = config::pm8500_nvram_path();
     std::fs::create_dir_all(config::pram_dir()).unwrap();
     let _ = std::fs::remove_file(&nvram);
+    // The PRAM is a window of the NVRAM with a file of its own, which any
+    // 8500 test that ran before may have left.
+    let _ = std::fs::remove_file(config::pram_path("pm8500"));
     for session in 1..=2 {
         let mut p = base.clone();
         p.rom = Some(

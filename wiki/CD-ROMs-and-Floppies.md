@@ -2,7 +2,7 @@
 
 Removable media in Anubus are image files you insert and eject while the Mac runs, much as you would handle real disks. This page covers the floppy drives of each machine, inserting, creating and ejecting floppies, the CD-ROM drive (SCSI on most Macs, ATAPI on the G3 and G4), changing discs while the Mac runs, mixed-mode CDs with audio tracks, and starting a Mac from a CD. Hard disks are on [Disk Images and Drives](Disk-Images-and-Drives).
 
-Everything here is on **F12 > Removable Media**. Its **Insert...** and **Eject** buttons act on the running Mac at once: there is no Apply and nothing is asked. A disk the Mac ejects by itself (dragged to the Trash, Put Away, Special > Eject) leaves its drive on this page too.
+Everything here is on **F12 > Removable Media**. Its **Insert...** and **Eject** buttons act on the running Mac at once: there is no Apply and nothing is asked. If you have chosen another model on this window and not started it yet, the disks are for that Mac: they wait in the configuration and go in when it starts (**Start** or **Cold Reboot**). A floppy without a System on it goes in once the Finder is running, when the Mac has a hard disk to start from; without one, the Mac ejects it at start-up, as a real Mac does. Anubus says so when the Mac ejects a disk itself. A disk the Mac ejects by itself (dragged to the Trash, Put Away, Special > Eject) leaves its drive on this page too.
 
 ## Floppy drives
 
@@ -12,7 +12,7 @@ Everything here is on **F12 > Removable Media**. Its **Insert...** and **Eject**
 |---|---|---|
 | Macintosh 128K, 512K | Two drives (IWM) | 400K |
 | Macintosh Plus | Two 800K drives | 800K |
-| Macintosh SE | Two 800K drives | 800K; a 1.44 MB disk is refused ("an SE reads 800K only") |
+| Macintosh SE | Two 800K drives | 800K; a 1.44 MB disk is refused, with a message |
 | Macintosh SE FDHD | Two SuperDrives (a real SWIM model) | 400K, 800K, 720K, 1.44 MB |
 | Macintosh Classic | SuperDrive and a second drive | 800K, 1.44 MB |
 | SE/30, IIx, IIcx, IIci, IIsi, Classic II | Two drives (SuperDrives) | 400K, 800K, 1.44 MB |
@@ -42,8 +42,8 @@ On **F12 > Removable Media > Floppy Drives**, each of **Floppy 1** and **Floppy 
 
 | Button | What it does |
 |---|---|
-| **Insert...** | Choose an image. A disk already in the drive is ejected first (the Mac unmounts it at its next chance; if it cannot, the disk is forced out after a moment), then the new disk goes in. |
-| **Create** | Make a new floppy image and insert it: **Blank 800K...**, **Blank 1.44 MB...** (an empty HFS volume named "Untitled"), **Unformatted 800K...**, **Unformatted 1.44 MB...** (all zeros: the Mac offers to initialise it). The default names are `disks/Blank_<size>K.dsk` and `disks/Unformatted_<size>K.dsk`. |
+| **Insert...** | Choose an image. A disk already in the drive is ejected first (the Mac unmounts it at its next chance; if it cannot, the disk is forced out after a moment), then the new disk goes in. The dialog opens in the folder you last chose a floppy from, in later sessions too. |
+| **Create** | Make a new floppy image and insert it: **Blank ...** (an empty volume named "Untitled") or **Unformatted ...** (all zeros: the Mac offers to initialise it), in the sizes this Mac's drives take: 400K (MFS) on the 128K and 512K, 800K on the Plus and SE, 1.44 MB on the Beige G3, 800K and 1.44 MB on the others. The default names are `disks/Blank_<size>K.dsk` and `disks/Unformatted_<size>K.dsk`. |
 | **Eject** | Eject the disk, writing a raw image back first. |
 
 Other ways:
@@ -54,6 +54,7 @@ Other ways:
 
 Things to know:
 
+- **An HFS disk in a Macintosh 128K or 512K**: these read the older MFS format only. Anubus warns you when you insert one. The Mac then says "This is not a Macintosh disk"; choose **Eject**, since **Initialize** erases the disk and its file. Make disks for these Macs with **New Image...** in the [Disk Manager](Disk-Manager), as 400K, MFS.
 - **Restart from the Special menu** ejects the floppy on the compact Macs, and the ROM then shows the question-mark disk until a start-up disk goes back in. Insert it again.
 - **Installers that ask for the same disk twice** (the System 7.5.5 Update asks for disk 1, 2, 3, then 1 again): put back the copy the Mac already wrote to, which is the file in the drive's row. A fresh copy of the original file is ejected again.
 

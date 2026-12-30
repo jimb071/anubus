@@ -40,6 +40,9 @@ pub struct FloppyBay<'a> {
     pub swim: Option<&'a mut Swim>,
 }
 
+/// `offLinErr`: no disk in the drive.
+const OFF_LINE_ERR: u32 = -65i32 as u32;
+
 /// A 68k Mac seen from outside: guest memory, the SCSI bus and the floppy
 /// drives. The provided methods are the shared media handling.
 pub trait Guest68k {
@@ -107,14 +110,14 @@ pub trait Guest68k {
         }
     }
 
-    /// The request at the driver's entry is for a floppy drive with a disk
-    /// in it. Such requests are served here; the others fall through to the
-    /// real driver code, which reports the drive offline.
+    /// The request at the driver's Prime entry is for a floppy drive. Such
+    /// requests are served here, an empty drive's too (offline); the others
+    /// fall through to the real driver code.
     fn sony_serves_drive(&mut self) -> bool {
         let block = self.sony_block();
         let drive = self.g16(block.wrapping_add(22));
         let (int, ext) = self.floppy_drives();
-        (drive == int || drive == ext) && self.floppy_of(drive == ext).is_some()
+        drive == int || drive == ext
     }
 
     /// Control calls: verify (5) and format (6, which blanks the image so
@@ -151,6 +154,14 @@ pub trait Guest68k {
         let block = self.sony_block();
         let trap = self.g16(block.wrapping_add(6));
         let drive = self.g16(block.wrapping_add(22));
+        let external = drive == self.floppy_drives().1;
+        if self.floppy_of(external).is_none() {
+            // Answered here and at once. The Classic's own driver keeps
+            // trying an empty drive: a disk put in at the flashing "?"
+            // arrived in the middle of a read of the boot blocks, the read
+            // failed on the IWM, and the ROM ejected the disk.
+            return self.sony_finish(OFF_LINE_ERR);
+        }
         let buf_raw = self.g32(block.wrapping_add(32));
         let count = self.g32(block.wrapping_add(36));
         let pos_raw = self.g32(block.wrapping_add(46));
@@ -158,7 +169,6 @@ pub trait Guest68k {
         let buf = self.sony_buffer(buf_raw);
         let write = trap & 0xFF == 0x03;
         let n = count & !0x1FF;
-        let external = drive == self.floppy_drives().1;
         let img_len = self.floppy_of(external).map_or(0, |f| f.len() as u64);
         // ioPosMode (+44): 2 = relative to the end of the disk (HFS writes
         // its alternate MDB that way), otherwise from the start.
@@ -184,6 +194,9 @@ pub trait Guest68k {
         }
         self.p32(block.wrapping_add(40), n);
         self.p32(block.wrapping_add(46), pos + n);
+        if img_len > 0 {
+            self.set_disk_accessed(drive);
+        }
         self.sony_moved(external, write, n / 512);
         self.sony_finish(0);
     }
@@ -229,6 +242,18 @@ pub trait Guest68k {
         if let Some(e) = self.drive_queue_element(drive) {
             if self.g8(e.wrapping_sub(3)) != 8 {
                 self.p8(e.wrapping_sub(3), 0); // 8 = fixed disk: leave it
+            }
+        }
+    }
+
+    /// The "disk in place" byte of a floppy drive set to 2 (accessed), as the
+    /// real driver does at the first read or write of a disk. Left at 0 for
+    /// the start-up disk, the driver's drive poll announces that disk once
+    /// more; Systems 3.1 and 4.0 on the 64K ROM answer by ejecting it.
+    fn set_disk_accessed(&mut self, drive: u16) {
+        if let Some(e) = self.drive_queue_element(drive) {
+            if self.g8(e.wrapping_sub(3)) < 2 {
+                self.p8(e.wrapping_sub(3), 2);
             }
         }
     }
@@ -544,14 +569,20 @@ mod tests {
             *b = (i / 512) as u8 + 1;
         }
         g.floppy[1] = Some(disk);
-        // No disk in the internal drive: the real driver gets the request.
+        // No disk in the internal drive: offline, at once.
         g.request(0xA002, 1, 0, 0x4000, 512, 0);
+        assert!(g.sony_serves_drive());
+        g.serve_sony_prime();
+        assert_eq!(g.finished, Some(OFF_LINE_ERR));
+        // Another driver's drive is not served here.
+        g.request(0xA002, 8, 0, 0x4000, 512, 0);
         assert!(!g.sony_serves_drive());
         // Read sector 2 of the external drive (whole sectors only).
         g.request(0xA002, 2, 0, 0x4000, 512 + 100, 2 * 512);
         assert!(g.sony_serves_drive());
         g.serve_sony_prime();
         assert_eq!(g.finished, Some(0));
+        assert_eq!(g.g8(0x1100 - 3), 2, "the disk is marked as accessed");
         assert_eq!((g.g8(0x4000), g.g8(0x41FF), g.g8(0x4200)), (3, 3, 0));
         assert_eq!(g.g32(0x3000 + 40), 512, "ioActCount");
         assert_eq!(g.g32(0x3000 + 46), 3 * 512, "ioPosOffset moved on");
@@ -585,7 +616,6 @@ mod tests {
         g.serve_sony_control();
         assert_eq!(g.finished, Some(0));
         assert!(g.floppy[1].is_none() && g.ejected[1].is_some());
-        assert!(!g.sony_serves_drive());
     }
 
     #[test]

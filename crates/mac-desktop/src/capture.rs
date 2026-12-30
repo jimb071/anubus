@@ -920,7 +920,7 @@ impl App {
         );
         let mut d = rfd::FileDialog::new()
             .set_title(title)
-            .set_directory(dir)
+            .set_directory(crate::menu::native_dir(&dir))
             .set_file_name(name)
             .add_filter(kind, &[ext]);
         if let Some(w) = self.dialog_parent() {

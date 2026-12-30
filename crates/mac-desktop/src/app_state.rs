@@ -205,7 +205,16 @@ impl App {
             self.dirty = true;
         }
         if cold {
-            self.show_toast("Some changes wait for a cold reboot (F12: Cold Reboot)".into());
+            let loaded = self.loaded.as_ref().unwrap_or(&self.profile);
+            let text = if loaded.model == self.profile.model {
+                "Some changes wait for a cold reboot (F12: Cold Reboot)".into()
+            } else {
+                format!(
+                    "A cold reboot is required to load the {} (F12: Cold Reboot)",
+                    crate::panel::model_name(loaded)
+                )
+            };
+            self.show_toast(text);
         }
         self.update_title();
     }

@@ -931,10 +931,10 @@ fn the_iici_mounts_a_blank_disk_the_disk_manager_made() {
 }
 
 /// After a burst of random mouse motion, clicks and key presses the IIci's
-/// pointer still follows the mouse and the keyboard still types. Without
-/// `MacIIci::unwedge_adb` the ROM's ADB manager ended up polling the empty
-/// address 4 forever (every seed here froze), as it did in Cap'n Magneto's
-/// Save dialog.
+/// pointer still follows the mouse and the keyboard still types. While the
+/// ADB model showed a service request as the command completed, the ROM's
+/// ADB manager ended up polling the empty address 4 forever (every seed here
+/// froze), as it did in Cap'n Magneto's Save dialog.
 #[test]
 fn mouse_and_keyboard_survive_an_input_storm() {
     if cfg!(debug_assertions) {
@@ -1011,10 +1011,9 @@ fn mouse_and_keyboard_survive_an_input_storm() {
         let a_down = |map: &[u8]| map[0] & 1 != 0; // key code 0 ('A')
         assert!(
             keymap(&m).iter().all(|&b| b == 0),
-            "seed {seed}: keys left down after the storm: {:02X?} ({}; steered {})",
+            "seed {seed}: keys left down after the storm: {:02X?} ({})",
             keymap(&m),
-            m.bus.adb.debug_state(),
-            m.adb_unwedged
+            m.bus.adb.debug_state()
         );
         m.key_event(0x00, true);
         run(&mut m, 60);
@@ -1025,7 +1024,6 @@ fn mouse_and_keyboard_survive_an_input_storm() {
         m.key_event(0x00, false);
         run(&mut m, 60);
         assert!(!a_down(&keymap(&m)), "seed {seed}: the key stayed down");
-        eprintln!("seed {seed}: steered the ADB scan {} times", m.adb_unwedged);
     }
 }
 

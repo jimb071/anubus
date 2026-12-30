@@ -168,6 +168,7 @@ reported `missing`:
 | `disks/Macintosh/ROM/PowerPC/G4-FW-Update-4-2-8.smi.sit` | 1.0 |
 | `disks/Macintosh/System Software (extracted)/Installed Base Images/System 7.5.3 - IIci 80MB.hda` | 80.0 |
 | `disks/Macintosh/System Software (extracted)/Installed Base Images/System 7.5.5 - IIci 80MB.hda` | 80.0 |
+| `disks/Macintosh/System Software (extracted)/Older Systems/Dist/System 3.1 _ Finder 5.2.dsk`, `System 4.0 _ Finder 5.4.dsk` | 0.8 |
 | `disks/Macintosh/System Software (extracted)/Performa 580CD/Performa CD.toast` | 300.6 |
 | `disks/Macintosh/System Software (extracted)/System 8.6 Update/Mac OS 8.6 Update.hfv` | 70.0 |
 | `disks/Macintosh/System Software/Apple Mac OS 7.1 (3.5-1.44mb)/Disk Tools.img` | 1.4 |

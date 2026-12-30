@@ -36,6 +36,7 @@ test_data/
 !/pram/README.md
 configs/.last
 configs/.seeded
+configs/.folders
 configs/pram.bin
 configs/pram-*.bin
 configs/nvram-*.bin

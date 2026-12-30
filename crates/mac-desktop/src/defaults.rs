@@ -51,8 +51,6 @@ pub struct MachineDefaults {
     pub pram_file: String,
     /// The canonical ROM file, relative to the repository.
     pub rom: String,
-    /// The start-up disk the profile names, if any.
-    pub disk: Option<String>,
 }
 
 impl MachineDefaults {
@@ -150,7 +148,6 @@ pub fn machine_defaults(model: &str) -> Option<MachineDefaults> {
         storage: storage(info.id),
         pram_file: format!("pram/{}", pram_file_name(info.id)),
         rom: format!("roms/{}", info.rom_file),
-        disk: p.scsi_hd.clone(),
     })
 }
 
@@ -227,32 +224,23 @@ pub fn switch_model(d: &mut Profile, model: &str, matches: &RomMatches) {
 
 /// Reset the profile to `model`'s default configuration, keeping its name,
 /// description and drives (floppies, SCSI and ATA disks, CDs, host folders,
-/// the start-up disk choice). The model's default disk is taken only when
-/// the profile has no drive at all.
+/// the start-up disk choice). The defaults name no disk of their own.
 pub fn reset_to_defaults(d: &mut Profile, model: &str, matches: &RomMatches) {
     let Some(mut p) = default_profile(model, matches) else {
         return;
     };
-    let has_drives = d.floppy1.is_some()
-        || d.floppy2.is_some()
-        || !d.scsi_disks().is_empty()
-        || d.ata_hd.is_some()
-        || !d.scsi_cds().is_empty()
-        || !d.host_folders.is_empty();
     p.name = std::mem::take(&mut d.name);
     p.description = std::mem::take(&mut d.description);
-    if has_drives {
-        p.floppy1 = d.floppy1.take();
-        p.floppy2 = d.floppy2.take();
-        p.scsi_hd = d.scsi_hd.take();
-        p.scsi_hd2 = d.scsi_hd2.take();
-        p.ata_hd = d.ata_hd.take();
-        p.scsi_extra = std::mem::take(&mut d.scsi_extra);
-        p.scsi_cd = std::mem::take(&mut d.scsi_cd);
-        p.host_folders = std::mem::take(&mut d.host_folders);
-        p.boot_device = std::mem::take(&mut d.boot_device);
-        p.startup_scsi_id = d.startup_scsi_id;
-    }
+    p.floppy1 = d.floppy1.take();
+    p.floppy2 = d.floppy2.take();
+    p.scsi_hd = d.scsi_hd.take();
+    p.scsi_hd2 = d.scsi_hd2.take();
+    p.ata_hd = d.ata_hd.take();
+    p.scsi_extra = std::mem::take(&mut d.scsi_extra);
+    p.scsi_cd = std::mem::take(&mut d.scsi_cd);
+    p.host_folders = std::mem::take(&mut d.host_folders);
+    p.boot_device = std::mem::take(&mut d.boot_device);
+    p.startup_scsi_id = d.startup_scsi_id;
     *d = p;
 }
 
@@ -345,183 +333,39 @@ mod tests {
 
     #[test]
     fn every_runnable_machine_has_a_complete_default_configuration() {
-        type Row = (
-            &'static str,
-            usize,
-            (u32, u32, u8),
-            &'static str,
-            Option<&'static str>,
-        );
+        type Row = (&'static str, usize, (u32, u32, u8), &'static str);
         let rows: [Row; 31] = [
-            ("mac128k", 128, (512, 342, 1), "pram-mac128k.bin", None),
-            ("mac512k", 512, (512, 342, 1), "pram-mac512k.bin", None),
-            (
-                "macplus",
-                4096,
-                (512, 342, 1),
-                "pram-macplus.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            ("se", 4096, (512, 342, 1), "pram-se.bin", None),
-            ("sefdhd", 4096, (512, 342, 1), "pram-sefdhd.bin", None),
-            ("classic", 4096, (512, 342, 1), "pram-classic.bin", None),
-            (
-                "se30",
-                8192,
-                (512, 342, 1),
-                "pram-se30.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "iix",
-                8192,
-                (640, 480, 8),
-                "pram-iix.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "iicx",
-                8192,
-                (640, 480, 8),
-                "pram-iicx.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "iici",
-                8192,
-                (640, 480, 8),
-                "pram-iici.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "iisi",
-                8192,
-                (640, 480, 8),
-                "pram-iisi.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "classicii",
-                4096,
-                (512, 342, 1),
-                "pram-classicii.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "lcii",
-                4096,
-                (640, 480, 8),
-                "pram-lcii.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "lciii",
-                4096,
-                (640, 480, 8),
-                "pram-lciii.bin",
-                Some("disks/Quadra_2047MB_ID1.hda"),
-            ),
-            (
-                "quadra700",
-                8192,
-                (640, 480, 8),
-                "pram-quadra700.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "quadra900",
-                16384,
-                (640, 480, 8),
-                "pram-quadra900.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "quadra950",
-                16384,
-                (640, 480, 8),
-                "pram-quadra950.bin",
-                Some("disks/System_7.0.1.hda"),
-            ),
-            (
-                "quadra650",
-                16384,
-                (640, 480, 8),
-                "pram-quadra650.bin",
-                Some("disks/Quadra_2047MB_ID1.hda"),
-            ),
-            (
-                "quadra800",
-                16384,
-                (640, 480, 8),
-                "pram-quadra800.bin",
-                Some("disks/Quadra_2047MB_ID1.hda"),
-            ),
-            (
-                "centris610",
-                8192,
-                (640, 480, 8),
-                "pram-centris610.bin",
-                Some("disks/Quadra_2047MB_ID1.hda"),
-            ),
-            (
-                "quadra610",
-                8192,
-                (640, 480, 8),
-                "pram-quadra610.bin",
-                Some("disks/Quadra_2047MB_ID1.hda"),
-            ),
-            (
-                "centris650",
-                16384,
-                (640, 480, 8),
-                "pram-centris650.bin",
-                Some("disks/Quadra_2047MB_ID1.hda"),
-            ),
-            (
-                "lc580",
-                8192,
-                (640, 480, 8),
-                "pram-lc580.bin",
-                Some("disks/Quadra_2047MB_ID1.hda"),
-            ),
-            (
-                "pm6100",
-                40960,
-                (640, 480, 8),
-                "pram-pm6100.bin",
-                Some("disks/Startup_7.5.3.hfv"),
-            ),
-            (
-                "pm7100",
-                40960,
-                (640, 480, 8),
-                "pram-pm7100.bin",
-                Some("disks/Startup_7.5.3.hfv"),
-            ),
-            (
-                "pm8100",
-                40960,
-                (640, 480, 8),
-                "pram-pm8100.bin",
-                Some("disks/Startup_7.5.3.hfv"),
-            ),
-            (
-                "pm8500",
-                65536,
-                (640, 480, 8),
-                "nvram-pm8500.bin",
-                Some("disks/Startup_7.5.3.hfv"),
-            ),
-            ("g3beige", 65536, (640, 480, 8), "nvram-g3beige.bin", None),
-            ("g3bw", 131_072, (640, 480, 8), "nvram-g3bw.bin", None),
-            ("g4yikes", 131_072, (640, 480, 8), "nvram-g4yikes.bin", None),
-            (
-                "g4sawtooth",
-                131_072,
-                (800, 600, 8),
-                "nvram-g4sawtooth.bin",
-                None,
-            ),
+            ("mac128k", 128, (512, 342, 1), "pram-mac128k.bin"),
+            ("mac512k", 512, (512, 342, 1), "pram-mac512k.bin"),
+            ("macplus", 4096, (512, 342, 1), "pram-macplus.bin"),
+            ("se", 4096, (512, 342, 1), "pram-se.bin"),
+            ("sefdhd", 4096, (512, 342, 1), "pram-sefdhd.bin"),
+            ("classic", 4096, (512, 342, 1), "pram-classic.bin"),
+            ("se30", 8192, (512, 342, 1), "pram-se30.bin"),
+            ("iix", 8192, (640, 480, 8), "pram-iix.bin"),
+            ("iicx", 8192, (640, 480, 8), "pram-iicx.bin"),
+            ("iici", 8192, (640, 480, 8), "pram-iici.bin"),
+            ("iisi", 8192, (640, 480, 8), "pram-iisi.bin"),
+            ("classicii", 4096, (512, 342, 1), "pram-classicii.bin"),
+            ("lcii", 4096, (640, 480, 8), "pram-lcii.bin"),
+            ("lciii", 4096, (640, 480, 8), "pram-lciii.bin"),
+            ("quadra700", 8192, (640, 480, 8), "pram-quadra700.bin"),
+            ("quadra900", 16384, (640, 480, 8), "pram-quadra900.bin"),
+            ("quadra950", 16384, (640, 480, 8), "pram-quadra950.bin"),
+            ("quadra650", 16384, (640, 480, 8), "pram-quadra650.bin"),
+            ("quadra800", 16384, (640, 480, 8), "pram-quadra800.bin"),
+            ("centris610", 8192, (640, 480, 8), "pram-centris610.bin"),
+            ("quadra610", 8192, (640, 480, 8), "pram-quadra610.bin"),
+            ("centris650", 16384, (640, 480, 8), "pram-centris650.bin"),
+            ("lc580", 8192, (640, 480, 8), "pram-lc580.bin"),
+            ("pm6100", 40960, (640, 480, 8), "pram-pm6100.bin"),
+            ("pm7100", 40960, (640, 480, 8), "pram-pm7100.bin"),
+            ("pm8100", 40960, (640, 480, 8), "pram-pm8100.bin"),
+            ("pm8500", 65536, (640, 480, 8), "nvram-pm8500.bin"),
+            ("g3beige", 65536, (640, 480, 8), "nvram-g3beige.bin"),
+            ("g3bw", 131_072, (640, 480, 8), "nvram-g3bw.bin"),
+            ("g4yikes", 131_072, (640, 480, 8), "nvram-g4yikes.bin"),
+            ("g4sawtooth", 131_072, (800, 600, 8), "nvram-g4sawtooth.bin"),
         ];
         let runnable: Vec<&str> = config::MODELS
             .iter()
@@ -529,14 +373,10 @@ mod tests {
             .map(|m| m.id)
             .collect();
         assert_eq!(runnable, rows.map(|r| r.0), "one row per runnable model");
-        for (id, ram, screen, pram, disk) in rows {
+        for (id, ram, screen, pram) in rows {
             let d = machine_defaults(id).expect(id);
             assert!(d.available, "{id}");
-            assert_eq!(
-                (d.ram_kb, d.screen, d.disk.as_deref()),
-                (ram, screen, disk),
-                "{id}"
-            );
+            assert_eq!((d.ram_kb, d.screen), (ram, screen), "{id}");
             assert_eq!(d.pram_file, format!("pram/{pram}"), "{id}");
             // The file the app really keeps it in.
             let real = match id {
@@ -750,7 +590,7 @@ mod tests {
             .is_some_and(|r| config::resolve(r).is_file()));
         let mut bare = Profile::default();
         reset_to_defaults(&mut bare, "macplus", &m);
-        assert_eq!(bare.scsi_hd.as_deref(), Some("disks/System_7.0.1.hda"));
+        assert!(bare.scsi_hd.is_none(), "no disk of its own");
         // An empty ROM path takes the matched ROM.
         let mut p = Profile {
             rom: None,
@@ -866,7 +706,7 @@ mod tests {
         );
         let mut bare = Profile::default();
         reset_to_defaults(&mut bare, "quadra900", &m);
-        assert_eq!(bare.scsi_hd.as_deref(), Some("disks/System_7.0.1.hda"));
+        assert!(bare.scsi_hd.is_none(), "no disk of its own");
         let defaults = machine_defaults("quadra900").unwrap();
         assert!(defaults.available);
         assert_eq!(defaults.pram_file, "pram/pram-quadra900.bin");
@@ -945,7 +785,7 @@ mod tests {
         );
         let mut bare = Profile::default();
         reset_to_defaults(&mut bare, "iix", &m);
-        assert_eq!(bare.scsi_hd.as_deref(), Some("disks/System_7.0.1.hda"));
+        assert!(bare.scsi_hd.is_none(), "no disk of its own");
         assert_eq!(
             bare.slots.nubus.get("9").map(String::as_str),
             Some("anubus-gfx")

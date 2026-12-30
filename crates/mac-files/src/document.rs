@@ -303,6 +303,13 @@ impl Document {
             .collect();
         got.sort_by_key(|g| g.0);
         want.sort_by_key(|w| w.0);
+        if vol.format == mac_core::hfs_read::Format::Mfs {
+            // MFS files have no lasting IDs: the reader numbers them from
+            // 16 in the directory's order, which is the model's.
+            for (id, w) in (16..).zip(want.iter_mut().filter(|w| !w.3)) {
+                w.0 = id;
+            }
+        }
         if got.len() != want.len() {
             return Err(Error::Verify(format!(
                 "{} items written, {} read back",

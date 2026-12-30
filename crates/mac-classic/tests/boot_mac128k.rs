@@ -367,3 +367,102 @@ fn the_guided_tour_starts_and_hands_over_to_the_finder() {
     assert_eq!(app, "RealFinder");
     assert!(ink(&m, 0, 0, 512, 20) > 300, "its menu bar");
 }
+
+/// Systems 3.1 and 4.0 keep their own start-up disk: the driver's drive
+/// poll must not announce it again once the ROM has read it (their Finders
+/// answered by ejecting it: "Please insert the disk").
+#[test]
+fn systems_3_1_and_4_0_keep_their_startup_disk_on_a_512k() {
+    if cfg!(debug_assertions) {
+        mac_core::fixtures::skip("the 128K boot tests run in release builds");
+        return;
+    }
+    let Ok(rom) = mac_core::fixtures::read(repo("roms/68000/Mac128-512_28BA61CE.rom")) else {
+        return;
+    };
+    for name in ["System 3.1 _ Finder 5.2", "System 4.0 _ Finder 5.4"] {
+        let path =
+            format!("disks/Macintosh/System Software (extracted)/Older Systems/Dist/{name}.dsk");
+        let Ok(boot) = mac_core::fixtures::read(repo(&path)) else {
+            continue;
+        };
+        let mut m = Mac68k::new(Model::Mac128K, rom.clone(), 512 * 1024);
+        m.set_clock_unix(536_457_600);
+        assert!(m.mount_floppy(boot, false));
+        until(&mut m, 1200, name, |m| running(m, "Finder"));
+        frames(&mut m, 600);
+        shot(&m, "mac512k_system_3_4");
+        assert!(m.floppy_data(1).is_some(), "{name}: still in the drive");
+        let vcb = m.bus.read32(0x358) & 0xFF_FFFF;
+        assert_eq!(m.bus.read16(vcb + 72), 1, "{name}: its volume is online");
+    }
+}
+
+/// The disk manager's MFS on a real 512K ROM: the System 4.0 disk with a
+/// file added starts it, and a new 400K disk holding a copy of its files
+/// mounts in the external drive, neither one to be initialized or repaired.
+#[test]
+fn mfs_disks_the_disk_manager_wrote_start_and_mount_on_a_512k() {
+    use mac_files::blank::{create, FloppyFormat, Kind, Spec};
+    if cfg!(debug_assertions) {
+        mac_core::fixtures::skip("the 128K boot tests run in release builds");
+        return;
+    }
+    let Ok(rom) = mac_core::fixtures::read(repo("roms/68000/Mac128-512_28BA61CE.rom")) else {
+        return;
+    };
+    let original = repo(
+        "disks/Macintosh/System Software (extracted)/Older Systems/Dist/System 4.0 _ Finder 5.4.dsk",
+    );
+    if !mac_core::fixtures::exists(&original) {
+        return;
+    }
+    let dir = mac_core::fixtures::ScratchDir::new("mfs-512k");
+    let boot = dir.join("boot.dsk");
+    mac_core::fixtures::copy(mac_core::fixtures::locate(&original), &boot).unwrap();
+    let mut sys = mac_files::Document::open(&boot, None).expect("opens");
+    assert_eq!(sys.read_only, None);
+    let note = mac_files::model::NewFile {
+        name: "A Note".into(),
+        file_type: *b"TEXT",
+        creator: *b"ttxt",
+        data: b"written on the host".to_vec(),
+        ..Default::default()
+    };
+    sys.model.add_file(2, note, 2_600_000_000).unwrap();
+    sys.save(536_457_600).expect("saves");
+
+    let spec = Spec {
+        name: "Made Here".into(),
+        kind: Kind::Floppy400,
+        floppy: FloppyFormat::Raw,
+        driver: None,
+    };
+    let made = dir.join("made.dsk");
+    let mut new = create(&made, &spec, 536_457_600).unwrap();
+    let ids: Vec<u32> = sys.model.children(2).iter().map(|n| n.cnid).collect();
+    let stamp = sys.stamp();
+    new.model
+        .copy_from(&sys.model, &ids, 2, 2_600_000_000, &|f| {
+            f.elsewhere(&boot, stamp)
+        })
+        .unwrap();
+    new.save(536_457_600).expect("saves");
+
+    let mut m = Mac68k::new(Model::Mac128K, rom, 512 * 1024);
+    m.set_clock_unix(536_457_600);
+    m.connect_external_drive();
+    assert!(m.mount_floppy(std::fs::read(&boot).unwrap(), false));
+    assert!(m.queue_floppy2(std::fs::read(&made).unwrap()));
+    until(&mut m, 1200, "the Finder", |m| running(m, "Finder"));
+    until(&mut m, 900, "the new disk", |m| {
+        volumes(m).iter().any(|v| v == "Made Here")
+    });
+    frames(&mut m, 300);
+    // Open its window: the Finder lists the files.
+    double_click(&mut m, 480, 95);
+    frames(&mut m, 400);
+    shot(&m, "mac512k_mfs_made");
+    assert!(m.floppy_data(1).is_some() && m.floppy_data(2).is_some());
+    assert!(ink(&m, 20, 40, 440, 60) > 0);
+}

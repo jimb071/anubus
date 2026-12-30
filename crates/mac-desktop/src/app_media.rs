@@ -119,11 +119,12 @@ impl App {
 
     pub(crate) fn insert_floppy(&mut self, slot: usize) {
         let current = if slot == 0 {
-            &self.profile.floppy1
+            &self.shown_mac().floppy1
         } else {
-            &self.profile.floppy2
+            &self.shown_mac().floppy2
         };
-        let Some(path) = self.pick_file(
+        let Some(path) = self.pick_media(
+            "floppy",
             "Insert Floppy Image",
             &["dsk", "img", "image", "dc42", "sit", "hqx", "sea", "bin"],
             current.as_deref(),
@@ -149,10 +150,100 @@ impl App {
                 );
                 return;
             }
-            self.insert_floppy_path(slot, &made);
+            self.insert_shown(slot, &made);
             return;
         }
-        self.insert_floppy_path(slot, &path);
+        self.insert_shown(slot, &path);
+    }
+
+    /// The F12 window's draft while it shows another model than the Mac
+    /// here (running, or waiting on the chooser): its disks are for that
+    /// model, not for this Mac.
+    pub(crate) fn other_mac(&mut self) -> Option<&mut Profile> {
+        let model = self.profile.model.clone();
+        self.ui
+            .as_mut()
+            .filter(|u| u.panel.open)
+            .and_then(|u| u.panel.draft.as_mut())
+            .filter(|d| d.model != model)
+    }
+
+    /// The configuration whose drives the F12 window shows.
+    pub(crate) fn shown_mac(&self) -> &Profile {
+        self.ui
+            .as_ref()
+            .filter(|u| u.panel.open)
+            .and_then(|u| u.panel.draft.as_ref())
+            .filter(|d| d.model != self.profile.model)
+            .unwrap_or_else(|| self.loaded.as_ref().unwrap_or(&self.profile))
+    }
+
+    /// [`App::change`] for the drives of the Mac the F12 window shows: a
+    /// configuration of another model is edited there and nothing else.
+    pub(crate) fn change_shown(&mut self, edit: impl FnOnce(&mut Profile)) {
+        match self.other_mac() {
+            Some(d) => edit(d),
+            None => self.change(edit),
+        }
+    }
+
+    /// Insert a floppy into the Mac the F12 window shows: this one, or the
+    /// configuration of another model, which takes it when it starts. On the
+    /// chooser the waiting machine is built again with the disk, so one that
+    /// is no start-up disk is held back until the Finder runs (put in the
+    /// drive, the ROM would eject it).
+    pub(crate) fn insert_shown(&mut self, slot: usize, path: &Path) {
+        let shown = match (self.other_mac().cloned(), &self.loading) {
+            (Some(d), _) => d,
+            (None, Some(l)) if self.choosing => l.profile.clone(),
+            (None, _) if self.choosing => self.profile.clone(),
+            _ => {
+                self.insert_floppy_path(slot, path);
+                return;
+            }
+        };
+        let disk = read_file(path).and_then(|b| {
+            mac_core::DiskImage::from_bytes(&b).map_err(|e| format!("{}: {e}", path.display()))
+        });
+        let disk = match disk {
+            Ok(d) if crate::builder::floppy_fits(&shown, d.data.len()) => d,
+            Ok(d) => {
+                let why = crate::builder::floppy_refused(&shown, path, d.data.len());
+                self.notice(MessageLevel::Error, &why);
+                return;
+            }
+            Err(e) => {
+                self.notice(MessageLevel::Error, &e);
+                return;
+            }
+        };
+        if let Some(text) = crate::builder::unread_format(&shown, path, &disk.data) {
+            self.notice(MessageLevel::Warning, &text);
+        }
+        self.set_shown_floppy(slot, Some(config::store_path(path)));
+        self.show_toast("The disk goes in when the Mac shown here starts".into());
+    }
+
+    /// The floppy of a configuration that is not running (another model's,
+    /// or the one waiting on the chooser).
+    fn set_shown_floppy(&mut self, slot: usize, disk: Option<String>) {
+        self.change_shown(|p| {
+            if slot == 0 {
+                p.floppy1 = disk;
+            } else {
+                p.floppy2 = disk;
+            }
+        });
+    }
+
+    /// Eject the floppy of the Mac the F12 window shows (see
+    /// [`App::insert_shown`]).
+    pub(crate) fn eject_shown(&mut self, slot: usize) {
+        if self.choosing || self.other_mac().is_some() {
+            self.set_shown_floppy(slot, None);
+        } else {
+            self.eject_floppy(slot);
+        }
     }
 
     pub(crate) fn insert_floppy_path(&mut self, slot: usize, path: &Path) {
@@ -167,21 +258,30 @@ impl App {
                 offset: 0,
                 len: disk.data.len(),
             };
+            let unread = crate::builder::unread_format(&self.profile, path, &disk.data);
             // Whatever is in the drive is ejected first (a swap).
             if self.mac.swap_floppy(slot as u8 + 1, bytes) {
-                Ok(tracked)
+                Ok((tracked, unread))
             } else {
-                Err(format!(
-                    "{}: this machine's drive cannot read that disk (an SE reads 800K only)",
-                    path.display()
+                Err(crate::builder::floppy_refused(
+                    &self.profile,
+                    path,
+                    tracked.len,
                 ))
             }
         });
         match result {
-            Ok(t) => {
+            Ok((t, unread)) => {
+                if let Some(text) = unread {
+                    self.notice(MessageLevel::Warning, &text);
+                }
                 let stored = Some(config::store_path(path));
                 // The loaded configuration has the disk too.
-                for p in std::iter::once(&mut self.profile).chain(self.loaded.as_mut()) {
+                // A configuration of another model that waits for a cold
+                // reboot keeps the disks chosen for it.
+                let model = self.profile.model.clone();
+                let waiting = self.loaded.as_mut().filter(|l| l.model == model);
+                for p in std::iter::once(&mut self.profile).chain(waiting) {
                     if slot == 0 {
                         p.floppy1.clone_from(&stored);
                     } else {
@@ -207,17 +307,21 @@ impl App {
             return;
         };
         // An unformatted disk is all zeros: the Finder offers to initialize it.
-        let image = if formatted {
+        let image = if formatted && kb == 400 {
+            // MFS, the only format the 128K and 512K read.
+            mac_core::mfs_build::blank(b"Untitled", local_unix_now()).map_err(|e| e.to_string())
+        } else if formatted {
             mac_core::hfs_write::build_empty_volume("Untitled", kb * 1024, local_unix_now())
+                .map_err(|e| e.to_string())
         } else {
             Ok(vec![0u8; kb * 1024])
         };
         match image {
             Ok(img) => match std::fs::write(&path, &img) {
-                Ok(()) => self.insert_floppy_path(slot, &path),
+                Ok(()) => self.insert_shown(slot, &path),
                 Err(e) => self.notice(MessageLevel::Error, &format!("{}: {e}", path.display())),
             },
-            Err(e) => self.notice(MessageLevel::Error, &e.to_string()),
+            Err(e) => self.notice(MessageLevel::Error, &e),
         }
     }
 
@@ -265,6 +369,7 @@ impl App {
             }
             self.retire(slot);
             self.clear_floppy_slot(slot);
+            self.show_toast(format!("The Mac ejected the disk in floppy drive {n}"));
         }
     }
 
@@ -346,7 +451,7 @@ impl App {
     }
 
     pub(crate) fn create_sparse_hda(&mut self, id: u8, mb: usize) {
-        let driver = match read_file(&self.profile.driver_path()) {
+        let driver = match read_file(&self.shown_mac().driver_path()) {
             Ok(d) => d,
             Err(e) => {
                 self.notice(
@@ -366,7 +471,7 @@ impl App {
                 let kb = img.allocated_bytes() >> 10;
                 drop(img);
                 let stored = config::store_path(&path);
-                self.change(|p| p.set_scsi_disk(id, Some(stored)));
+                self.change_shown(|p| p.set_scsi_disk(id, Some(stored)));
                 self.show_toast(format!("Sparse {mb} MB disk created ({kb} KB on the host)"));
             }
             Err(e) => self.notice(MessageLevel::Error, &format!("{}: {e}", path.display())),
@@ -378,7 +483,7 @@ impl App {
     /// no partition map: the Mac's Drive Setup lists it as not initialized
     /// and makes it a Mac OS Extended volume.
     pub(crate) fn create_big_disk(&mut self, id: u8, gb: u64) {
-        if !(self.profile.is_g3() || self.profile.is_g4()) {
+        if !(self.shown_mac().is_g3() || self.shown_mac().is_g4()) {
             self.notice(
                 MessageLevel::Error,
                 "Blank disks of this size are for the Power Macintosh G3 and G4.",
@@ -395,7 +500,7 @@ impl App {
             Ok(img) => {
                 drop(img);
                 let stored = config::store_path(&path);
-                self.change(|p| p.set_scsi_disk(id, Some(stored)));
+                self.change_shown(|p| p.set_scsi_disk(id, Some(stored)));
                 self.show_toast(format!(
                     "Blank {gb} GB disk created: initialize it in the Mac with Drive Setup"
                 ));
@@ -408,7 +513,7 @@ impl App {
     /// with no partition map. The Performa CD's Internal HD Format
     /// initializes it (or Drive Setup).
     pub(crate) fn create_ata_disk(&mut self, mb: u64) {
-        if !self.profile.is_lc580() {
+        if !self.shown_mac().is_lc580() {
             self.notice(
                 MessageLevel::Error,
                 "An internal ATA hard disk is for the LC 580 / Performa 580CD.",
@@ -424,7 +529,7 @@ impl App {
             Ok(img) => {
                 drop(img);
                 let stored = config::store_path(&path);
-                self.change(|p| p.ata_hd = Some(stored));
+                self.change_shown(|p| p.ata_hd = Some(stored));
                 self.show_toast(format!(
                     "Blank {mb} MB ATA disk created: initialize it in the Mac with Internal HD Format (Performa CD)"
                 ));
@@ -442,7 +547,7 @@ impl App {
     /// profile that Drive Setup initialized: the Mac OS ignores an ATA disk
     /// without that driver.
     pub(crate) fn pack_folder(&mut self, id: u8) {
-        let g3 = self.profile.is_g3() || self.profile.is_g4();
+        let g3 = self.shown_mac().is_g3() || self.shown_mac().is_g4();
         let driver = if g3 {
             if id > 1 {
                 self.notice(
@@ -451,7 +556,7 @@ impl App {
                 );
                 return;
             }
-            match ata_driver_head(&self.profile) {
+            match ata_driver_head(self.shown_mac()) {
                 Some(head) => head,
                 None => {
                     self.notice(
@@ -462,7 +567,7 @@ impl App {
                 }
             }
         } else {
-            match read_file(&self.profile.driver_path()) {
+            match read_file(&self.shown_mac().driver_path()) {
                 Ok(d) => d,
                 Err(e) => {
                     self.notice(
@@ -475,7 +580,7 @@ impl App {
         };
         let mut d = rfd::FileDialog::new()
             .set_title(format!("Pack Host Folder onto SCSI ID {id}"))
-            .set_directory(config::repo_root());
+            .set_directory(menu::native_dir(&config::repo_root()));
         if let Some(w) = self.dialog_parent() {
             d = d.set_parent(w);
         }
@@ -526,11 +631,11 @@ impl App {
             ),
         );
         let stored = config::store_path(&path);
-        self.change(|p| p.set_scsi_disk(id, Some(stored)));
+        self.change_shown(|p| p.set_scsi_disk(id, Some(stored)));
     }
 
     pub(crate) fn create_hda(&mut self, id: u8, mb: usize, formatted: bool) {
-        let driver = match read_file(&self.profile.driver_path()) {
+        let driver = match read_file(&self.shown_mac().driver_path()) {
             Ok(d) => d,
             Err(e) => {
                 self.notice(
@@ -558,6 +663,6 @@ impl App {
             return;
         }
         let stored = config::store_path(&path);
-        self.change(|p| p.set_scsi_disk(id, Some(stored)));
+        self.change_shown(|p| p.set_scsi_disk(id, Some(stored)));
     }
 }

@@ -10,6 +10,7 @@ Configurations are `.toml` files in `configs/`, in the Anubus home folder (norma
 |---|---|
 | `configs/.last` | The configuration used last, for `--last`. |
 | `configs/.seeded` | The default configurations Anubus has written, so one you delete is not written again. |
+| `configs/.folders` | The folders you last chose a floppy, hard disk and CD-ROM image from. |
 
 Other per-machine files live in their own folders: PRAM and NVRAM in `pram/` (`pram-<model>.bin`, `nvram-<model>.bin`), save states in `states/`, screenshots and videos in `captures/`, printouts in `prints/`.
 
@@ -82,7 +83,7 @@ Presets are configurations modelled on machines as Apple sold them.
 | `g4-sawtooth-350-min` | Power Macintosh G4/350 (AGP Graphics, 64 MB, CD only) |
 | `g4-sawtooth-750-compat` | Power Macintosh G4 board with a G3 (750) card, 400 MHz |
 
-Most presets come without disks: add a start-up disk or CD on **F12 > Quickstart** or **Drives** (see [Installing Mac OS](Installing-Mac-OS)).
+The presets come without disks: add a start-up disk or CD on **F12 > Quickstart** or **Drives** (see [Installing Mac OS](Installing-Mac-OS)).
 
 ## Validation
 
@@ -116,6 +117,7 @@ Keys at the top level come first; then the tables (`[video]`, `[slots]` and so o
 | `speed` | number | `1` | Emulation speed: `1`, `2`, `4`, `8`, or `0` for unthrottled. |
 | `fast_boot` | true/false | `true` | Run fast through the start, after the chime (compact Macs and Mac II family). See [Sound](Sound). |
 | `skip_chime` | true/false | `false` | Run fast from the first frame, skipping the chime. |
+| `fast_floppy` | true/false | `true` | Run fast while a floppy is read or written (SE FDHD only). See [Speed and Performance](Speed-and-Performance#the-se-fdhds-floppies). |
 
 ### Model ids
 

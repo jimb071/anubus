@@ -254,7 +254,7 @@ fn blank_images_take_files_from_another_image() {
     .unwrap();
     let from = Document::open(&src, None).unwrap();
     for (kind, floppy, ext) in [
-        (Kind::Floppy400, FloppyFormat::Raw, "dsk"),
+        (Kind::Floppy400Hfs, FloppyFormat::Raw, "dsk"),
         (Kind::Floppy800, FloppyFormat::DiskCopy42, "image"),
         (Kind::Floppy1440, FloppyFormat::Raw, "dsk"),
         (Kind::HardDisk(20), FloppyFormat::Raw, "hda"),
@@ -274,5 +274,29 @@ fn blank_images_take_files_from_another_image() {
         assert_eq!(listing(&again), listing(&from), "{kind:?}");
         assert_eq!(read_fork(&path, &again, "Game", true), vec![0x42; 2500]);
     }
+    // A 400K MFS disk holds files, not folders.
+    let path = dir.join("mfs.dsk");
+    let spec = Spec {
+        name: "New".into(),
+        kind: Kind::Floppy400,
+        floppy: FloppyFormat::Raw,
+        driver: None,
+    };
+    let mut doc = create(&path, &spec, 0).unwrap();
+    let (folders, files): (Vec<_>, Vec<_>) = from.model.children(2).iter().partition(|n| n.dir);
+    let ids = |v: &[&mac_files::model::Node]| v.iter().map(|n| n.cnid).collect::<Vec<u32>>();
+    assert!(!folders.is_empty() && !files.is_empty());
+    let copy = |i: &[u32], d: &mut Document| {
+        mac_files::transfer::copy_between(&from, i, &mut d.model, 2, 0)
+    };
+    assert_eq!(
+        copy(&ids(&folders), &mut doc),
+        Err(mac_files::model::Error::NoFolders)
+    );
+    copy(&ids(&files), &mut doc).unwrap();
+    doc.save(0).unwrap();
+    let again = Document::open(&path, None).unwrap();
+    assert_eq!(again.model.format, mac_core::hfs_read::Format::Mfs);
+    assert_eq!(again.model.children(2).len(), files.len());
     let _ = std::fs::remove_dir_all(&dir);
 }

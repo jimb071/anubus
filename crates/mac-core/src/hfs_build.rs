@@ -111,6 +111,10 @@ pub struct FileSpec {
 /// A whole volume.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VolumeSpec {
+    /// The items' dates are a volume's own: 0 is written as 0 (the Finder
+    /// of System 6 leaves its `Desktop` file without a modification date),
+    /// not as "now".
+    pub keep_dates: bool,
     /// Mac Roman, at most 27 bytes.
     pub name: Vec<u8>,
     pub created: u32,
@@ -502,6 +506,13 @@ pub fn build(
     }
     recs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| compare_names(a.1, b.1)));
 
+    let dates = |created: u32, modified: u32| {
+        if spec.keep_dates {
+            return (created, modified);
+        }
+        let created = or_now(created);
+        (created, if modified == 0 { created } else { modified })
+    };
     let encode = |places: &[Place]| -> Vec<Vec<u8>> {
         recs.iter()
             .map(|(parent, name, rec)| {
@@ -518,16 +529,9 @@ pub fn build(
                             d.cnid
                         };
                         put32(&mut b, 6, id);
-                        put32(&mut b, 10, or_now(d.created));
-                        put32(
-                            &mut b,
-                            14,
-                            or_now(if d.modified == 0 {
-                                d.created
-                            } else {
-                                d.modified
-                            }),
-                        );
+                        let (created, modified) = dates(d.created, d.modified);
+                        put32(&mut b, 10, created);
+                        put32(&mut b, 14, modified);
                         put32(&mut b, 18, d.backup);
                         b[22..38].copy_from_slice(&d.finder_info);
                         b[38..54].copy_from_slice(&d.ext_info);
@@ -553,13 +557,9 @@ pub fn build(
                         put16(&mut b, 34, p.rsrc.0 as u16);
                         put32(&mut b, 36, f.rsrc_len as u32);
                         put32(&mut b, 40, (p.rsrc.1 * al) as u32);
-                        let created = or_now(f.created);
+                        let (created, modified) = dates(f.created, f.modified);
                         put32(&mut b, 44, created);
-                        put32(
-                            &mut b,
-                            48,
-                            if f.modified == 0 { created } else { f.modified },
-                        );
+                        put32(&mut b, 48, modified);
                         put32(&mut b, 52, f.backup);
                         b[56..72].copy_from_slice(&f.ext_info);
                         put16(&mut b, 72, (al * 4).min(0xFFFF) as u16);
@@ -786,6 +786,31 @@ mod tests {
         assert!(compare_names(b"ab", b"abc").is_lt());
     }
 
+    /// A file without a modification date (System 6's `Desktop`) keeps none
+    /// when a volume is rewritten; a new file gets its creation date.
+    #[test]
+    fn an_empty_date_is_kept_when_asked() {
+        for (keep_dates, modified) in [(true, 0), (false, 20)] {
+            let spec = VolumeSpec {
+                keep_dates,
+                name: b"Disk".to_vec(),
+                next_id: 17,
+                files: vec![FileSpec {
+                    cnid: 16,
+                    parent: 2,
+                    name: b"Desktop".to_vec(),
+                    created: 20,
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
+            let img = build_in_memory(&spec, 800 * 1024, 0, &[(&[], &[])]).unwrap();
+            let v = Volume::open(&img).unwrap();
+            let f = v.entry(16).unwrap();
+            assert_eq!((f.created, f.modified), (20, modified));
+        }
+    }
+
     /// Everything written comes back through the reader: IDs, names with
     /// Mac Roman characters, Finder info, catalog flags, dates, boot blocks
     /// and the volume's own fields.
@@ -797,6 +822,7 @@ mod tests {
         finder[0..4].copy_from_slice(&40u32.to_be_bytes());
         let name_tm = b"Game\xAA".to_vec(); // "Game™"
         let spec = VolumeSpec {
+            keep_dates: false,
             name: b"Disk".to_vec(),
             created: 1000,
             modified: 2000,
