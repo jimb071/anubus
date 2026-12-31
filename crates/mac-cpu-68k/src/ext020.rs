@@ -1608,6 +1608,26 @@ mod tests {
     }
 
     #[test]
+    fn cmpi_takes_a_pc_relative_operand_from_the_68020_up_only() {
+        // CMPI.W #$1234,(d16,PC): the base is the displacement's address.
+        let mut t = T::new();
+        t.bus.write16(0x1100, 0x1234);
+        t.code(&[0x0C7A, 0x1234, (0x1100u32 - 0x1004) as u16])
+            .step();
+        assert_eq!(t.cpu.pc, 0x1006);
+        assert_eq!(t.flags(), (false, true, false, false));
+        // The other immediate operations still refuse it.
+        let mut t = T::new();
+        t.bus.write32(4 * 4, 0x3000);
+        t.code(&[0x047A, 0x1234, 0x00FC]).step(); // SUBI.W #,(d16,PC)
+        assert_eq!(t.cpu.pc, 0x3000);
+        let mut t = T::with(Variant::M68000);
+        t.bus.write32(4 * 4, 0x3000);
+        t.code(&[0x0C7A, 0x1234, 0x00FC]).step();
+        assert_eq!(t.cpu.pc, 0x3000, "illegal on a 68000");
+    }
+
+    #[test]
     fn a_reset_keeps_the_processor_family_and_the_fpu() {
         let mut t = T::new();
         t.cpu.fpu = crate::fpu::Fpu::attached();

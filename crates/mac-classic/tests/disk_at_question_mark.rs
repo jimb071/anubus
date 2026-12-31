@@ -149,6 +149,16 @@ fn the_se30() {
 }
 
 #[test]
+fn the_iix() {
+    mac2(Board::Iix, "roms/68020-68030/MacIIcx_97221136.rom");
+}
+
+#[test]
+fn the_iicx() {
+    mac2(Board::Iicx, "roms/68020-68030/MacIIcx_97221136.rom");
+}
+
+#[test]
 fn the_iici() {
     mac2(Board::Iici, "roms/68020-68030/MacIIci_368CADFE.rom");
 }

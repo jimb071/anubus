@@ -337,6 +337,35 @@ fn via2_takes_the_slot_lines_and_interrupts_at_level_two() {
     assert!(Board::Se30.has_slot(0xE) && !Board::Se30.has_slot(0x9));
 }
 
+/// The RBV stands in for VIA2 on the IIci and the IIsi: the sound chip's
+/// interrupt is its flag 4, where CB1's is, at level 2, and it follows the
+/// chip's line.
+#[test]
+fn the_asc_interrupts_through_the_rbv_on_the_iici_and_iisi() {
+    for board in [Board::Iici, Board::Iisi] {
+        let mut b = Mac2Bus::new_board(board, iisi_rom(), 8 << 20);
+        b.write8(0x50F2_6013, 0x80 | 0x10); // the RBV's enables: sound on
+        b.write8(0x50F1_4801, 1); // FIFO mode
+        b.write8(0x50F1_4802, 0x02); // stereo
+        for _ in 0..600 {
+            b.write8(0x50F1_4000, 0x80);
+            b.write8(0x50F1_4400, 0x80);
+        }
+        b.sync_asc_irq();
+        assert_eq!(b.read8(0x50F2_6003) & 0x10, 0, "{board:?}: nothing yet");
+        for _ in 0..200 {
+            b.asc.tick(IIX_HZ / 22_000);
+        }
+        b.sync_asc_irq();
+        assert_ne!(b.read8(0x50F2_6003) & 0x10, 0, "{board:?}: the flag");
+        assert_eq!(b.ipl(), 2, "{board:?}");
+        // Reading the chip's status lets the line go, and the flag with it.
+        b.read8(0x50F1_4804);
+        b.sync_asc_irq();
+        assert_eq!(b.read8(0x50F2_6003) & 0x10, 0, "{board:?}: let go");
+    }
+}
+
 #[test]
 fn the_asc_interrupts_through_via2_cb1() {
     let mut b = glue_bus(Board::Se30, 8);

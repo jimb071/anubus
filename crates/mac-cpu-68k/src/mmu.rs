@@ -253,11 +253,12 @@ impl Mmu {
                 if n == 0 {
                     continue;
                 }
-                let idx = if n == 0 {
-                    0
-                } else {
-                    (addr << consumed) >> (32 - n)
-                };
+                // A translation control whose fields add up to more than
+                // the address has no table to index.
+                if consumed + n > 32 {
+                    return Err(Fault::Invalid);
+                }
+                let idx = (addr << consumed) >> (32 - n);
                 (idx, n)
             } else {
                 return Err(Fault::Invalid);
@@ -405,11 +406,9 @@ impl Mmu {
             Ok(w) => {
                 let mut sr = u16::from(w.levels);
                 if w.wp {
-                    sr |= 0x1000;
-                    if write {
-                        // The access would fault on the protection.
-                        sr |= 0x1000;
-                    }
+                    // W is bit 11 (bit 12 is reserved and reads 0); the
+                    // conditions of PBcc and its relatives test it there.
+                    sr |= 0x0800;
                 }
                 if w.modified {
                     sr |= 0x0200;
@@ -421,7 +420,7 @@ impl Mmu {
                     Fault::Invalid => 0x0400,
                     Fault::Limit => 0x4000,
                     Fault::Supervisor => 0x2000,
-                    Fault::WriteProtect => 0x1000,
+                    Fault::WriteProtect => 0x0800,
                     Fault::Bus => 0x8000,
                 };
                 (bits, none)
@@ -1101,7 +1100,8 @@ mod tests {
         // Write-protected page.
         t.cpu.a[0] = 0x6000;
         t.code(&[0xF010, 0x8000 | (7 << 10) | 0x15]).step();
-        assert_ne!(t.cpu.mmu.mmusr & 0x1000, 0, "W bit");
+        assert_ne!(t.cpu.mmu.mmusr & 0x0800, 0, "W bit");
+        assert_eq!(t.cpu.mmu.mmusr & 0x1000, 0, "bit 12 is reserved");
         // PTEST leaves the used bit of unrelated entries alone.
         assert_eq!(t.bus.read32(0x5000 + 20) & USED, 0);
         // Transparent window: only the T bit.

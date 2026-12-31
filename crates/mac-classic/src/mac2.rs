@@ -1139,15 +1139,14 @@ impl Mac2Bus {
         self.slot_lines = lines;
     }
 
-    /// The ASC's interrupt to VIA2 CB1 on the boards without the RBV (the
-    /// Sound Manager's FIFO playback waits for it).
+    /// The ASC's interrupt: VIA2 CB1 on the boards with a VIA2, and where
+    /// the RBV or the pseudo-VIA stands in for it, that chip's flag in the
+    /// same place (the Sound Manager's FIFO playback waits for it).
     pub fn sync_asc_irq(&mut self) {
-        if self.board.has_rbv() {
-            return;
-        }
-        if self.board.has_pvia() {
-            // The pseudo-VIA's CB1 flag (bit 4 of register 3) follows the
-            // ASC's line.
+        if self.board.has_rbv() || self.board.has_pvia() {
+            // The CB1 flag (bit 4 of register 3) follows the ASC's line. The
+            // RBV's was never set: under System 7.5.3 the IIsi's alert sound
+            // was silent and the IIci's came late.
             let line = self.asc.irq();
             if line {
                 self.rbv.ifr |= 0x10;
@@ -1894,7 +1893,12 @@ impl MacIIci {
         // family's is at `$A0_0000` (`Board::rom24`).
         let rom24 = self.bus.board.rom24();
         let pc = self.cpu.pc & 0xFF_FFFF;
-        if pc & 0xF0_0000 == rom24 {
+        // With 32-bit addressing the ROM runs at `$40xx_xxxx`, and the same
+        // low 24 bits under `$00` are RAM (past 8 MB): a program there is
+        // not the driver.
+        let in_ram =
+            self.cpu.pc >> 24 == 0 && self.cpu.mmu.active && (self.cpu.mmu.tc >> 16) & 0xF == 0;
+        if pc & 0xF0_0000 == rom24 && !in_ram {
             let pc = pc - rom24 + 0x80_0000;
             if let Some(h) = self.sony_hooks() {
                 if pc == h.prime && self.sony_serves_drive() {
@@ -2752,6 +2756,11 @@ impl Machine for MacIIci {
         }
         for (l, r) in self.bus.asc.take_samples() {
             self.audio.push(((i32::from(l) + i32::from(r)) / 2) as i16);
+        }
+        // A caller that never drains must not grow memory without bound.
+        let max = 2 * self.audio_sample_rate() as usize;
+        if self.audio.len() > max {
+            self.audio.drain(..self.audio.len() - max);
         }
     }
 

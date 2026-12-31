@@ -216,3 +216,22 @@ Tests: `mac2::tests::the_lc_iis_v8_has_its_board_ram_video_ram_and_monitor_sense
 ## 2026-12-27: a state stays on its board
 
 The SE/30, IIx and IIcx share a ROM, so a state of one loaded into another and changed the running machine's board. `MacIIci::load_state` now refuses a state of another board and names both. The Quadra 700 and 900 share theirs too; `Quadra700::load_state` does the same.
+
+## 2026-12-30: the sound interrupt on the RBV, and the original chip's "full" flag
+
+**Symptom.** Under System 7.5.3 the IIsi's alert sound was silent and the IIci's started more than a second late. System 7.0.1 was unaffected: it beeps from the wavetable on the original chip, with no FIFO write, and the start-up chime is wavetable too, so no test had seen it.
+
+**Two causes.**
+- `Mac2Bus::sync_asc_irq` did nothing on the boards with an RBV. The GLUE boards (SE/30, IIx, IIcx) get the chip's interrupt on VIA2 CB1 and the V8 and Sonora boards on the pseudo-VIA's flag 4; the RBV's flag 4 (register 3, enabled through `$13`, level 2) was never set. It now follows the chip's line, as the pseudo-VIA's does. System 7.5's Sound Manager enables it (the enables read `$1A` during a beep).
+- The original chip (`$800` = `$00`) never said "full". The Sound Manager fills each FIFO a byte at a time and reads `$804` after each, until bit 1 (FIFO A) or bit 3 (B) is set; it keeps no count of its own. Without the flag the IIci's loop wrote into a full FIFO without end (1.6 million status reads in 400 frames) and the IIsi's gave up after 1,360 bytes a side. `Asc` now sets the bit at 1,023 bytes, as its V8 and Enhanced models did. A bit set by a write does not raise the interrupt (`Asc::quiet`; reading `$804` clears it with the rest); the same bit set when a FIFO has played out does.
+
+**Verified** (`mac-classic` `--test boot_macii_matrix`, release): at the System 7.5.3 Finder a `SysBeep` on the IIsi feeds 7,992 bytes and peaks at 14,043, then silence with the FIFOs empty; on the IIci it is heard within the first 60 frames (peak 3,181, the level the LC III plays the same sound at). Under 7.0.1 all eight 68030 boards beep and fall silent. Unit tests: `mac2::tests::the_asc_interrupts_through_the_rbv_on_the_iici_and_iisi`, `asc::tests::the_original_chip_says_full_without_interrupting`.
+
+**Not verified.**
+- After its alert the IIci under 7.5.3 goes on feeding both FIFOs with silence (about 740 bytes a frame, for at least 13 seconds; the same before this change). The IIsi stops at once. Why they differ was not found.
+- That the real chip sets "full" at 1,023 bytes rather than 1,024, and that a full FIFO raises no interrupt: taken from MAME's model as remembered, not from a chip.
+- A sampled sound on the SE/30, IIx and IIcx, and any of this in the window.
+
+**Also changed here:** the floppy driver's hooks no longer match a program counter under `$00` when the Mac is in 32-bit addressing (there `$0086_xxxx` is RAM past 8 MB, and the ROM runs at `$408x_xxxx`); found by reading, not reproduced. `MacIIci` keeps at most two seconds of undrained audio.
+
+**The matrix test** starts all eight boards (the IIx and IIcx with the display card in slot `$9`) and asks each the same things at the Finder: `BoxFlag` (SE/30 3, IIx 1, IIcx 2, IIci 5, IIsi 12, Classic II 17, LC II 13 under 7.0.1, LC III 21), no system error posted, a keypad key and a top-row key in `KeyMap`, the pointer, 60 ticks in 60 frames, the alert sound.

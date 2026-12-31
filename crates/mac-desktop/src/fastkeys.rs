@@ -17,9 +17,12 @@ use std::collections::HashSet;
 /// delay).
 pub const HOLD_FRAMES: u32 = 3;
 
-/// ADB codes held as long as the host holds them: Command, Shift, Caps
-/// Lock, Option, Control and the right-hand Shift, Option and Control.
-const MODIFIERS: [u8; 8] = [0x37, 0x38, 0x39, 0x3A, 0x3B, 0x7B, 0x7C, 0x7D];
+/// ADB codes held as long as the host holds them: Control, Command, Shift,
+/// Caps Lock, Option and the right-hand Shift, Option and Control. These
+/// are ADB's raw codes, as the host's key table sends them: Control is
+/// `$36`. (`$3B`, Control's virtual code, is the left arrow here; it stood in
+/// this list, so above 1x Control was let go after three frames.)
+const MODIFIERS: [u8; 8] = [0x36, 0x37, 0x38, 0x39, 0x3A, 0x7B, 0x7C, 0x7D];
 
 #[derive(Default)]
 pub struct FastKeys {
@@ -109,6 +112,18 @@ mod tests {
             k.tick(&mut |c, d| sent.push((c, d)));
         }
         assert_eq!(sent, [(0x0C, false)], "Q let go, Command held");
+        // Control (`$36`, as the host's key table sends it) is a modifier;
+        // the left arrow (`$3B`) is an ordinary key.
+        sent.clear();
+        assert!(k.key(0x36, true, true));
+        assert!(k.key(0x3B, true, true));
+        for _ in 0..10 {
+            k.tick(&mut |c, d| sent.push((c, d)));
+        }
+        assert_eq!(sent, [(0x3B, false)], "the arrow let go, Control held");
+        assert!(k.key(0x36, false, true));
+        assert!(!k.key(0x3B, false, true));
+        sent.clear();
         assert!(k.key(0x37, false, true), "Command's release goes through");
         // At 1x a held key stays down until the host lets go (the Mac
         // repeats it).

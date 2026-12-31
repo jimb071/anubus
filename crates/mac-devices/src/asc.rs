@@ -134,6 +134,10 @@ pub struct Asc {
     /// The Sonora's and the V8's interrupt line.
     #[serde(default)]
     line: bool,
+    /// The original chip's status bits that a write set ("full"): they
+    /// are read like the others but do not raise the interrupt.
+    #[serde(default)]
+    quiet: u8,
 }
 
 impl Asc {
@@ -165,6 +169,7 @@ impl Asc {
             dc_block: (0, 0),
             irq_off: [false; 2],
             line: false,
+            quiet: 0,
         }
     }
 
@@ -247,7 +252,7 @@ impl Asc {
         if self.fifo_only() {
             return self.line;
         }
-        !self.easc() && self.status != 0
+        !self.easc() && self.status & !self.quiet != 0
     }
 
     pub fn read(&mut self, off: u32) -> u8 {
@@ -288,7 +293,10 @@ impl Asc {
             0xF09 if self.sonora() => u8::from(self.irq_off[0]),
             0xF29 if self.sonora() => u8::from(self.irq_off[1]),
             0x804 if self.easc() => self.status,
-            0x804 => std::mem::take(&mut self.status),
+            0x804 => {
+                self.quiet = 0;
+                std::mem::take(&mut self.status)
+            }
             0x805 => self.wave_control,
             0x806 => self.volume,
             0x807 => self.clock_rate,
@@ -324,6 +332,16 @@ impl Asc {
                     if self.fifo[f].len() < FIFO_SIZE {
                         self.fifo_writes += 1;
                         self.fifo[f].push_back(v);
+                        if self.kind == AscKind::Original && self.fifo[f].len() >= FIFO_SIZE - 1 {
+                            // "Full": System 7.5's Sound Manager fills a
+                            // FIFO until it reads this, with no count of its
+                            // own (without it the IIci's loop never ended).
+                            let flag = 2u8 << (2 * f);
+                            if self.status & flag == 0 {
+                                self.quiet |= flag;
+                            }
+                            self.status |= flag;
+                        }
                         if self.v8() {
                             // Empty-or-full is a level: a byte in A ends
                             // "empty", and the ROM's chime fills A until
@@ -554,6 +572,7 @@ impl Asc {
                     }
                     if before == 1 && after == 0 {
                         self.status |= 2 << (2 * f);
+                        self.quiet &= !(2 << (2 * f));
                     }
                 }
                 if self.v8() {
@@ -760,6 +779,45 @@ mod tests {
         let s = a.take_samples();
         assert_eq!(s.last().map(|x| x.1), Some(0));
         assert_eq!(a.fifo_len(0), 0);
+    }
+
+    /// The original chip says "full" at 1,023 bytes (System 7.5's Sound
+    /// Manager fills a FIFO until it reads that, with no count of its own),
+    /// without raising the interrupt; the same bit says "empty" when the
+    /// FIFO has played out, and that does interrupt.
+    #[test]
+    fn the_original_chip_says_full_without_interrupting() {
+        let mut a = Asc::new(HZ);
+        a.write(0x801, 1);
+        a.write(0x802, 2);
+        for _ in 0..1022 {
+            a.write(0x000, 0x80);
+            a.write(0x400, 0x80);
+        }
+        assert_eq!(a.read(0x804), 0, "not full yet");
+        a.write(0x000, 0x80);
+        assert!(!a.irq(), "full is not an interrupt");
+        assert_eq!(a.read(0x804), 0b0010, "A is full, B is not");
+        a.write(0x400, 0x80);
+        assert_eq!(a.read(0x804), 0b1000, "B is full; A's flag was read");
+        assert_eq!(a.read(0x804), 0, "read once");
+        // Played out: half-empty, then empty, both with the interrupt.
+        for _ in 0..600 {
+            a.tick(per_sample());
+        }
+        assert!(a.irq());
+        assert_eq!(a.read(0x804), 0b0101);
+        for _ in 0..600 {
+            a.tick(per_sample());
+        }
+        assert!(a.irq());
+        assert_eq!(a.read(0x804), 0b1010);
+        // The V8 and the Sonora keep their own flags.
+        let mut v8 = Asc::new_v8(HZ);
+        for _ in 0..1023 {
+            v8.write(0x000, 0x80);
+        }
+        assert_eq!(v8.read(0x804) & 2, 2);
     }
 
     #[test]

@@ -188,3 +188,42 @@ fn a_change_between_a_compact_mac_and_a_mac_ii_waits_for_a_cold_reboot() {
         }
     }
 }
+
+/// The same between every two models the app offers, 68000, 68030, 68040
+/// and PowerPC alike: a model of another family (another processor) never
+/// loads into the running machine, and the note names both.
+#[test]
+fn a_change_to_a_model_of_another_processor_waits_for_a_cold_reboot() {
+    let models: Vec<_> = config::MODELS.iter().filter(|m| m.available).collect();
+    assert!(models.iter().any(|m| m.cpu == "750") && models.iter().any(|m| m.cpu == "601"));
+    let mut pairs = 0;
+    for a in &models {
+        for b in &models {
+            if a.cpu == b.cpu {
+                continue;
+            }
+            let (running, shown) = (config::model_profile(a), config::model_profile(b));
+            let cold = builder::cold_sections(&running, &shown, |_| false);
+            assert!(cold.cpu && cold.any(), "{} to {}", a.id, b.id);
+            let [first, second] = panel::cold_note(&running, &shown);
+            assert!(
+                first.ends_with(&format!("{}.", panel::model_name(&running))),
+                "{} to {}: {first}",
+                a.id,
+                b.id
+            );
+            assert_eq!(
+                second,
+                format!(
+                    "A cold reboot is required to load the {}.",
+                    panel::model_name(&shown)
+                ),
+                "{} to {}",
+                a.id,
+                b.id
+            );
+            pairs += 1;
+        }
+    }
+    assert!(pairs > 100, "{pairs} pairs");
+}

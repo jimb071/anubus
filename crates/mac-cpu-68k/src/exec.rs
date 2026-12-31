@@ -366,7 +366,13 @@ impl Cpu {
                     Size::Long => self.fetch32(bus)?,
                 };
                 let imm_words = if is_long(size) { 2 } else { 1 };
-                check(mode, reg, DATA_ALT)?;
+                // CMPI takes a PC-relative operand on the 68020 and up.
+                let allowed = if op == 6 && self.is_020() {
+                    DATA_ALT | PCD | PCI
+                } else {
+                    DATA_ALT
+                };
+                check(mode, reg, allowed)?;
                 let ea = self.decode_ea(bus, mode, reg, size)?;
                 self.acc += 4 * imm_words;
                 self.ae_pc = self

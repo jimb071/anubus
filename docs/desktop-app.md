@@ -1247,3 +1247,9 @@ Confirmed by hand in the app's window: the Missing badge, the footer's line, the
 - Unchanged: with the pointer free (not captured) the Windows key is Windows's. Win+L and Ctrl+Alt+Del cannot be taken by any program.
 
 **Not verified.** Any of it on screen: a test cannot press a real Windows key (injected keys are passed through on purpose). That the late answer was the cause is inferred from how Windows treats these hooks, not observed.
+
+## 2026-12-30: Control above 1x
+
+`fastkeys.rs` keeps the modifiers down while the Mac runs fast and lets every other key go after three frames. Its list held `$3B` for Control, the virtual key code; the host's key table (`input.rs`) sends ADB's raw codes, in which Control is `$36` and `$3B` is the left arrow. So at 2x and above, during Fast boot and during a floppy rush, Control was let go after three frames (Control-click, Control chords) and the left arrow was held like a modifier. The list now has `$36`. Test: `modifiers_stay_down_while_fast_and_nothing_changes_at_1x`. Not tried in the window.
+
+New test `a_change_to_a_model_of_another_processor_waits_for_a_cold_reboot`: every pair of models with different processors (68000, 68030, 68040, 68LC040, 601, 604, 750, 7400), both ways, marks the Processor page and names both Macs in the note.

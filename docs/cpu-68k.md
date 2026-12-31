@@ -34,3 +34,16 @@ Two corrections, both found on the Classic II's ROM (`3193670E`), which turns th
 - **A write to TT0 or TT1 does not flush the ATC.** Only TC, SRP and CRP writes (and PFLUSH) do. The model flushed on every MMU register write, which threw away the entry the ROM had just loaded with `PLOADR` and turned the next access into a table walk through tables the ROM was in the middle of switching, ending in a bus error. Test: `mmu::tests::pmove_to_a_transparent_register_keeps_the_atc`.
 
 The 68000 path is untouched (the Harte suite is not affected) and the 68030 tests pass (`cargo test -p mac-cpu-68k`, 89 tests). **Not verified** against a real 68030: how far the prefetch reaches (two words are modelled, enough for every PMOVE in the ROMs tried) and what a PMOVE to TT0/TT1 does to ATC entries the new window covers.
+
+## 2026-12-30: three corrections from an audit of the 68030 paths
+
+- **MMUSR's W bit is bit 11** (`$0800`). PTEST on a write-protected page set `$1000`, a reserved bit that reads 0 on the 68030; the core's own PBcc conditions already looked at bit 11. From Motorola's manual, not checked on a chip.
+- **`CMPI #imm,(d16,PC)` and `(d8,PC,Xn)`** are legal from the 68020 up (still illegal on the 68000, and for the other immediate operations): `cmpi_takes_a_pc_relative_operand_from_the_68020_up_only`.
+- **A translation control whose index fields add up to more than 32 bits** is an invalid translation. It overflowed a shift in the table walk (a panic in debug builds).
+
+**Known gaps, not fixed** (read in the code, not run):
+- The FPU computes in 64-bit doubles: 53 bits of the 64 of an extended result, infinity past about 1e308, the rounding mode used only by FINT and conversions to integers, no inexact flag from arithmetic, no trapping exceptions, no BSUN.
+- `FMOVE.P` (packed decimal) and FMOVECR's offsets `$3C`-`$3F` take the F-line exception on a machine with an FPU.
+- The format `$B` bus-error frame of a fault on an instruction fetch lacks the FB/RB (or FC/RC) bits and has the stage B address 4 bytes early; data faults are right. System 7's Virtual Memory would need it; it has not been tried.
+- No indirect descriptors in the 68030's table walk, no MMU configuration exception, PTEST level 0 walks the tables instead of searching the ATC only.
+- The T0 trace bit cannot be set; RTE of an unknown frame format takes vector 4 where a 68030 takes 14; PBcc and its relatives execute on the 68030, where the real one takes F-line.
